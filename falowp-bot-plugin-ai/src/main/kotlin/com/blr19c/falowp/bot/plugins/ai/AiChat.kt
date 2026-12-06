@@ -1,10 +1,11 @@
 package com.blr19c.falowp.bot.plugins.ai
 
 import com.blr19c.falowp.bot.system.plugin.Plugin
+import com.blr19c.falowp.bot.system.plugin.PluginManagement
 import com.blr19c.falowp.bot.system.plugin.message.MessageMatch
 import com.blr19c.falowp.bot.system.plugin.message.queueMessage
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -15,7 +16,14 @@ class AiChat {
     private val sessions = Array(64) { Mutex() }
     private val permits = Semaphore(8)
 
-    private val chat = queueMessage(match = MessageMatch(atMe = true), order = Int.MAX_VALUE, queueCapacity = 64, onSuccess = {}) {
+    private val chat = queueMessage(match = MessageMatch(atMe = true, customBlock = { message ->
+        //已有业务插件匹配时不进入AI队列,全消息监听器不影响聊天兜底
+        PluginManagement.messagePluginInfos()
+            .none { (val match, val terminateEvent, val originalClass, val pluginEnable) ->
+                originalClass != AiChat::class && pluginEnable &&
+                        (terminateEvent || match.regex != null) && match.checkMath(message)
+            }
+    }), order = Int.MAX_VALUE, queueCapacity = 64, onSuccess = {}) {
         val question = receiveMessage.content.message
         if (question.isBlank()) return@queueMessage
         require(question.length <= 32000) { "消息过长,请拆分后发送" }
