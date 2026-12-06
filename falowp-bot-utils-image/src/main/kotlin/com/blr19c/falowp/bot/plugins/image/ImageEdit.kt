@@ -9,7 +9,9 @@ import java.awt.Font
  * 按调用顺序编辑静态图片，调用 [encode] 时统一处理和编码
  */
 @Suppress("unused")
-class ImageEdit internal constructor(private val bytes: ByteArray) {
+class ImageEdit private constructor(private val bytes: ByteArray, private val sourceIsPng: Boolean) {
+
+    internal constructor(bytes: ByteArray) : this(bytes, sourceIsPng = false)
 
     private val steps = mutableListOf<EditStep>()
 
@@ -284,6 +286,15 @@ class ImageEdit internal constructor(private val bytes: ByteArray) {
     @JvmOverloads
     fun encode(format: ImageUtils.Format = ImageUtils.Format.PNG, quality: Int = 90): ByteArray {
         require(quality in 1..100)
+        if (sourceIsPng && steps.isEmpty() && format == ImageUtils.Format.PNG) return bytes.copyOf()
         return ImageEngines.core.process(bytes, steps, format, quality)
+    }
+
+    internal companion object {
+        fun fromText(text: String, font: Font, color: Color): ImageEdit {
+            require(text.isNotBlank()) { "文字不能为空" }
+            require(font.size2D.isFinite() && font.size2D > 0) { "字号必须为正数" }
+            return ImageEdit(ImageEngines.core.text(text, font, color), sourceIsPng = true)
+        }
     }
 }

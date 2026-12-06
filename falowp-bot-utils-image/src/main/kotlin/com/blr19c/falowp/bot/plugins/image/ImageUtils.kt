@@ -1,6 +1,8 @@
 package com.blr19c.falowp.bot.plugins.image
 
 import com.blr19c.falowp.bot.plugins.image.core.ImageEngines
+import java.awt.Color
+import java.awt.Font
 
 /**
  * 图像处理
@@ -44,6 +46,24 @@ object ImageUtils {
         quality: Int = 90
     ): ByteArray {
         return ImageEngines.core.thumbnail(bytes, size, format, quality)
+    }
+
+    /**
+     * 用文字创建透明背景的编辑任务，画布按实际字形计算尺寸，支持换行
+     *
+     * @param text 要绘制的文字，至少包含一个非空白字符
+     * @param font 绘制用的字体、字号和字重，默认 24 号无衬线常规体，也可传入自带字体
+     * @param color 文字颜色，支持透明度，默认黑色
+     * @return 编辑任务，直接调用 [ImageEdit.encode] 可得到透明 PNG
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun edit(
+        text: String,
+        font: Font = Font(Font.SANS_SERIF, Font.PLAIN, 24),
+        color: Color = Color.BLACK
+    ): ImageEdit {
+        return ImageEdit.fromText(text, font, color)
     }
 
     /**
