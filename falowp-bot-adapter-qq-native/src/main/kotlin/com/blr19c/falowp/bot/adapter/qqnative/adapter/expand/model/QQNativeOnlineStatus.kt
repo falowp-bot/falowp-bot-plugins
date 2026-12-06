@@ -4,7 +4,17 @@ package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model
  * 在线状态
  */
 @Suppress("UNUSED")
-enum class QQNativeOnlineStatus(val status: Int, val extStatus: Int) {
+enum class QQNativeOnlineStatus(
+    /**
+     * QQ 原生基础在线状态值
+     */
+    val status: Int,
+
+    /**
+     * QQ 原生扩展在线状态值，0 表示无扩展状态
+     */
+    val extStatus: Int
+) {
 
     /**
      * 在线

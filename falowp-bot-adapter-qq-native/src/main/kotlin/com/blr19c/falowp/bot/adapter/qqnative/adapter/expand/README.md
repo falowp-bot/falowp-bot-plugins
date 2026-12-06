@@ -1,6 +1,6 @@
 # QQNative 扩展对照
 
-扩展分为私聊、群聊和基础三类。基础扩展包含公共消息操作和分享；群文件属于群聊扩展，专属通知在 `adapter.notice.event` 发布。闪传、在线文件、流式传输、频道、语音查询转码及运维接口不在本轮范围。
+通用 QQ 扩展分为私聊、群聊和基础三类，QQ 空间使用独立的 `QQNativeQzoneApiExpand.kt`。基础扩展包含公共消息操作和分享；群文件属于群聊扩展，专属通知在 `adapter.notice.event` 发布。闪传、在线文件、流式传输、频道、语音查询转码及运维接口不在本轮范围。
 
 所有实现位于 Kotlin；Node 仅增加原生服务/方法白名单。调用失败抛异常，不伪造成功结果。下表“已实现”表示有完整调用路径，不等于已对真实账号执行变更操作。
 
@@ -23,7 +23,7 @@
 | `getFriendsWithCategory` | 已实现 | 只读实测通过 |
 | `getProfileLike` | 已实现 | 只读实测通过 |
 | `getUnidirectionalFriendList` | 已实现 | 单页只读实测通过；游标续拉、去重及异常响应有回归覆盖，真实多页未验收 |
-| `getUnidirectionalFriendPage` | 已实现 | 返回本页、续拉游标、完整性标记及原始响应 |
+| `getUnidirectionalFriendPage` | 已实现 | 返回好友对象、续拉游标和完整性标记 |
 | `setOnlineStatus` | 已实现 | 编译通过；真实操作未逐项执行 |
 | `setDiyOnlineStatus` | 已实现 | 编译通过；真实操作未逐项执行 |
 | `setQQAvatar` | 已实现 | 编译通过；真实操作未逐项执行 |
@@ -161,10 +161,10 @@ api.sendGroup(chain, sourceId = "目标群号")
 - 已读操作是会话级，可指定消息 ID 定位会话，也可直接指定群号/QQ号。消息定位按账号隔离并持久化；ID 冲突时要求指定会话，未保存的消息需同时提供会话并由原生接口核验。不会把其他会话误标为已读。
 - 精华列表分开提供 `msgSeq`、`msgRandom` 和可空的原生 `messageId`；本地没有消息时不把序列号伪装成消息 ID。移除精华可用序列号和随机值。
 - 在线状态使用独立 `QQNativeOnlineStatus`；自定义状态直接传 `faceId` / `faceType`。
-- 公告图片、点赞用户、最近会话原始消息等复杂数据使用 `JsonNode`。
-- 相册媒体列表使用 `next_has_more / next_attach_info` 自动翻页；需要自行分页时调用 `getGroupAlbumMediaPage`。相册、媒体保留 `raw` 完整字段，图片的媒体 ID/URL 从 `image.lloc / image.default_url.url` 解析；QQ 未返回的封面、创建时间和媒体字段使用可空值。
+- 公告图片、公告设置、精华内容、点赞用户、最近消息定位信息及群扩展资料均使用明确的数据类；最近消息可交给 `getMsg(message)` 查询完整内容。
+- 群相册分页返回 `QQNativeGroupAlbumMediaPage`，可把 `next` 直接传给下一次查询；媒体对象携带群号、相册 ID、媒体位置和上传批次，可直接用于点赞、评论和删除。上传返回批次回执，可继续查询对应媒体。
 - 相册点赞参数 `id` 指上传批次 ID（原生 `batch_id`），`lloc` 指单张媒体位置；`set=false` 可取消点赞。单张媒体使用原生列表返回的 `like.key` 定位，不手工拼接媒体标识。
-- `getUnidirectionalFriendList` 每页最多请求 99 条，服务端提供 `bytes_cookies` 时自动续拉并去重。满页且未提供游标字段时拒绝返回不确定的全量结果，可用 `getUnidirectionalFriendPage` 查看本页和原始响应；真实多页尚未验收。
+- `getUnidirectionalFriendList` 每页最多请求 99 条，服务端提供 `bytes_cookies` 时自动续拉并去重。满页且未提供游标字段时拒绝返回不确定的全量结果，可用 `getUnidirectionalFriendPage` 查看本页和完整性标记；真实多页尚未验收。
 - 头像和群相册上传支持本地路径、file URI、HTTP(S) 和 `base64://` 输入；临时文件在操作结束后清理。
 
 ## 特殊消息发送
@@ -226,10 +226,69 @@ sendGroup(chain, sourceId = "目标群号")
 
 ## 验证边界
 
-普通 `build` 不会向真实 QQ 发送扩展操作。扩展与系统事件回归测试随普通构建运行，包含 3 个 JS 桥接测试。新增测试覆盖卡片直发与转发回读、相册分页与原始数据保留、群 Web 的 CSRF 票据选择、并发回调隔离、有效禁言筛选、UID 解析、成员管理参数、禁言范围、关闭开关的零值、原生早到回调、好友 DTO、申请定位、相册分页/取消点赞、64 位待办序列号、小程序响应转换与桥接白名单。逐项实测情况见上表。群管理操作已回读并恢复，测试精华与表情回应已移除。新建临时群、邀请测试联系人、群戳一戳、单人踢人、批量入口踢出一人和解散已完成；再次邀请被踢成员未立即加入，不计为通过。申请审批、头像/在线状态等仍有验收限制，群搜索仍返回错误，不能算全部通过。
+普通 `build` 不会向真实 QQ 发送扩展操作。扩展与系统事件回归测试随普通构建运行，包含 3 个 JS 桥接测试。新增测试覆盖卡片直发与转发回读、相册分页与对象交互引用、群 Web 的 CSRF 票据选择、并发回调隔离、有效禁言筛选、UID 解析、成员管理参数、禁言范围、关闭开关的零值、原生早到回调、好友 DTO、申请定位、相册分页/取消点赞、64 位待办序列号、小程序响应转换与桥接白名单。逐项实测情况见上表。群管理操作已回读并恢复，测试精华与表情回应已移除。新建临时群、邀请测试联系人、群戳一戳、单人踢人、批量入口踢出一人和解散已完成；再次邀请被踢成员未立即加入，不计为通过。申请审批、头像/在线状态等仍有验收限制，群搜索仍返回错误，不能算全部通过。
 
 本轮实测环境：2026-11-25，Linux arm64，NTQQ 3.2.34-53644。借助参考项目的创建/删除协议建立临时相册，真实上传图片、非空列表、评论及计数回读、点赞/取消点赞及状态回读、删除图片全部通过；临时相册已删除。多页数据使用当前原生字段的回归测试覆盖，真实多页、批次整体点赞及视频相册尚未验收。
 
 ## 补充实现对照
 
 2026-11-25 对照了 [LuckyLilliaBot v8.3.2 的协议实现](https://github.com/LuckyLilliaDev/LuckyLilliaBot/tree/dc2b2b90092ef0f571b5546878288b83fff1e436/src/main/qqProtocol/mixins)。其最新版已把原生实现拆到独立插件，因此参考保留实现的固定版本。对照范围为戳一戳、资料修改及相册协议；本模块的业务实现仍为 Kotlin，不引入该框架运行时。
+
+
+## QQ 空间扩展
+
+入口为 `QQNativeQzoneApiExpand.kt`，对象集中在 `model/QQNativeQzone.kt` 和 `model/QQNativeQzoneAlbum.kt`，业务与 HTTP 请求全部使用 Kotlin
+
+| 能力 | 入口 | 返回与后续交互 |
+| --- | --- | --- |
+| 好友动态、指定用户说说 | `getQzoneFriendFeeds`、`getQzonePosts` | 动态分页，动态包含用户、正文片段、媒体、统计和操作引用 |
+| 动态详情 | `getQzoneFeed` | `QQNativeQzoneFeed`，引用可用于点赞及评论 |
+| 文字说说 | `publishQzonePost` | `QQNativeQzonePost`，可直接编辑或删除 |
+| 说说配图上传 | `uploadQzonePostImage` | `QQNativeQzoneImage`，直接传给图文发布 |
+| 图片说说 | `publishQzoneImagePost` | 支持最多 9 张已上传配图，返回可编辑说说快照 |
+| 获取编辑快照 | `getQzonePost` | 从动态引用的 `postReference()` 查询；附件或可见范围不完整时明确失败 |
+| 编辑、删除说说 | `editQzonePost`、`deleteQzonePost` | 编辑默认保留快照的图片、可见范围和指定好友 |
+| 点赞、取消点赞 | `setQzoneLike` | 使用对应动态引用，不拼装点赞标识 |
+| 评论及回复 | `commentQzoneFeed`、`replyQzoneComment` | 评论包含作者、正文片段和所属动态，可直接继续回复 |
+| 评论及回复分页 | `getQzoneComments`、`getQzoneReplies` | 明确的评论页及游标，跨查询、过期或停滞游标报错 |
+| 个人相册分页 | `getQzoneAlbums` | 相册引用携带操作账号、作者和相册 ID；`next` 可直接续页 |
+| 创建、删除个人相册 | `createQzoneAlbum`、`deleteQzoneAlbum` | 创建返回完整相册对象，删除可直接接收该对象 |
+| 照片分页、上传及删除 | `getQzonePhotos`、`uploadQzonePhoto`、`deleteQzonePhoto` | 查询和上传结果都能直接用于删除，照片分页保留所属相册 |
+| 视频说说、访客、留言板、空间资料管理 | — | 本轮未接入 |
+| 动态、评论和点赞通知 | — | 本轮未接入轮询或实时事件 |
+
+上述空间能力已接入并覆盖离线协议与公开 API 调用链测试，尚未使用真实 QQ 账号验收。腾讯空间的非公开接口可能受账号权限或服务端限制，HTTP 错误、业务拒绝和不完整回执均明确抛错，不通过空对象或猜测标识伪造成功
+
+```kotlin
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.qqNative
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.*
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeQzoneVisibility
+import java.nio.file.Path
+
+val api = botApi.qqNative()
+val image = api.uploadQzonePostImage(Path.of("/path/to/photo.jpg"))
+val post = api.publishQzoneImagePost("图片正文", listOf(image), QQNativeQzoneVisibility.SELF)
+val edited = api.editQzonePost(post, "修改正文")
+api.deleteQzonePost(edited)
+
+val album = api.createQzoneAlbum("测试相册", privacy = 3)
+val photo = api.uploadQzonePhoto(album.reference, Path.of("/path/to/photo.jpg"))
+api.deleteQzonePhoto(photo)
+api.deleteQzoneAlbum(album)
+```
+
+说说支持公开、好友、指定好友、排除好友和仅自己可见。图片上传分为说说配图和个人相册照片，二者不会互相冒充；图片对象同时保留相册、大小图标识、尺寸和上传账号，避免调用方重建富媒体参数。空间写入验证当前登录账号及资源作者，不允许将别人的内容误用为自己的编辑目标
+
+入口不依赖默认回复会话，可用于已选择 QQNative 账号的定时任务。空间 RPC 游标在当前账号实例内保存十分钟，重启后需从第一页开始。对象中的 context 为不透明协议上下文，调用方直接保留并传回，不需要解析 JSON；未知媒体保留类型，缺失字段使用可空值。协议内容不作为公共查询返回值暴露
+
+## 扩展返回对象约定
+
+所有公开扩展查询均返回明确数据对象、对象列表或单一值，不直接返回 `JsonNode`、`List<JsonNode>`、无类型 Map。自定义 Ark 输入仍允许 JSON，但生成的分享卡片返回 `QQNativeCardMessage`，可直接交给 `customCardMessage(card)` 发送，原始内容仅在模块内部保存
+
+- 群公告和精华对象携带所属群，可直接交给删除入口
+- 群文件及文件夹携带群号，分页对象保留目录和页大小，可使用 `nextGroupFiles(page)`；移动文件会校验来源群
+- 表情回应包含用户对象与会话定位信息，可使用 `nextEmojiLikes(page)` 继续查询
+- 群相册查询、媒体点赞、评论、删除、上传和续页均有对象入口，不需要拆解原生返回字段
+- 空间评论可直接继续回复，发表或编辑返回的说说可直接再次编辑或删除
+
+接口依据包括 [空间接口探测记录](https://github.com/Gu-Heping/onebot-qzone/blob/main/doc/api-probe-results.md) 和 [个人相册分页实现](https://github.com/dslwind/qzone-photo-downloader/blob/master/core.py)，不依赖外部框架运行时

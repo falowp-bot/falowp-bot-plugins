@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tools.jackson.databind.JsonNode
@@ -81,18 +82,43 @@ internal class NativeAlbum(private val bridge: NativeBridge, private val web: Ex
                         "album_name" to row.s("name"),
                         "cover_url" to (row.get("cover_url") ?: row.path("cover").get("url")),
                         "create_time" to row.get("create_time"),
-                        "raw" to row
+                        "reference" to QQNativeGroupAlbumReference(group, row.s("album_id"))
                     )
                 })
             }
 
-            "get_group_album_media_list" -> response(
-                bridge.invoke(
-                    "album",
-                    "getMediaList",
-                    base + obj("album_id" to album, "lloc" to "", "batch_id" to "")
+            "get_group_album_media_list" -> {
+                val page = response(
+                    bridge.invoke(
+                        "album",
+                        "getMediaList",
+                        base + obj("album_id" to album, "lloc" to "", "batch_id" to "")
+                    )
                 )
-            )
+                check(
+                    page.path("media_list").isArray || !page.path("next_has_more").asBoolean(false)
+                ) { "群相册响应缺少媒体列表" }
+                val reference = QQNativeGroupAlbumReference(group, album)
+                val rows = page.list("media_list").map { row ->
+                    val video = row.path("video").isObject
+                    val media = row.path(if (video) "video" else "image")
+                    val id = media.s("lloc").ifBlank { media.s("vid") }
+                    check(id.isNotBlank()) { "群相册媒体缺少位置标识" }
+                    QQNativeGroupApiExpand.AlbumMedia(
+                        QQNativeGroupAlbumMediaReference(reference, id, row.s("batch_id")),
+                        media.path("default_url").get("url")?.asString(),
+                        if (video) media.path("cover").get("url")?.asString() else media.path("default_url").get("url")
+                            ?.asString(),
+                        video, media.get("width")?.asInt(), media.get("height")?.asInt(), media.get("title")?.asString()
+                    )
+                }
+                val next = if (page.path("next_has_more").asBoolean(false)) {
+                    val cursor = page.s("next_attach_info")
+                    check(cursor.isNotBlank() && cursor != a.s("attach_info")) { "群相册游标未推进" }
+                    QQNativeGroupAlbumQuery(reference, cursor)
+                } else null
+                j(QQNativeGroupAlbumMediaPage(rows, next))
+            }
 
             "del_group_album_media" -> response(
                 bridge.invoke(
@@ -144,7 +170,21 @@ internal class NativeAlbum(private val bridge: NativeBridge, private val web: Ex
                         feed,
                         content
                     )
-                ).also { check(it.path("comment").s("id").isNotEmpty()) { "QQ 未返回评论 ID" } }
+                ).let {
+                    val id = it.path("comment").s("id")
+                    check(id.isNotEmpty()) { "QQ 未返回评论 ID" }
+                    j(
+                        QQNativeGroupAlbumComment(
+                            id,
+                            QQNativeGroupAlbumMediaReference(
+                                QQNativeGroupAlbumReference(group, album),
+                                lloc,
+                                a.s("batch_id")
+                            ),
+                            a.s("content")
+                        )
+                    )
+                }
             }
 
             "set_group_album_media_like" -> {
@@ -270,6 +310,12 @@ internal class NativeAlbum(private val bridge: NativeBridge, private val web: Ex
             }
         }
         check(offset == file.size) { "上传期间文件发生变化" }
-        return@withContext j(null)
+        return@withContext j(
+            QQNativeGroupAlbumUpload(
+                QQNativeGroupAlbumReference(a.s("group_id"), a.s("album_id")),
+                batchId.toString(),
+                file.size
+            )
+        )
     }
 }

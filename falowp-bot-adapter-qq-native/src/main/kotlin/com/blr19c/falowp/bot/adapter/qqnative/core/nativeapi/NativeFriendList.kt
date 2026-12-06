@@ -39,7 +39,7 @@ internal class NativeFriendList(private val bridge: NativeBridge, private val ac
         val next = reply.s("bytes_cookies")
         // 满页且没有游标字段时，不能把截断结果当成完整列表
         val complete = next.isBlank() && (reply.has("bytes_cookies") || rows.size < count)
-        return j(obj("friends" to friends, "nextCookie" to next, "complete" to complete, "raw" to reply))
+        return j(obj("friends" to friends, "nextCookie" to next, "complete" to complete))
     }
 
     suspend fun all(): JsonNode {

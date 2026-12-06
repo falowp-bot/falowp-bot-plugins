@@ -310,13 +310,13 @@ internal class NativeSession(
 }
 
 /**
- * 两个固定版本的 Linux QQ 使用不同的登录认证 AppID
+ * 固定版本的 Linux QQ 按架构使用各自的登录认证 AppID
  */
 internal fun nativeAppId(version: String, arch: String): String {
-    require(version == "3.2.34-53644") { "未经验证的 NTQQ 版本：$version" }
+    require(version == "3.2.36-55173") { "未经验证的 NTQQ 版本：$version" }
     return when (arch) {
-        "arm64" -> "537391665"
-        "x64" -> "537391664"
+        "arm64" -> "537404843"
+        "x64" -> "537404842"
         else -> error("未经验证的 NTQQ 架构：$arch")
     }
 }

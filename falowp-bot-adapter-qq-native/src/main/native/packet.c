@@ -9,20 +9,20 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-/* NTQQ 3.2.34-53644 converts Buffer through ToString(), corrupting protobuf.
+/* NTQQ 3.2.36-55173 converts Buffer through ToString(), corrupting protobuf.
  * Preserve bytes at that conversion boundary and return the SSO rsp as Buffer.
  * No network interception, QQ authentication changes or third-party binary.
  * Offsets and prologues are tied to the SHA-256-pinned client installation.
  */
 #if defined(__aarch64__)
-#define CONVERT_OFFSET 0x4aaba5c
-#define RESPONSE_RETURN 0x182c65c
-#define UTF8_GOT 0x8c01720
+#define CONVERT_OFFSET 0x4b9dc2c
+#define RESPONSE_RETURN 0x188fe94
+#define UTF8_GOT 0x8d51758
 static const unsigned char prologue[] = {0xff,0x43,0x01,0xd1,0xfd,0x7b,0x02,0xa9,0xf5,0x1b,0x00,0xf9,0xf4,0x4f,0x04,0xa9};
 #elif defined(__x86_64__)
-#define CONVERT_OFFSET 0x6e5ab20
-#define RESPONSE_RETURN 0x3a12e05
-#define UTF8_GOT 0x90faa98
+#define CONVERT_OFFSET 0x6f9e300
+#define RESPONSE_RETURN 0x3ab8d55
+#define UTF8_GOT 0x9251b40
 static const unsigned char prologue[] = {0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x30,0x49,0x89,0xd7,0x49,0x89,0xf6,0x48,0x89,0xfb};
 #else
 #error Unsupported NTQQ architecture
@@ -85,7 +85,7 @@ static napi_value init(napi_env env,napi_value exports) {
     if(!base) {napi_throw_error(env,NULL,"Load NTQQ before its packet bridge");return NULL;}
     void *entry=(void*)(base+CONVERT_OFFSET);
     if(memcmp(entry,prologue,sizeof(prologue))) {
-        napi_throw_error(env,NULL,"Unsupported NTQQ packet ABI; expected 3.2.34-53644");return NULL;
+        napi_throw_error(env,NULL,"Unsupported NTQQ packet ABI; expected 3.2.36-55173");return NULL;
     }
     original_utf8=dlsym(RTLD_DEFAULT,"napi_create_string_utf8");
     if(!original_utf8) {napi_throw_error(env,NULL,"N-API UTF-8 conversion is unavailable");return NULL;}

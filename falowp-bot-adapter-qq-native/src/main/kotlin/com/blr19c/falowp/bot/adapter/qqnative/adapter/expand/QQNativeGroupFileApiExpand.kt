@@ -12,10 +12,17 @@ import java.nio.file.Path
 suspend fun QQNativeBotApi.getGroupFiles(
     groupId: String = receiveMessage.source.id, folderId: String = "",
     startIndex: Int = 0, count: Int = 100
-): QQNativeGroupFilePage = expandRequest(
+): QQNativeGroupFilePage = expandRequest<QQNativeGroupFilePage>(
     "group_files_list",
     mapOf("group_id" to groupId, "folder_id" to folderId, "start" to startIndex, "count" to count)
-)
+).let { page ->
+    page.copy(
+        groupId = groupId,
+        folderId = folderId,
+        count = count,
+        files = page.files.map { it.copy(groupId = groupId) },
+        folders = page.folders.map { it.copy(groupId = groupId) })
+}
 
 /**
  * 查询群文件数量和空间用量
@@ -27,7 +34,10 @@ suspend fun QQNativeBotApi.getGroupFileSpace(groupId: String = receiveMessage.so
  * 查询单个群文件的详情
  */
 suspend fun QQNativeBotApi.getGroupFile(fileId: String, groupId: String = receiveMessage.source.id): QQNativeGroupFile =
-    expandRequest("group_files_info", mapOf("group_id" to groupId, "file_id" to fileId))
+    expandRequest<QQNativeGroupFile>(
+        "group_files_info",
+        mapOf("group_id" to groupId, "file_id" to fileId)
+    ).copy(groupId = groupId)
 
 /**
  * 获取群文件临时下载地址
@@ -42,7 +52,9 @@ suspend fun QQNativeBotApi.createGroupFolder(
     name: String,
     groupId: String = receiveMessage.source.id
 ): QQNativeGroupFolder =
-    expandRequest("group_files_create_folder", mapOf("group_id" to groupId, "name" to name))
+    expandRequest<QQNativeGroupFolder>("group_files_create_folder", mapOf("group_id" to groupId, "name" to name)).copy(
+        groupId = groupId
+    )
 
 /**
  * 删除群文件夹及其内容
@@ -102,3 +114,41 @@ suspend fun QQNativeBotApi.uploadGroupFile(
     SendMessage.builder().apply { messageList.addLast(QQNativeFileMessage(file, name, folderId)) }.build(),
     sourceId = groupId
 )
+
+
+/**
+ * 继续读取同一目录下的群文件
+ */
+suspend fun QQNativeBotApi.nextGroupFiles(page: QQNativeGroupFilePage): QQNativeGroupFilePage {
+    require(!page.complete) { "群文件已读完" }
+    return getGroupFiles(page.groupId, page.folderId, page.nextIndex, page.count)
+}
+
+/**
+ * 获取查询到的群文件下载地址
+ */
+suspend fun QQNativeBotApi.getGroupFileUrl(file: QQNativeGroupFile): String = getGroupFileUrl(file.id, file.groupId)
+
+/**
+ * 删除查询到的群文件
+ */
+suspend fun QQNativeBotApi.deleteGroupFile(file: QQNativeGroupFile) = deleteGroupFile(file.id, file.groupId)
+
+/**
+ * 删除查询到的群文件夹
+ */
+suspend fun QQNativeBotApi.deleteGroupFolder(folder: QQNativeGroupFolder) = deleteGroupFolder(folder.id, folder.groupId)
+
+/**
+ * 重命名查询到的群文件
+ */
+suspend fun QQNativeBotApi.renameGroupFile(file: QQNativeGroupFile, name: String) =
+    renameGroupFile(file.id, name, file.folderId, file.groupId)
+
+/**
+ * 将查询到的群文件移到同群文件夹
+ */
+suspend fun QQNativeBotApi.moveGroupFile(file: QQNativeGroupFile, folder: QQNativeGroupFolder) {
+    require(file.groupId == folder.groupId) { "群文件不能跨群移动" }
+    moveGroupFile(file.id, file.folderId, folder.id, file.groupId)
+}

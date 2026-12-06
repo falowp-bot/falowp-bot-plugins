@@ -12,7 +12,7 @@ import kotlin.test.*
 
 class QQNativeBotApiTest {
     @Test
-    fun albumListFollowsCursorAndPreservesNativeMediaFields(): Unit = runBlocking(Dispatchers.IO) {
+    fun albumListFollowsTypedCursorAndKeepsInteractionReference(): Unit = runBlocking(Dispatchers.IO) {
         val json = JsonMapper.builder().build()
         val cursors = mutableListOf<String>()
         var repeat = false
@@ -21,8 +21,8 @@ class QQNativeBotApiTest {
             val cursor = args["attach_info"].toString()
             cursors.add(cursor)
             when (cursor) {
-                "" -> json.readTree("""{"media_list":[{"image":{"lloc":"one","default_url":{"url":"https://example.com/1"}}}],"next_has_more":true,"next_attach_info":"next"}""")
-                else -> json.readTree("""{"media_list":[{"image":{"lloc":"two","default_url":{"url":"https://example.com/2"}}}],"next_has_more":$repeat,"next_attach_info":"next"}""")
+                "" -> json.readTree("""{"media":[{"reference":{"album":{"groupId":"42","albumId":"album"},"mediaId":"one","batchId":"batch"},"url":"https://example.com/1","video":false}],"next":{"album":{"groupId":"42","albumId":"album"},"attachInfo":"next"}}""")
+                else -> json.readTree("""{"media":[{"reference":{"album":{"groupId":"42","albumId":"album"},"mediaId":"two","batchId":"batch"},"url":"https://example.com/2","video":false}],"next":${if (repeat) "{\"album\":{\"groupId\":\"42\",\"albumId\":\"album\"},\"attachInfo\":\"next\"}" else "null"}}""")
             }
         }).account
         val api = QQNativeBotApi(
@@ -33,10 +33,10 @@ class QQNativeBotApiTest {
         val rows = api.getGroupAlbumMediaList(groupId = "42", albumId = "album")
         assertEquals(listOf("", "next"), cursors)
         assertEquals(2, rows.size)
-        assertEquals("one", rows.first().mediaId)
-        assertEquals("two", rows.last().mediaId)
+        assertEquals("one", rows.first().reference.mediaId)
+        assertEquals("two", rows.last().reference.mediaId)
         assertEquals("https://example.com/2", rows.last().url)
-        assertEquals("two", rows.last().raw.path("image").path("lloc").asString())
+        assertEquals("batch", rows.last().reference.batchId)
         repeat = true
         assertFailsWith<IllegalStateException> { api.getGroupAlbumMediaList(groupId = "42", albumId = "album") }
     }

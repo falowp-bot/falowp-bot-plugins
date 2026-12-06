@@ -1,8 +1,10 @@
+// 扩展入口供业务插件调用
+@file:Suppress("unused")
+
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
-import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeGroupApiExpand
-import tools.jackson.databind.JsonNode
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.*
 import kotlin.time.Duration
 
 /**
@@ -307,8 +309,8 @@ suspend fun QQNativeBotApi.doGroupAlbumComment(
     albumId: String,
     lloc: String,
     content: String
-) {
-    expandUnit(
+): QQNativeGroupAlbumComment {
+    return expandRequest(
         "do_group_album_comment",
         mapOf("group_id" to groupId, "album_id" to albumId, "lloc" to lloc, "content" to content)
     )
@@ -332,29 +334,20 @@ suspend fun QQNativeBotApi.getGroupAlbumMediaList(
     do {
         check(seen.add(cursor)) { "群相册媒体分页游标重复" }
         val page = getGroupAlbumMediaPage(groupId, albumId, cursor)
-        for (row in page.path("media_list")) {
-            entries.add(
-                QQNativeGroupApiExpand.AlbumMedia(
-                    row.path("image").get("lloc")?.asString(),
-                    row.path("image").path("default_url").get("url")?.asString(), row
-                )
-            )
-        }
-        if (!page.path("next_has_more").asBoolean(false)) break
-        cursor = page.path("next_attach_info").asString("")
-        check(cursor.isNotBlank()) { "QQ 未返回群相册媒体下一页游标" }
+        entries.addAll(page.media)
+        cursor = page.next?.attachInfo ?: break
     } while (true)
     return entries
 }
 
 /**
- * 单页原生响应，保留分页游标和图片/视频完整字段
+ * 查询一页群相册媒体及续页请求
  */
 suspend fun QQNativeBotApi.getGroupAlbumMediaPage(
     groupId: String = receiveMessage.source.id,
     albumId: String,
     attachInfo: String = ""
-): JsonNode = expandRequest(
+): QQNativeGroupAlbumMediaPage = expandRequest(
     "get_group_album_media_list",
     mapOf("group_id" to groupId, "album_id" to albumId, "attach_info" to attachInfo)
 )
@@ -364,7 +357,7 @@ suspend fun QQNativeBotApi.getGroupAlbumMediaPage(
  *
  * @param groupId 群组ID
  */
-suspend fun QQNativeBotApi.getGroupInfoEx(groupId: String = this.receiveMessage.source.id): JsonNode {
+suspend fun QQNativeBotApi.getGroupInfoEx(groupId: String = this.receiveMessage.source.id): QQNativeGroupExtendedInfo {
     return expandRequest("get_group_info_ex", mapOf("group_id" to groupId))
 }
 
@@ -507,8 +500,8 @@ suspend fun QQNativeBotApi.uploadImageToQunAlbum(
     albumId: String,
     albumName: String,
     file: String
-) {
-    expandUnit(
+): QQNativeGroupAlbumUpload {
+    return expandRequest(
         "upload_image_to_qun_album",
         mapOf("group_id" to groupId, "album_id" to albumId, "album_name" to albumName, "file" to file)
     )
@@ -549,3 +542,75 @@ suspend fun QQNativeBotApi.setGroupSpecialTitle(
         mapOf("group_id" to groupId, "user_id" to userId, "special_title" to specialTitle)
     )
 }
+
+
+/**
+ * 使用上一页返回的 next 继续读取群相册
+ */
+suspend fun QQNativeBotApi.getGroupAlbumMediaPage(next: QQNativeGroupAlbumQuery): QQNativeGroupAlbumMediaPage =
+    getGroupAlbumMediaPage(next.album.groupId, next.album.albumId, next.attachInfo)
+
+/**
+ * 读取查询到的群相册
+ */
+suspend fun QQNativeBotApi.getGroupAlbumMediaList(album: QQNativeGroupApiExpand.Album): List<QQNativeGroupApiExpand.AlbumMedia> =
+    getGroupAlbumMediaList(album.reference.groupId, album.reference.albumId)
+
+/**
+ * 查询某次群相册上传对应的媒体，未同步完成时可能返回空列表
+ */
+suspend fun QQNativeBotApi.getGroupAlbumMediaList(upload: QQNativeGroupAlbumUpload): List<QQNativeGroupApiExpand.AlbumMedia> =
+    getGroupAlbumMediaList(upload.album.groupId, upload.album.albumId).filter { it.reference.batchId == upload.batchId }
+
+/**
+ * 删除查询到的群相册媒体
+ */
+suspend fun QQNativeBotApi.delGroupAlbumMedia(media: QQNativeGroupApiExpand.AlbumMedia) =
+    delGroupAlbumMedia(media.reference.album.groupId, media.reference.album.albumId, media.reference.mediaId)
+
+/**
+ * 评论查询到的群相册媒体
+ */
+suspend fun QQNativeBotApi.doGroupAlbumComment(
+    media: QQNativeGroupApiExpand.AlbumMedia,
+    content: String
+): QQNativeGroupAlbumComment =
+    expandRequest(
+        "do_group_album_comment", mapOf(
+            "group_id" to media.reference.album.groupId, "album_id" to media.reference.album.albumId,
+            "lloc" to media.reference.mediaId, "batch_id" to media.reference.batchId, "content" to content
+        )
+    )
+
+/**
+ * 设置查询到的群相册媒体的点赞状态
+ */
+suspend fun QQNativeBotApi.setGroupAlbumMediaLike(media: QQNativeGroupApiExpand.AlbumMedia, set: Boolean = true) =
+    setGroupAlbumMediaLike(
+        media.reference.album.groupId,
+        media.reference.album.albumId,
+        media.reference.mediaId,
+        media.reference.batchId,
+        set
+    )
+
+/**
+ * 上传图片到查询到的群相册
+ */
+suspend fun QQNativeBotApi.uploadImageToQunAlbum(
+    album: QQNativeGroupApiExpand.Album,
+    file: String
+): QQNativeGroupAlbumUpload =
+    uploadImageToQunAlbum(album.reference.groupId, album.reference.albumId, album.albumName, file)
+
+/**
+ * 删除查询到的群公告
+ */
+suspend fun QQNativeBotApi.delGroupNotice(notice: QQNativeGroupApiExpand.GroupNoticeItemItem) =
+    delGroupNotice(notice.groupId, notice.noticeId)
+
+/**
+ * 将查询到的精华消息移出精华
+ */
+suspend fun QQNativeBotApi.deleteEssenceMsg(message: QQNativeGroupApiExpand.EssenceMsg) =
+    deleteEssenceMsg(message.messageId, message.msgSeq, message.msgRandom, message.groupId)

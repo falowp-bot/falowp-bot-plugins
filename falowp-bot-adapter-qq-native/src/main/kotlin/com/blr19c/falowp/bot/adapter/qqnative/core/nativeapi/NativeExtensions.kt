@@ -21,6 +21,9 @@ internal class NativeExtensions(
 ) {
     val callbacks = NativeCallbacks()
     private val web = ExtensionWeb(bridge, account.s("id"))
+    private val qzoneWeb = NativeQzoneWeb(web)
+    private val qzone = NativeQzone(account, contacts::uid, qzoneWeb::call)
+    private val qzoneAlbums = NativeQzoneAlbums(account.s("id"), qzoneWeb::cgi)
     private val groupFiles = NativeGroupFiles(bridge)
     private val friendList = NativeFriendList(bridge, account.s("id"))
     private val album = NativeAlbum(bridge, web, account.s("id"))
@@ -179,6 +182,20 @@ internal class NativeExtensions(
     }
 
     suspend fun call(operation: String, args: JsonNode): JsonNode {
+        if (operation in setOf(
+                "qzone_image_upload",
+                "qzone_image_publish",
+                "qzone_post_edit",
+                "qzone_post_delete",
+                "qzone_post_detail",
+                "qzone_albums",
+                "qzone_photos",
+                "qzone_album_create",
+                "qzone_album_delete",
+                "qzone_photo_delete"
+            )
+        ) return qzoneAlbums.call(operation, args)
+        if (operation.startsWith("qzone_")) return qzone.call(operation, args)
         if (operation.startsWith("group_files_")) return groupFiles.call(operation, args)
         val group = args.s("group_id")
         suspend fun uid() = contacts.uid(args.s("user_id"))
@@ -217,6 +234,7 @@ internal class NativeExtensions(
                         .map { obj("id" to it.s("id"), "height" to it.i("h"), "width" to it.i("w")) }
                     obj(
                         "notice_id" to row.s("fid"),
+                        "groupId" to group,
                         "sender_id" to row.s("u"),
                         "publish_time" to row.l("pubt"),
                         "message" to obj("text" to row.path("msg").s("text"), "image" to images, "images" to images),
@@ -248,6 +266,7 @@ internal class NativeExtensions(
                         "sender_id" to row.s("sender_uin"),
                         "operator_id" to row.s("add_digest_uin"),
                         "operator_time" to row.l("add_digest_time"),
+                        "groupId" to group,
                         "content" to row.path("msg_content"),
                         "msg_seq" to row.s("msg_seq"),
                         "msg_random" to row.s("msg_random")
@@ -373,7 +392,17 @@ internal class NativeExtensions(
                         bridge.msg("getMsgsByMsgId", Peer(row.i("chatType"), row.s("peerUid")), listOf(row.s("msgId")))
                             .list("msgList").firstOrNull()
                     obj(
-                        "lastestMsg" to msg,
+                        "lastestMsg" to msg?.let {
+                            obj(
+                                "msgId" to it.s("msgId"),
+                                "msgSeq" to it.s("msgSeq"),
+                                "msgTime" to it.s("msgTime"),
+                                "senderUin" to it.s("senderUin").takeIf(String::isNotBlank),
+                                "peerUid" to row.s("peerUid"),
+                                "chatType" to row.i("chatType"),
+                                "sendNickName" to it.s("sendNickName")
+                            )
+                        },
                         "peerUin" to row.s("peerUin"),
                         "remark" to row.s("remark"),
                         "msgTime" to row.s("msgTime"),

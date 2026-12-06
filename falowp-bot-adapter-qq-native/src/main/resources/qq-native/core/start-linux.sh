@@ -4,7 +4,7 @@ umask 077
 root=$1
 scripts=$2
 sh "$scripts/install-linux.sh" "$root"
-qq="$root/client-53644-$(dpkg --print-architecture)/opt/QQ"
+qq="$root/client-55173-$(dpkg --print-architecture)/opt/QQ"
 export HOME="$root/account"
 export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_CACHE_HOME="$HOME/.cache"

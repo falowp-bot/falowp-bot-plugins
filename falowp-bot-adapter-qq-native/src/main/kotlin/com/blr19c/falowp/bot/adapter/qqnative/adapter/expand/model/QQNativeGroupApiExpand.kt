@@ -1,7 +1,6 @@
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import tools.jackson.databind.JsonNode
 
 /**
  * 群聊扩展数据模型
@@ -110,14 +109,16 @@ class QQNativeGroupApiExpand {
          * 文本内容
          */
         val text: String,
+
         /**
          * 图片列表
          */
-        val image: List<JsonNode>,
+        val image: List<QQNativeNoticeImage>,
+
         /**
          * 图片列表
          */
-        val images: List<JsonNode>
+        val images: List<QQNativeNoticeImage>
     )
 
     /**
@@ -129,24 +130,34 @@ class QQNativeGroupApiExpand {
          */
         @field:JsonProperty("sender_id")
         val senderId: Long,
+
         /**
          * 发布时间
          */
         @field:JsonProperty("publish_time")
         val publishTime: Long,
+
         /**
          * 公告ID
          */
         @field:JsonProperty("notice_id")
         val noticeId: String,
+
+        /**
+         * 公告所属群号，用于后续公告操作
+         */
+        val groupId: String,
+
         /**
          * 公告内容
          */
         val message: GroupNoticeItemItemMessage,
+
         /**
          * 公告设置
          */
-        val settings: JsonNode?,
+        val settings: QQNativeNoticeSettings?,
+
         /**
          * 阅读数
          */
@@ -159,12 +170,27 @@ class QQNativeGroupApiExpand {
      */
     data class EssenceMsg(
         /**
+         * 精华消息所属群号
+         */
+        val groupId: String,
+
+        /**
          * 消息 ID
          */
         @field:JsonProperty("message_id")
         val messageId: String?,
-        @field:JsonProperty("msg_seq") val msgSeq: String,
-        @field:JsonProperty("msg_random") val msgRandom: String,
+
+        /**
+         * QQ 原生消息序号
+         */
+        @field:JsonProperty("msg_seq")
+        val msgSeq: String,
+
+        /**
+         * QQ 原生消息随机标识，与消息序号共同定位消息
+         */
+        @field:JsonProperty("msg_random")
+        val msgRandom: String,
 
         /**
          * 发送人
@@ -187,7 +213,7 @@ class QQNativeGroupApiExpand {
         /**
          * 消息内容
          */
-        val content: List<JsonNode>
+        val content: List<QQNativeEssenceContent>
     )
 
     /**
@@ -199,26 +225,31 @@ class QQNativeGroupApiExpand {
          */
         @field:JsonProperty("group_id")
         val groupId: Long,
+
         /**
          * 群名称
          */
         @field:JsonProperty("group_name")
         val groupName: String,
+
         /**
          * 成员数量
          */
         @field:JsonProperty("member_count")
         val memberCount: Long,
+
         /**
          * 最大成员数量
          */
         @field:JsonProperty("max_member_count")
         val maxMemberCount: Long,
+
         /**
          * 全员禁言状态
          */
         @field:JsonProperty("group_all_shut")
         val groupAllShut: Long,
+
         /**
          * 群备注
          */
@@ -235,48 +266,63 @@ class QQNativeGroupApiExpand {
          */
         @field:JsonProperty("request_id")
         val requestId: Long,
+
         /**
          * 邀请者QQ
          */
         @field:JsonProperty("invitor_uin")
         val invitorUin: Long,
+
         /**
          * 邀请者昵称
          */
         @field:JsonProperty("invitor_nick")
         val invitorNick: String?,
+
         /**
          * 群号
          */
         @field:JsonProperty("group_id")
         val groupId: Long,
+
         /**
          * 验证信息
          */
         val message: String?,
+
         /**
          * 群名称
          */
         @field:JsonProperty("group_name")
         val groupName: String?,
+
         /**
          * 是否已处理
          */
         val checked: Boolean,
+
         /**
          * 处理者QQ
          */
         val actor: Long,
+
         /**
          * 请求者昵称
          */
         @field:JsonProperty("requester_nick")
         val requesterNick: String?,
+
         /**
          * QQ 号无法解析时数字字段为 0，保留 UID 供调用方识别
          */
-        @field:JsonProperty("invitor_uid") val invitorUid: String = "",
-        @field:JsonProperty("actor_uid") val actorUid: String = ""
+        @field:JsonProperty("invitor_uid")
+        val invitorUid: String = "",
+
+        /**
+         * 操作人的 QQ 原生 UID，接口未返回时为空字符串
+         */
+        @field:JsonProperty("actor_uid")
+        val actorUid: String = ""
     )
 
     /**
@@ -288,6 +334,7 @@ class QQNativeGroupApiExpand {
          */
         @field:JsonProperty("invited_requests")
         val invitedRequests: List<GroupIgnoreAddRequestItemItem>,
+
         /**
          * 加入请求列表
          */
@@ -304,26 +351,31 @@ class QQNativeGroupApiExpand {
          */
         @field:JsonProperty("group_all_shut")
         val groupAllShut: Long,
+
         /**
          * 群备注
          */
         @field:JsonProperty("group_remark")
         val groupRemark: String,
+
         /**
          * 群号
          */
         @field:JsonProperty("group_id")
         val groupId: String,
+
         /**
          * 群名称
          */
         @field:JsonProperty("group_name")
         val groupName: String,
+
         /**
          * 成员人数
          */
         @field:JsonProperty("member_count")
         val memberCount: Long?,
+
         /**
          * 最大成员人数
          */
@@ -340,10 +392,12 @@ class QQNativeGroupApiExpand {
          */
         @field:JsonProperty("user_id")
         val userId: Long,
+
         /**
          * 用户昵称
          */
         val nickname: String,
+
         /**
          * 禁言截止时间
          */
@@ -360,44 +414,69 @@ class QQNativeGroupApiExpand {
          */
         @field:JsonProperty("album_id")
         val albumId: String,
+
         /**
          * 相册名称
          */
         @field:JsonProperty("album_name")
         val albumName: String,
+
         /**
          * 相册封面 URL
          */
         @field:JsonProperty("cover_url")
         val coverUrl: String?,
+
         /**
          * 创建时间（Unix 时间戳，秒）
          */
         @field:JsonProperty("create_time")
         val createTime: Long?,
+
         /**
-         * 相册原始数据，包含完整封面信息
+         * 后续查询、上传使用的相册引用
          */
-        val raw: JsonNode? = null
+        val reference: QQNativeGroupAlbumReference
     )
 
     /**
-     * 相册媒体信息
+     * 群相册图片或视频，引用包含删除和点赞所需的位置
      */
     data class AlbumMedia(
         /**
-         * 媒体 ID
+         * 媒体及所属群相册的定位信息，用于评论和点赞
          */
-        @field:JsonProperty("media_id")
-        val mediaId: String?,
+        val reference: QQNativeGroupAlbumMediaReference,
+
         /**
-         * 媒体访问 URL
+         * 图片或视频资源地址，接口未返回时为空
          */
         val url: String?,
+
         /**
-         * 完整的原生媒体记录，用于保留不同 QQ 版本的图片和视频字段
+         * 缩略图或视频封面地址，接口未返回时为空
          */
-        val raw: JsonNode
+        val thumbnail: String?,
+
+        /**
+         * 是否为视频
+         */
+        val video: Boolean,
+
+        /**
+         * 宽度，单位为像素，接口未返回时为空
+         */
+        val width: Int?,
+
+        /**
+         * 高度，单位为像素，接口未返回时为空
+         */
+        val height: Int?,
+
+        /**
+         * 媒体标题，接口未返回时为空
+         */
+        val title: String?
     )
 
 }

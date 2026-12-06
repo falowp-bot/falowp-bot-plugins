@@ -12,10 +12,12 @@ import kotlin.time.Duration.Companion.milliseconds
 class NativeSessionTest {
     @Test
     fun loginAppIdMustMatchPinnedNativeArchitecture() {
-        assertEquals("537391665", nativeAppId("3.2.34-53644", "arm64"))
-        assertEquals("537391664", nativeAppId("3.2.34-53644", "x64"))
-        assertFails { nativeAppId("3.2.34-53644", "other") }
+        assertEquals("537404843", nativeAppId("3.2.36-55173", "arm64"))
+        assertEquals("537404842", nativeAppId("3.2.36-55173", "x64"))
+        assertFails { nativeAppId("3.2.36-55173", "other") }
         assertFails { nativeAppId("other", "arm64") }
+        assertFails { nativeAppId("3.2.34-53644", "arm64") }
+        assertFails { nativeAppId("3.2.36-55123", "x64") }
     }
 
     @Test
@@ -47,7 +49,7 @@ class NativeSessionTest {
                 bridge, j(
                     obj(
                         "home" to home.toString(), "hostname" to hostname, "release" to "linux-test",
-                        "version" to "3.2.34-53644", "arch" to "arm64", "paths" to obj("accountPath" to accountPath)
+                        "version" to "3.2.36-55173", "arch" to "arm64", "paths" to obj("accountPath" to accountPath)
                     )
                 ), {}, {}, {})
             session.use {
@@ -66,8 +68,8 @@ class NativeSessionTest {
         try {
             val first = open("original-host", "123456781234123412341234567890ab")
             val second = open("replacement-host", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-            assertEquals("537391665", second.first.s("appid"))
-            assertEquals("537391665", second.second.s("appid"))
+            assertEquals("537404843", second.first.s("appid"))
+            assertEquals("537404843", second.second.s("appid"))
             assertEquals(first.first.s("hostName"), second.first.s("hostName"))
             assertEquals(first.second.path("deviceInfo").s("guid"), second.second.path("deviceInfo").s("guid"))
             assertEquals("original-host", second.second.path("deviceInfo").s("devName"))
@@ -115,7 +117,7 @@ class NativeSessionTest {
                 j(
                     obj(
                         "home" to home.toString(), "hostname" to "test", "release" to "linux-test",
-                        "version" to "3.2.34-53644", "arch" to "arm64",
+                        "version" to "3.2.36-55173", "arch" to "arm64",
                         "paths" to obj("accountPath" to home.resolve("account").toString())
                     )
                 ),

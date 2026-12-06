@@ -6,6 +6,8 @@ package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeCardMessage
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeEmojiLikes
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeEmojiLikeQuery
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeRecentMessage
 import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeConversation
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessageReceipt
@@ -19,7 +21,13 @@ import tools.jackson.databind.JsonNode
 /**
  * 追加自定义 Ark 卡片；构建器会复制 JSON，避免后续修改影响消息
  *
- * @param json 完整的原生 Ark 卡片内容
+ * @param card 查询或构建得到的卡片
+ */
+fun SendMessage.Builder.customCardMessage(card: QQNativeCardMessage) =
+    apply { messageList.addLast(card) }
+
+/**
+ * 追加自定义 Ark 原始内容
  */
 fun SendMessage.Builder.customCardMessage(json: JsonNode) =
     apply { messageList.addLast(QQNativeCardMessage(json.deepCopy())) }
@@ -29,16 +37,16 @@ fun SendMessage.Builder.customCardMessage(json: JsonNode) =
  *
  * @param groupId 群号，默认使用当前消息来源
  */
-suspend fun QQNativeBotApi.arkShareGroup(groupId: String = receiveMessage.source.id): JsonNode =
-    expandRequest("ark_share_group", mapOf("group_id" to groupId))
+suspend fun QQNativeBotApi.arkShareGroup(groupId: String = receiveMessage.source.id): QQNativeCardMessage =
+    QQNativeCardMessage(expandRequest("ark_share_group", mapOf("group_id" to groupId)))
 
 /**
  * 获取用户分享卡片
  *
  * @param userId QQ 号，默认使用当前消息发送者
  */
-suspend fun QQNativeBotApi.arkSharePeer(userId: String = receiveMessage.sender.id): JsonNode =
-    expandRequest("ark_share_peer", mapOf("user_id" to userId))
+suspend fun QQNativeBotApi.arkSharePeer(userId: String = receiveMessage.sender.id): QQNativeCardMessage =
+    QQNativeCardMessage(expandRequest("ark_share_peer", mapOf("user_id" to userId)))
 
 /**
  * 将当前账号的全部会话标记为已读
@@ -60,10 +68,12 @@ suspend fun QQNativeBotApi.getMiniAppArk(
     desc: String,
     picUrl: String,
     jumpUrl: String
-): JsonNode =
-    expandRequest(
-        "get_mini_app_ark",
-        mapOf("type" to type, "title" to title, "desc" to desc, "picUrl" to picUrl, "jumpUrl" to jumpUrl)
+): QQNativeCardMessage =
+    QQNativeCardMessage(
+        expandRequest(
+            "get_mini_app_ark",
+            mapOf("type" to type, "title" to title, "desc" to desc, "picUrl" to picUrl, "jumpUrl" to jumpUrl)
+        )
     )
 
 /**
@@ -85,17 +95,19 @@ suspend fun QQNativeBotApi.getCustomMiniAppArk(
     pathUrl: String,
     docUrl: String,
     iconUrl: String
-): JsonNode =
-    expandRequest(
-        "get_mini_app_ark",
-        mapOf(
-            "appId" to appId,
-            "title" to title,
-            "desc" to desc,
-            "picUrl" to picUrl,
-            "jumpUrl" to pathUrl,
-            "webUrl" to docUrl,
-            "iconUrl" to iconUrl
+): QQNativeCardMessage =
+    QQNativeCardMessage(
+        expandRequest(
+            "get_mini_app_ark",
+            mapOf(
+                "appId" to appId,
+                "title" to title,
+                "desc" to desc,
+                "picUrl" to picUrl,
+                "jumpUrl" to pathUrl,
+                "webUrl" to docUrl,
+                "iconUrl" to iconUrl
+            )
         )
     )
 
@@ -106,7 +118,14 @@ class QQNativeSendMessageScope(val builder: SendMessage.Builder, val api: QQNati
     /**
      * 追加自定义 Ark 卡片；构建器会复制 JSON，避免后续修改影响消息
      *
-     * @param json 完整的原生 Ark 卡片内容
+     * @param card 查询或构建得到的卡片
+     */
+    fun customCardMessage(card: QQNativeCardMessage) {
+        builder.customCardMessage(card)
+    }
+
+    /**
+     * 追加自定义 Ark 原始内容
      */
     fun customCardMessage(json: JsonNode) {
         builder.customCardMessage(json)
@@ -277,7 +296,7 @@ suspend fun QQNativeBotApi.fetchEmojiLike(
     count: Int = 20,
     cookie: String = ""
 ): QQNativeEmojiLikes =
-    expandRequest(
+    expandRequest<QQNativeEmojiLikes>(
         "fetch_emoji_like",
         context() + mapOf(
             "message_id" to messageId,
@@ -285,6 +304,11 @@ suspend fun QQNativeBotApi.fetchEmojiLike(
             "emoji_type" to emojiType,
             "count" to count,
             "cookie" to cookie
+        )
+    ).copy(
+        query = QQNativeEmojiLikeQuery(
+            messageId, emojiId, emojiType, receiveMessage.source.id,
+            receiveMessage.source.type == SourceTypeEnum.GROUP, count
         )
     )
 
@@ -358,3 +382,41 @@ fun MessageMatch.Build.qqNative() = apply {
  * 限定消息匹配器仅匹配 QQ Native 适配器
  */
 fun MessageMatch.qqNative() = copy(adapterId = "QQNative")
+
+
+/**
+ * 使用完整分页对象继续查询表情回应
+ */
+suspend fun QQNativeBotApi.nextEmojiLikes(page: QQNativeEmojiLikes): QQNativeEmojiLikes {
+    require(!page.isLastPage && page.cookie.isNotBlank()) { "表情回应已读完或缺少游标" }
+    val query = requireNotNull(page.query) { "表情回应缺少查询上下文" }
+    return expandRequest<QQNativeEmojiLikes>(
+        "fetch_emoji_like", mapOf(
+            "message_id" to query.messageId,
+            "emoji_id" to query.emojiId, "emoji_type" to query.emojiType, "target" to query.target,
+            "group" to query.group, "count" to query.count, "cookie" to page.cookie
+        )
+    ).copy(query = query)
+}
+
+/**
+ * 查询最近会话中的完整消息，不依赖当前消息来源
+ */
+suspend fun QQNativeBotApi.getMsg(message: QQNativeRecentMessage): QQNativeMessage {
+    val peer =
+        if (message.chatType == 2) QQNativeConversation.Group(message.peerUid) else QQNativeConversation.Private(message.peerUid)
+    val context = QQNativeMessage(peer, message.peerUid, QQNativeMessageReceipt("", "", "", ""), "", 0, emptyList())
+    return checkNotNull(
+        nativeAccount().messages.resolve(
+            context,
+            QQNativeReceivedPart.Reply(message.msgId, message.msgSeq, "", message.msgTime)
+        )
+    ) { "消息不存在" }
+}
+
+/**
+ * 撤回最近会话中定位到的消息，不依赖当前消息来源
+ */
+suspend fun QQNativeBotApi.deleteMsg(message: QQNativeRecentMessage) = expandUnit(
+    "delete_msg", mapOf("message_id" to message.msgId, "target" to message.peerUid, "group" to (message.chatType == 2))
+)

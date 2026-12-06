@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const clients = {
-    arm64: '8f17c51f111f33efcff42aae11850436500d7ca7d0f82935db0b826cb1459b4a',
-    x64: '236ff3ebf29310c75a41394d80db4587411d43d66208c2a7d58b160d7b7b213b'
+    arm64: 'c4753e5d8617511d404c2913291ab51db38668eeceaed397f798080987ef6a44',
+    x64: '81e4fc55328996902706dedecddb145114a74bf805702632ac6685027bd23c77'
 };
 
 function install(directory) {
