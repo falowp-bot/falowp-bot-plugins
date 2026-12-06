@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.adapter.qq.core.message
 
+import com.blr19c.falowp.bot.adapter.qq.core.user.QQUserAuth
 import com.blr19c.falowp.bot.adapter.qq.core.config.QQGroupMessageMode
 import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.expand.ImageUrl
@@ -163,10 +164,7 @@ internal object QQMessageConverter {
     private fun user(node: JsonNode, private: Boolean): ReceiveMessage.User {
         val id = node.path(if (private) "user_openid" else "member_openid").safeString()
             .ifBlank { node.path("id").safeString() }
-        val auth = when (node.path("member_role").safeString()) {
-            "owner", "admin" -> ApiAuth.MANAGER
-            else -> ApiAuth.ORDINARY_MEMBER
-        }
+        val auth = QQUserAuth.resolve(id, node.path("member_role").safeString())
         return ReceiveMessage.User(
             id,
             node.path("member_nickname").safeString().ifBlank { node.path("username").safeString() },

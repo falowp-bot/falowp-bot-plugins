@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.adapter.qq.core.event
 
 import com.blr19c.falowp.bot.adapter.qq.api.QQBotApi
+import com.blr19c.falowp.bot.adapter.qq.core.user.QQUserAuth
 import com.blr19c.falowp.bot.adapter.qq.api.QQBotApiSupport
 import com.blr19c.falowp.bot.adapter.qq.expand.event.QQInteractionEvent
 import com.blr19c.falowp.bot.adapter.qq.expand.event.QQRelationEvent
@@ -51,9 +52,9 @@ internal object QQEventDispatcher {
 
     private fun convert(raw: JsonNode, source: ReceiveMessage.Source): Plugin.Listener.Event {
         val data = raw.path("d")
-        val actor = ReceiveMessage.User.empty().copy(
-            id = data.path("group_member_openid").safeString()
-                .ifBlank { data.path("op_member_openid").safeString() }.ifBlank { userId(data) })
+        val actorId = data.path("group_member_openid").safeString()
+            .ifBlank { data.path("op_member_openid").safeString() }.ifBlank { userId(data) }
+        val actor = ReceiveMessage.User.empty().copy(id = actorId, auth = QQUserAuth.resolve(actorId))
         val eventId = raw.path("id").safeString()
         val type = raw.path("t").safeString()
         return if (type == "INTERACTION_CREATE") QQInteractionEvent(
