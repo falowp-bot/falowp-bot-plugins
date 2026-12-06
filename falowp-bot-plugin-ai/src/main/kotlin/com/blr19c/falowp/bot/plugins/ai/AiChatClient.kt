@@ -3,10 +3,10 @@ package com.blr19c.falowp.bot.plugins.ai
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.pluginConfigProperty
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.*
+import io.ktor.client.engine.cio.*
 import io.ktor.client.request.*
-import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
@@ -24,11 +24,13 @@ internal object AiChatClient {
             val context = AiCapabilities.context(botApi)
             val infos = AiCapabilities.tools(context).associateBy { AiCapabilities.toolName(it.id) }
             val tools = infos.map { [name, info] ->
-                mapOf("type" to "function", "function" to mapOf(
-                    "name" to name,
-                    "description" to "${info.name}: ${info.desc}; 能力ID:${info.id}; 只读:${info.readOnly}",
-                    "parameters" to AiCapabilities.schema(info)
-                ))
+                mapOf(
+                    "type" to "function", "function" to mapOf(
+                        "name" to name,
+                        "description" to "${info.name}: ${info.desc}; 能力ID:${info.id}; 只读:${info.readOnly}",
+                        "parameters" to AiCapabilities.schema(info)
+                    )
+                )
             }
             val messages = session.messages(botApi).toMutableList()
             messages.add(Json.readJsonNode(Json.toJsonString(mapOf("role" to "user", "content" to question))))
@@ -62,9 +64,17 @@ internal object AiChatClient {
                         } catch (ex: Exception) {
                             Json.toJsonString(mapOf("error" to (ex.message ?: "工具执行失败")))
                         }
-                        messages.add(Json.readJsonNode(Json.toJsonString(mapOf(
-                            "role" to "tool", "tool_call_id" to callId, "content" to if (result.length <= 64000) result else result.take(64000) + "\n[结果过长,已截断]"
-                        ))))
+                        messages.add(
+                            Json.readJsonNode(
+                                Json.toJsonString(
+                                    mapOf(
+                                        "role" to "tool",
+                                        "tool_call_id" to callId,
+                                        "content" to if (result.length <= 64000) result else result.take(64000) + "\n[结果过长,已截断]"
+                                    )
+                                )
+                            )
+                        )
                     }
                 }
                 throw IllegalStateException("AI已达到最大执行轮数,请缩小任务范围")

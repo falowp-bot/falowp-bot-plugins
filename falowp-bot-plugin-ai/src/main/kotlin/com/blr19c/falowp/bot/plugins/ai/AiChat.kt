@@ -25,7 +25,9 @@ class AiChat {
                 originalClass != AiChat::class && pluginEnable &&
                         (terminateEvent || match.regex != null) && match.checkMath(message)
             }
-    }), order = Int.MAX_VALUE, queueCapacity = 64, onSuccess = {}) {
+    }), order = Int.MAX_VALUE, queueCapacity = 64, onSuccess = {}, onOverFlow = {
+        sendReply("AI等待队列已满,请稍后再试")
+    }) {
         if (!chatEnabled() || !AiMessageMode.accepts(receiveMessage)) return@queueMessage
         val question = receiveMessage.content.message
         if (question.isBlank()) return@queueMessage

@@ -1,18 +1,17 @@
 package com.blr19c.falowp.bot.plugins.ai
 
 import com.blr19c.falowp.bot.system.capability.CapabilityManagement
-
 import com.blr19c.falowp.bot.system.json.Json
 import io.ktor.http.*
-import io.ktor.server.application.ApplicationCall
-import io.ktor.server.response.respond
+import io.ktor.server.application.*
+import io.ktor.server.response.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import tools.jackson.databind.JsonNode
+import java.util.*
 import java.util.concurrent.ConcurrentHashMap
-import java.util.UUID
 
 /**
  * 支持独立会话的MCP Streamable HTTP接入
@@ -20,7 +19,11 @@ import java.util.UUID
  */
 @Suppress("UastIncorrectHttpHeaderInspection") // MCP协议自定义请求头
 internal object AiMcp {
+    private val pluginVersion = Properties().apply {
+        requireNotNull(AiMcp::class.java.getResourceAsStream("/ai-version.properties")).use { load(it) }
+    }.getProperty("version")
     private val versions = setOf("2025-03-26", "2025-06-18", "2025-11-25")
+
     private class Session(val owner: String, val version: String) {
         var touched = System.nanoTime()
         var initialized = false
@@ -72,13 +75,14 @@ internal object AiMcp {
         require(accept.contains("application/json") && accept.contains("text/event-stream")) { "不支持的响应类型" }
         val body = try {
             call.jsonBody()
-        } catch (ex: IllegalArgumentException) {
+        } catch (_: IllegalArgumentException) {
             call.json(error(null, -32700, "JSON格式不正确"))
             return
         }
         val id = body.path("id").takeUnless { it.isMissingNode }
         if (!body.isObject || body.path("jsonrpc").asString("") != "2.0" ||
-            !body.path("method").isString || id?.let { !it.isString && !it.isNumber } == true) {
+            !body.path("method").isString || id?.let { !it.isString && !it.isNumber } == true
+        ) {
             call.json(error(null, -32600, "无效的JSON-RPC请求"))
             return
         }
@@ -86,7 +90,8 @@ internal object AiMcp {
         val params = body.path("params")
         if (method == "initialize" && id != null) {
             if (!params.path("protocolVersion").isString || !params.path("clientInfo").isObject ||
-                !params.path("capabilities").isObject || call.request.headers["Mcp-Session-Id"] != null) {
+                !params.path("capabilities").isObject || call.request.headers["Mcp-Session-Id"] != null
+            ) {
                 call.json(error(id, -32602, "初始化参数不正确"))
                 return
             }
@@ -102,11 +107,15 @@ internal object AiMcp {
                 return
             }
             call.response.headers.append("Mcp-Session-Id", sessionId)
-            call.json(mapOf("jsonrpc" to "2.0", "id" to id, "result" to mapOf(
-                "protocolVersion" to negotiated,
-                "capabilities" to mapOf("tools" to mapOf("listChanged" to false)),
-                "serverInfo" to mapOf("name" to "falowp-bot-plugin-ai", "version" to "3.0.0-alpha.1")
-            )))
+            call.json(
+                mapOf(
+                    "jsonrpc" to "2.0", "id" to id, "result" to mapOf(
+                        "protocolVersion" to negotiated,
+                        "capabilities" to mapOf("tools" to mapOf("listChanged" to false)),
+                        "serverInfo" to mapOf("name" to "falowp-bot-plugin-ai", "version" to pluginVersion)
+                    )
+                )
+            )
             return
         }
         val session = session(call, caller) ?: return
@@ -131,8 +140,8 @@ internal object AiMcp {
         val key = Json.toJsonString(id)
         val job = currentCoroutineContext().job
         if (synchronized(sessions) {
-            if (!sessions.containsValue(session)) true else session.running.putIfAbsent(key, job) != null
-        }) {
+                if (!sessions.containsValue(session)) true else session.running.putIfAbsent(key, job) != null
+            }) {
             call.json(error(id, -32600, "请求ID正在执行"))
             return
         }
@@ -154,17 +163,22 @@ internal object AiMcp {
                     if (offset + 128 < infos.size) result["nextCursor"] = (offset + 128).toString()
                     result
                 }
+
                 "tools/call" -> {
                     require(params.path("name").isString && params.path("arguments").isObject) { "工具调用参数不正确" }
-                    val info = AiCapabilities.tools(caller.context).find { AiCapabilities.toolName(it.id) == params.path("name").asString() }
+                    val info = AiCapabilities.tools(caller.context)
+                        .find { AiCapabilities.toolName(it.id) == params.path("name").asString() }
                     if (info == null) {
                         call.json(error(id, -32602, "工具不存在或没有调用权限"))
                         return
                     }
                     try {
                         val arguments = params.path("arguments")
-                        require(arguments.propertyNames().all { it in setOf("input", "target", "message") }) { "工具参数不正确" }
-                        val output = CapabilityManagement.invoke(info.id, caller.invocation(arguments), arguments.path("input"))
+                        require(
+                            arguments.propertyNames()
+                                .all { it in setOf("input", "target", "message") }) { "工具参数不正确" }
+                        val output =
+                            CapabilityManagement.invoke(info.id, caller.invocation(arguments), arguments.path("input"))
                         toolResult(Json.toJsonString(output), false)
                     } catch (ex: CancellationException) {
                         throw ex
@@ -172,13 +186,14 @@ internal object AiMcp {
                         toolResult("能力执行失败:${ex.javaClass.simpleName}; 可通过HTTP执行记录查询详情", true)
                     }
                 }
+
                 else -> {
                     call.json(error(id, -32601, "方法不存在"))
                     return
                 }
             }
             call.json(mapOf("jsonrpc" to "2.0", "id" to id, "result" to result))
-        } catch (ex: IllegalArgumentException) {
+        } catch (_: IllegalArgumentException) {
             call.json(error(id, -32602, "请求参数不正确"))
         } finally {
             session.running.remove(key, job)

@@ -1,6 +1,5 @@
 package com.blr19c.falowp.bot.plugins.ai
 
-import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotTarget
 import com.blr19c.falowp.bot.system.capability.*
 import com.blr19c.falowp.bot.system.config
@@ -10,12 +9,11 @@ import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.web.WebServer
 import io.ktor.http.*
-import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.*
 import kotlinx.coroutines.CancellationException
 import tools.jackson.databind.JsonNode
 import java.io.ByteArrayOutputStream
@@ -28,11 +26,16 @@ import java.util.concurrent.ConcurrentHashMap
 @Plugin(name = "AI接入", tag = "系统", hidden = true)
 class AiAccess : PluginLifecycle {
     init {
+        AiAccessClients.configure()
+        AiAccessMessages.configure()
         WebServer.registerRoute { install(route) }
     }
 
     internal fun install(root: Route) {
         root.route("/ai") {
+            get("/access") {
+                guarded(call, "http") { caller -> call.json(AiAccessClients.effective(caller)) }
+            }
             get("/capabilities") {
                 guarded(call, "http") { caller -> call.json(AiCapabilities.tools(caller.context)) }
             }
@@ -41,7 +44,14 @@ class AiAccess : PluginLifecycle {
                     val body = call.jsonBody()
                     val id = requireNotNull(call.parameters["id"])
                     require(body.has("input")) { "缺少input" }
-                    call.json(CapabilityManagement.invoke(id, caller.invocation(body), body.path("input"), options(body)))
+                    call.json(
+                        CapabilityManagement.invoke(
+                            id,
+                            caller.invocation(body),
+                            body.path("input"),
+                            options(body)
+                        )
+                    )
                 }
             }
             post("/executions") {
@@ -73,7 +83,10 @@ class AiAccess : PluginLifecycle {
             post("/executions/{id}/cancel") {
                 guarded(call, "http") { caller ->
                     val id = requireNotNull(call.parameters["id"])
-                    if (caller.execution(id) == null) call.json(mapOf("error" to "执行记录不存在"), HttpStatusCode.NotFound)
+                    if (caller.execution(id) == null) call.json(
+                        mapOf("error" to "执行记录不存在"),
+                        HttpStatusCode.NotFound
+                    )
                     else call.json(mapOf("cancelled" to CapabilityManagement.cancel(id, caller.context)))
                 }
             }
@@ -151,33 +164,18 @@ class AiAccess : PluginLifecycle {
             if (token.length !in 32..4096) return null
             val clients = settings.path("clients")
             require(clients.isArray) { "请配置接入客户端" }
-            require(clients.iterator().asSequence().map { it.path("id").asString() }.distinct().count() == clients.size()) { "客户端ID不能重复" }
+            require(
+                clients.iterator().asSequence().map { it.path("id").asString() }.distinct().count() == clients.size()
+            ) { "客户端ID不能重复" }
             val client = clients.singleOrNull {
                 val expected = it.path("token").asString("")
                 expected.length >= 32 && MessageDigest.isEqual(hash(expected), hash(token))
             } ?: return null
-            val id = client.path("id").asString("")
-            require(id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "客户端ID格式不正确" }
-            val auth = ApiAuth.valueOf(client.path("auth").asString("ORDINARY_MEMBER"))
-            val fullAccess = client.path("fullAccess").asBoolean(false)
-            val capabilities = if (fullAccess) null else client.path("capabilities").iterator().asSequence().map { it.asString() }.toSet()
-            val targetNode = client.path("target")
-            require(targetNode.isMissingNode || targetNode.isNull || targetNode.isObject) { "目标配置必须是对象" }
-            val target = targetNode.takeIf { it.isObject }?.let {
-                require(listOf("adapterId", "botId", "sourceId").all { key ->
-                    it.path(key).isString && it.path(key).asString().isNotBlank()
-                }) { "目标配置不完整" }
-                BotTarget(it.path("adapterId").asString(), it.path("botId").asString(), it.path("sourceId").asString())
-            }
-            return AiAccessCaller(
-                CapabilityContext("ai:external:$id", auth, capabilities, target = target),
-                fullAccess = fullAccess && auth == ApiAuth.ADMINISTRATOR,
-                observeSystem = fullAccess && auth == ApiAuth.ADMINISTRATOR && client.path("observeSystem").asBoolean(false),
-                observeMessages = fullAccess && auth == ApiAuth.ADMINISTRATOR && client.path("observeMessages").asBoolean(false)
-            )
+            return AiAccessClients.caller(client)
         }
 
-        private fun hash(value: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+        private fun hash(value: String): ByteArray =
+            MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
     }
 }
 
@@ -186,11 +184,16 @@ internal data class AiAccessCaller(
     val observeSystem: Boolean = false,
     val observeMessages: Boolean = false,
     val fullAccess: Boolean = false,
+    val allowedTargets: List<BotTarget> = emptyList(),
+    val observeTargets: List<BotTarget> = emptyList(),
+    val messageMode: String = "mention",
+    val legacyTarget: Boolean = false,
 ) {
     fun visible(execution: CapabilityExecution): Boolean = execution.callerId == context.callerId &&
-        context.capabilities?.contains(execution.capabilityId) != false
+            context.capabilities?.contains(execution.capabilityId) != false
 
-    fun execution(id: String): CapabilityExecution? = CapabilityManagement.execution(id, context)?.takeIf { visible(it) }
+    fun execution(id: String): CapabilityExecution? =
+        CapabilityManagement.execution(id, context)?.takeIf { visible(it) }
 }
 
 internal suspend fun ApplicationCall.json(value: Any, status: HttpStatusCode = HttpStatusCode.OK) {

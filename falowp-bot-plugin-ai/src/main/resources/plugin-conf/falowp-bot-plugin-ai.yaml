@@ -21,13 +21,15 @@ bot:
       contextMaxMessageChars: 800
       # capabilities不配置时按消息发送人的真实权限选择能力,空数组表示不使用工具
       access:
+        #参与消息插件排序,数值越小越先执行,修改后重启生效
+        order: 2147483647
         http:
           enabled: false
         mcp:
           enabled: false
         # 仅填写允许的浏览器Origin,无Origin的服务端请求不受此项限制
-        allowedOrigins: []
-        clients: []
+        allowedOrigins: [ ]
+        clients: [ ]
         # 客户端示例,token使用至少32字符的随机值,与模型apiKey分开配置
         # - id: local-harness
         #   token: 替换为独立随机凭据
@@ -35,7 +37,8 @@ bot:
         #   fullAccess: true
         #   observeSystem: true
         #   observeMessages: false
-        #   target:
+        #   observeTargets: []
+        #   defaultTarget:
         #     adapterId: 适配器运行标识
         #     botId: 机器人账号
         #     sourceId: 接收人或群号

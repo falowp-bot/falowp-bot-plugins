@@ -31,11 +31,15 @@ internal object AiCapabilities {
      * 使用完整来源计算会话标识,昵称变化不影响历史
      */
     fun identity(botApi: BotApi): String {
-        val message = botApi.receiveMessage
-        return digest(Json.toJsonString(listOf(
-            message.adapter.id, message.self.id, message.source.type.name,
-            message.source.id, message.sender.id
-        )))
+        (val sender, val source, val self, val adapter) = botApi.receiveMessage
+        return digest(
+            Json.toJsonString(
+                listOf(
+                    adapter.id, self.id, source.type.name,
+                    source.id, sender.id
+                )
+            )
+        )
     }
 
     fun toolName(id: String): String = "falowp_${digest(id).take(48)}"

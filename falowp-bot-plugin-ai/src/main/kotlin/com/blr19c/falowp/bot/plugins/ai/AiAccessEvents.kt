@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.plugins.ai
 import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.capability.CapabilityManagement
 import com.blr19c.falowp.bot.system.json.Json
+import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.runtime.*
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -13,7 +14,6 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * 执行与运行状态通知,断线或消费缓慢时应重新查询当前状态
@@ -25,10 +25,11 @@ internal object AiAccessEvents {
         check(connections.tryAcquire()) { "事件连接数量已达上限" }
         try {
             call.response.headers.append(HttpHeaders.CacheControl, "no-cache")
+            call.response.headers.append("X-Accel-Buffering", "no")
             call.respondBytesWriter(ContentType.Text.EventStream) {
                 val executions = CapabilityManagement.events().map { "execution" to it }
                 val system = SystemEvents.events().mapNotNull { (val sequence, val timestamp, val value = event) ->
-                    if (value is MessageReceivedEvent) {
+                    if (value is AiAccessMessageEvent) {
                         val message = value.message
                         val bot = AdapterApplication.botInfos().singleOrNull {
                             it["botId"] == message.self.id &&
@@ -69,49 +70,56 @@ internal object AiAccessEvents {
                         emit("heartbeat" to Unit)
                     }
                 }
-                withTimeoutOrNull(5.minutes) {
-                    channelFlow {
-                        launch(start = CoroutineStart.UNDISPATCHED) { executions.collect { send(it) } }
-                        launch(start = CoroutineStart.UNDISPATCHED) { system.collect { send(it) } }
-                        send("connected" to Unit)
-                        heartbeat.collect { send(it) }
-                    }.collect { [type, data] ->
-                        val current = AiAccess.authenticate(call)
-                        if (current == null || current.context.callerId != caller.context.callerId ||
-                            !AiAccess.settings().path("http").path("enabled").asBoolean(false)
-                        ) {
-                            throw CancellationException("接入权限已失效")
-                        }
-                        when (type) {
-                            "connected" -> writeStringUtf8(": connected; query executions after reconnect\n\n")
-                            "heartbeat" -> writeStringUtf8(": heartbeat\n\n")
-                            "execution" -> {
-                                val execution = data as com.blr19c.falowp.bot.system.capability.CapabilityExecution
-                                if (!current.visible(execution)) return@collect
-                                writeStringUtf8("event: execution\ndata: ${Json.toJsonString(execution)}\n\n")
-                            }
-
-                            "message" -> {
-                                if (!current.observeMessages) return@collect
-                                val message = data as Map<*, *>
-                                if (!AiMessageMode.accepts(message["atMe"] == true)) return@collect
-                                current.context.target?.let { (val adapterId, val botId, val sourceId) ->
-                                    val resolved = message["target"] as? Map<*, *>
-                                    if ((resolved?.get("adapterId")
-                                            ?: message["adapterId"]) != adapterId || message["botId"] != botId ||
-                                        message["sourceId"] != sourceId
-                                    ) return@collect
-                                }
-                                writeStringUtf8("event: message\ndata: ${Json.toJsonString(message)}\n\n")
-                            }
-
-                            "system" -> {
-                                if (!current.observeSystem) return@collect
-                                writeStringUtf8("event: system\ndata: ${Json.toJsonString(data)}\n\n")
-                            }
-                        }
-                        flush()
+                var subscription: Map<String, Any?>? = null
+                channelFlow {
+                    launch(start = CoroutineStart.UNDISPATCHED) { executions.collect { send(it) } }
+                    launch(start = CoroutineStart.UNDISPATCHED) { system.collect { send(it) } }
+                    send("connected" to Unit)
+                    heartbeat.collect { send(it) }
+                }.collect { [type, data] ->
+                    val current = AiAccess.authenticate(call)
+                    if (current == null || current.context.callerId != caller.context.callerId ||
+                        !AiAccess.settings().path("http").path("enabled").asBoolean(false) ||
+                        !PluginRuntime.enabled(AiAccess::class)
+                    ) {
+                        throw CancellationException("接入权限已失效")
                     }
+                    val effective = AiAccessClients.effective(current)
+                    if (subscription != effective) {
+                        if (subscription == null) writeStringUtf8(": connected; query executions after reconnect\n\n")
+                        writeStringUtf8("event: subscription\ndata: ${Json.toJsonString(effective)}\n\n")
+                        flush()
+                        subscription = effective
+                    }
+                    when (type) {
+                        "connected" -> Unit
+                        "heartbeat" -> writeStringUtf8(": heartbeat\n\n")
+                        "execution" -> {
+                            val execution = data as com.blr19c.falowp.bot.system.capability.CapabilityExecution
+                            if (!current.visible(execution)) return@collect
+                            writeStringUtf8("event: execution\ndata: ${Json.toJsonString(execution)}\n\n")
+                        }
+
+                        "message" -> {
+                            if (!current.observeMessages) return@collect
+                            val message = data as Map<*, *>
+                            if (current.messageMode == "mention" && message["atMe"] != true) return@collect
+                            if (current.observeTargets.isNotEmpty()) {
+                                val resolved = message["target"] as? Map<*, *>
+                                if (current.observeTargets.none { (val adapterId, val botId, val sourceId) ->
+                                        (resolved?.get("adapterId") ?: message["adapterId"]) == adapterId &&
+                                                message["botId"] == botId && message["sourceId"] == sourceId
+                                    }) return@collect
+                            }
+                            writeStringUtf8("event: message\ndata: ${Json.toJsonString(message)}\n\n")
+                        }
+
+                        "system" -> {
+                            if (!current.observeSystem) return@collect
+                            writeStringUtf8("event: system\ndata: ${Json.toJsonString(data)}\n\n")
+                        }
+                    }
+                    flush()
                 }
             }
         } finally {
