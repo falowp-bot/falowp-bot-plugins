@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.adapter.qqnative.adapter
 
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilities
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.message.NativeMessages
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.notice.nativeNotice
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.scheduling.NativeScheduling
@@ -16,6 +17,7 @@ class QQNativeApplication : BotAdapterInterface {
     override suspend fun start(register: BotAdapterRegister) {
         registerSessionRoutes { client.status }
         AdapterApplication.botApiSupportRegister(NativeScheduling)
+        NativeCapabilities.register()
         client.start { register.finish(this) }
     }
 

@@ -1,4 +1,4 @@
-version = "3.0.0-alpha.1.1"
+version = "3.0.0-alpha.1.2"
 
 mavenPublishing {
     coordinates(project.group.toString(), project.name, project.version.toString())

@@ -6,6 +6,7 @@ import com.blr19c.falowp.bot.adapter.qqnative.adapter.message.NativeMessages
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
+import com.blr19c.falowp.bot.system.api.SourceTypeEnum
 import com.blr19c.falowp.bot.system.scheduling.api.SchedulingBotApiSupport
 import kotlin.reflect.KClass
 
@@ -13,6 +14,10 @@ import kotlin.reflect.KClass
  * 为定时任务提供当前 QQ 账号信息，供框架构建 BotApi 上下文
  */
 internal object NativeScheduling : SchedulingBotApiSupport {
+    override fun adapterId(): String = QQNativeApplication::class.java.name
+
+    override fun botId(): String? = QQNativeApplication.client.status.accountId
+
     override suspend fun supportReceive(receiveId: String): Boolean {
         val client = QQNativeApplication.client
         (val phase, val accountId) = client.status
@@ -24,8 +29,15 @@ internal object NativeScheduling : SchedulingBotApiSupport {
     override suspend fun bot(receiveId: String, originalClass: KClass<*>): BotApi {
         val client = QQNativeApplication.client
         val account = client.account(client.status.accountId.orEmpty())
+        val group = account.contacts.groups().any { it.id == receiveId }
+        val empty = ReceiveMessage.empty()
         return QQNativeBotApi(
-            ReceiveMessage.empty().copy(
+            empty.copy(
+                source = empty.source.copy(
+                    id = receiveId,
+                    type = if (group) SourceTypeEnum.GROUP else SourceTypeEnum.PRIVATE
+                ),
+                sender = if (group) empty.sender else empty.sender.copy(id = receiveId),
                 self = NativeMessages.self(account),
                 adapter = ReceiveMessage.Adapter("QQNative", Unit)
             ), originalClass, account

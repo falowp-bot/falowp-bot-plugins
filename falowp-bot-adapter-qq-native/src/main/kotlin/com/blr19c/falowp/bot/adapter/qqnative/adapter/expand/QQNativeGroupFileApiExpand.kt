@@ -1,5 +1,8 @@
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 
+import com.blr19c.falowp.bot.system.api.ApiAuth
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityScope
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapability
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.*
 import com.blr19c.falowp.bot.system.api.SendMessage
@@ -9,6 +12,12 @@ import java.nio.file.Path
 /**
  * 分页查询群文件，folderId 为空时查询根目录
  */
+@NativeCapability(
+    "getGroupFiles",
+    "分页查询群文件，folderId 为空时查询根目录", auth = ApiAuth.ORDINARY_MEMBER, scope = NativeCapabilityScope.GROUP,
+    readOnly = true,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.getGroupFiles(
     groupId: String = receiveMessage.source.id, folderId: String = "",
     startIndex: Int = 0, count: Int = 100
@@ -27,12 +36,28 @@ suspend fun QQNativeBotApi.getGroupFiles(
 /**
  * 查询群文件数量和空间用量
  */
+@NativeCapability(
+    "getGroupFileSpace",
+    "查询群文件数量和空间用量",
+    auth = ApiAuth.ORDINARY_MEMBER,
+    scope = NativeCapabilityScope.GROUP,
+    readOnly = true,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.getGroupFileSpace(groupId: String = receiveMessage.source.id): QQNativeGroupFileSpace =
     expandRequest("group_files_space", mapOf("group_id" to groupId))
 
 /**
  * 查询单个群文件的详情
  */
+@NativeCapability(
+    "getGroupFile",
+    "查询单个群文件的详情",
+    auth = ApiAuth.ORDINARY_MEMBER,
+    scope = NativeCapabilityScope.GROUP,
+    readOnly = true,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.getGroupFile(fileId: String, groupId: String = receiveMessage.source.id): QQNativeGroupFile =
     expandRequest<QQNativeGroupFile>(
         "group_files_info",
@@ -42,12 +67,28 @@ suspend fun QQNativeBotApi.getGroupFile(fileId: String, groupId: String = receiv
 /**
  * 获取群文件临时下载地址
  */
+@NativeCapability(
+    "getGroupFileUrl",
+    "获取群文件临时下载地址",
+    auth = ApiAuth.ORDINARY_MEMBER,
+    scope = NativeCapabilityScope.GROUP,
+    readOnly = true,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.getGroupFileUrl(fileId: String, groupId: String = receiveMessage.source.id): String =
     expandRequest("group_files_url", mapOf("group_id" to groupId, "file_id" to fileId))
 
 /**
  * 在群文件根目录创建文件夹
  */
+@NativeCapability(
+    "createGroupFolder",
+    "在群文件根目录创建文件夹",
+    auth = ApiAuth.MANAGER,
+    scope = NativeCapabilityScope.GROUP,
+    readOnly = false,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.createGroupFolder(
     name: String,
     groupId: String = receiveMessage.source.id
@@ -59,18 +100,38 @@ suspend fun QQNativeBotApi.createGroupFolder(
 /**
  * 删除群文件夹及其内容
  */
+@NativeCapability(
+    "deleteGroupFolder",
+    "删除群文件夹及其内容",
+    auth = ApiAuth.MANAGER,
+    scope = NativeCapabilityScope.GROUP,
+    readOnly = false,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.deleteGroupFolder(folderId: String, groupId: String = receiveMessage.source.id) =
     expandUnit("group_files_delete_folder", mapOf("group_id" to groupId, "folder_id" to folderId))
 
 /**
  * 删除群文件，业务标识从文件详情读取
  */
+@NativeCapability(
+    "deleteGroupFile",
+    "删除群文件，业务标识从文件详情读取", auth = ApiAuth.MANAGER, scope = NativeCapabilityScope.GROUP,
+    readOnly = false,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.deleteGroupFile(fileId: String, groupId: String = receiveMessage.source.id) =
     expandUnit("group_files_delete", mapOf("group_id" to groupId, "file_id" to fileId))
 
 /**
  * 移动群文件，目录标识使用列表接口的返回值，根目录传 /
  */
+@NativeCapability(
+    "moveGroupFile",
+    "移动群文件，目录标识使用列表接口的返回值，根目录传 /", auth = ApiAuth.MANAGER, scope = NativeCapabilityScope.GROUP,
+    readOnly = false,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.moveGroupFile(
     fileId: String, fromFolder: String, toFolder: String,
     groupId: String = receiveMessage.source.id
@@ -82,6 +143,12 @@ suspend fun QQNativeBotApi.moveGroupFile(
 /**
  * 重命名群文件，folderId 为文件当前所在目录
  */
+@NativeCapability(
+    "renameGroupFile",
+    "重命名群文件，folderId 为文件当前所在目录", auth = ApiAuth.MANAGER, scope = NativeCapabilityScope.GROUP,
+    readOnly = false,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.renameGroupFile(
     fileId: String, name: String, folderId: String = "/",
     groupId: String = receiveMessage.source.id
@@ -93,6 +160,14 @@ suspend fun QQNativeBotApi.renameGroupFile(
 /**
  * 将临时群文件转为永久群文件
  */
+@NativeCapability(
+    "saveGroupFile",
+    "将临时群文件转为永久群文件",
+    auth = ApiAuth.MANAGER,
+    scope = NativeCapabilityScope.GROUP,
+    readOnly = false,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.saveGroupFile(fileId: String, groupId: String = receiveMessage.source.id) =
     expandUnit("group_files_save", mapOf("group_id" to groupId, "file_id" to fileId))
 
@@ -107,6 +182,13 @@ suspend fun QQNativeBotApi.uploadGroupFile(
 /**
  * 下载并上传远程文件到指定群文件夹
  */
+@NativeCapability(
+    "uploadGroupFile",
+    "上传本地或远程文件到群文件夹，file 使用 file:// 或 https:// URI",
+    auth = ApiAuth.MANAGER,
+    scope = NativeCapabilityScope.GROUP,
+    defaults = ["groupId=source"]
+)
 suspend fun QQNativeBotApi.uploadGroupFile(
     file: URI, name: String, folderId: String = "",
     groupId: String = receiveMessage.source.id
@@ -119,6 +201,13 @@ suspend fun QQNativeBotApi.uploadGroupFile(
 /**
  * 继续读取同一目录下的群文件
  */
+@NativeCapability(
+    "nextGroupFiles",
+    "继续读取同一目录下的群文件",
+    auth = ApiAuth.ORDINARY_MEMBER,
+    scope = NativeCapabilityScope.GROUP,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.nextGroupFiles(page: QQNativeGroupFilePage): QQNativeGroupFilePage {
     require(!page.complete) { "群文件已读完" }
     return getGroupFiles(page.groupId, page.folderId, page.nextIndex, page.count)

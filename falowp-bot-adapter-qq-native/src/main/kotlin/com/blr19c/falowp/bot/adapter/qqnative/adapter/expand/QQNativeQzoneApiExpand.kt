@@ -3,6 +3,9 @@
 
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 
+import com.blr19c.falowp.bot.system.api.ApiAuth
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityScope
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapability
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.*
 import java.nio.file.Path
@@ -11,24 +14,52 @@ import java.net.URI
 /**
  * 查询好友动态，nextCursor 为空时读取第一页
  */
+@NativeCapability(
+    "getQzoneFriendFeeds",
+    "查询好友动态，nextCursor 为空时读取第一页",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzoneFriendFeeds(nextCursor: String? = null): QQNativeQzoneFeedPage =
     expandRequest("qzone_friends", mapOf("cursor" to nextCursor))
 
 /**
  * 查询指定用户的说说，userId 为空时查询当前账号
  */
+@NativeCapability(
+    "getQzonePosts",
+    "查询指定用户的说说，userId 为空时查询当前账号",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzonePosts(userId: String? = null, nextCursor: String? = null): QQNativeQzoneFeedPage =
     expandRequest("qzone_posts", mapOf("userId" to userId, "cursor" to nextCursor))
 
 /**
  * 查询动态详情，reference 使用列表返回的完整引用
  */
+@NativeCapability(
+    "getQzoneFeed",
+    "查询动态详情，reference 使用列表返回的完整引用",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzoneFeed(reference: QQNativeQzoneReference): QQNativeQzoneFeed =
     expandRequest("qzone_detail", mapOf("reference" to reference))
 
 /**
  * 发表文字说说，部分好友可见或不可见时必须指定 userIds
  */
+@NativeCapability(
+    "publishQzonePost",
+    "发表文字说说，部分好友可见或不可见时必须指定 userIds",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.publishQzonePost(
     content: String, visibility: QQNativeQzoneVisibility = QQNativeQzoneVisibility.PUBLIC,
     userIds: List<String> = emptyList()
@@ -39,18 +70,39 @@ suspend fun QQNativeBotApi.publishQzonePost(
 /**
  * 设置动态点赞状态
  */
+@NativeCapability(
+    "setQzoneLike",
+    "设置动态点赞状态",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.setQzoneLike(reference: QQNativeQzoneReference, enabled: Boolean = true) =
     expandUnit("qzone_like", mapOf("reference" to reference, "enabled" to enabled))
 
 /**
  * 评论空间动态
  */
+@NativeCapability(
+    "commentQzoneFeed",
+    "评论空间动态",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.commentQzoneFeed(reference: QQNativeQzoneReference, content: String): QQNativeQzoneComment =
     expandRequest("qzone_comment", mapOf("reference" to reference, "content" to content))
 
 /**
  * 回复查询结果中的评论
  */
+@NativeCapability(
+    "replyQzoneComment",
+    "回复查询结果中的评论",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.replyQzoneComment(
     reference: QQNativeQzoneReference, comment: QQNativeQzoneComment, content: String
 ): QQNativeQzoneComment = expandRequest(
@@ -60,6 +112,13 @@ suspend fun QQNativeBotApi.replyQzoneComment(
 /**
  * 分页查询动态评论，续页时使用上一页的 reference 和 nextCursor
  */
+@NativeCapability(
+    "getQzoneComments",
+    "分页查询动态评论，续页时使用上一页的 reference 和 nextCursor",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzoneComments(
     reference: QQNativeQzoneReference, nextCursor: String? = null
 ): QQNativeQzoneCommentPage = expandRequest("qzone_comments", mapOf("reference" to reference, "cursor" to nextCursor))
@@ -67,6 +126,13 @@ suspend fun QQNativeBotApi.getQzoneComments(
 /**
  * 分页查询评论下的回复，comment 使用最初查询到的完整评论
  */
+@NativeCapability(
+    "getQzoneReplies",
+    "分页查询评论下的回复，comment 使用最初查询到的完整评论",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzoneReplies(
     reference: QQNativeQzoneReference, comment: QQNativeQzoneComment, nextCursor: String? = null
 ): QQNativeQzoneCommentPage = expandRequest(
@@ -77,6 +143,13 @@ suspend fun QQNativeBotApi.getQzoneReplies(
 /**
  * 上传说说配图，返回值可直接传入图片说说发布接口
  */
+@NativeCapability(
+    "uploadQzonePostImage",
+    "上传说说配图，返回值可直接传入图片说说发布接口",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.uploadQzonePostImage(file: URI): QQNativeQzoneImage =
     expandRequest("qzone_image_upload", mapOf("file" to file.toString()))
 
@@ -88,6 +161,13 @@ suspend fun QQNativeBotApi.uploadQzonePostImage(file: Path): QQNativeQzoneImage 
 /**
  * 发布图片说说，images 使用当前账号上传的说说配图
  */
+@NativeCapability(
+    "publishQzoneImagePost",
+    "发布图片说说，images 使用当前账号上传的说说配图",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.publishQzoneImagePost(
     content: String, images: List<QQNativeQzoneImage>,
     visibility: QQNativeQzoneVisibility = QQNativeQzoneVisibility.PUBLIC, userIds: List<String> = emptyList()
@@ -105,12 +185,26 @@ fun QQNativeQzoneReference.postReference(): QQNativeQzonePostReference = QQNativ
 /**
  * 获取可编辑说说快照，缺少图片或可见范围信息时明确失败
  */
+@NativeCapability(
+    "getQzonePost",
+    "获取可编辑说说快照，缺少图片或可见范围信息时明确失败",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzonePost(post: QQNativeQzonePostReference): QQNativeQzonePost =
     expandRequest("qzone_post_detail", mapOf("post" to post))
 
 /**
  * 编辑说说，默认保留传入快照的图片、可见范围及指定好友列表
  */
+@NativeCapability(
+    "editQzonePost",
+    "编辑说说，默认保留传入快照的图片、可见范围及指定好友列表",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.editQzonePost(
     post: QQNativeQzonePost, content: String,
     images: List<QQNativeQzoneImage> = post.images, visibility: QQNativeQzoneVisibility = post.visibility,
@@ -125,18 +219,39 @@ suspend fun QQNativeBotApi.editQzonePost(
 /**
  * 删除当前账号的说说
  */
+@NativeCapability(
+    "deleteQzonePost",
+    "删除当前账号的说说",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.deleteQzonePost(post: QQNativeQzonePostReference) =
     expandUnit("qzone_post_delete", mapOf("post" to post))
 
 /**
  * 查询个人相册的第一页
  */
+@NativeCapability(
+    "getQzoneAlbums",
+    "查询个人相册的第一页",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzoneAlbums(userId: String? = null, count: Int = 30): QQNativeQzoneAlbumPage =
     expandRequest("qzone_albums", mapOf("userId" to userId, "count" to count, "start" to 0))
 
 /**
  * 使用上一页的 next 继续查询个人相册
  */
+@NativeCapability(
+    "getQzoneAlbums.next_QQNativeQzoneAlbumQuery",
+    "使用上一页的 next 继续查询个人相册",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzoneAlbums(next: QQNativeQzoneAlbumQuery): QQNativeQzoneAlbumPage =
     expandRequest(
         "qzone_albums",
@@ -146,18 +261,39 @@ suspend fun QQNativeBotApi.getQzoneAlbums(next: QQNativeQzoneAlbumQuery): QQNati
 /**
  * 查询相册照片的第一页
  */
+@NativeCapability(
+    "getQzonePhotos",
+    "查询相册照片的第一页",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzonePhotos(album: QQNativeQzoneAlbumReference, count: Int = 30): QQNativeQzonePhotoPage =
     expandRequest("qzone_photos", mapOf("album" to album, "count" to count, "start" to 0))
 
 /**
  * 使用上一页的 next 继续查询照片
  */
+@NativeCapability(
+    "getQzonePhotos.next_QQNativeQzonePhotoQuery",
+    "使用上一页的 next 继续查询照片",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.getQzonePhotos(next: QQNativeQzonePhotoQuery): QQNativeQzonePhotoPage =
     expandRequest("qzone_photos", mapOf("album" to next.album, "count" to next.count, "start" to next.start))
 
 /**
  * 创建个人相册，privacy 为 1 公开、3 仅自己、4 好友可见
  */
+@NativeCapability(
+    "createQzoneAlbum",
+    "创建个人相册，privacy 为 1 公开、3 仅自己、4 好友可见",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.createQzoneAlbum(
     name: String,
     description: String = "",
@@ -168,12 +304,26 @@ suspend fun QQNativeBotApi.createQzoneAlbum(
 /**
  * 删除当前账号的个人相册及其中照片
  */
+@NativeCapability(
+    "deleteQzoneAlbum",
+    "删除当前账号的个人相册及其中照片",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.deleteQzoneAlbum(album: QQNativeQzoneAlbumReference) =
     expandUnit("qzone_album_delete", mapOf("album" to album))
 
 /**
  * 上传照片到当前账号的个人相册
  */
+@NativeCapability(
+    "uploadQzonePhoto",
+    "上传照片到当前账号的个人相册",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.uploadQzonePhoto(album: QQNativeQzoneAlbumReference, file: URI): QQNativeQzoneImage =
     expandRequest("qzone_image_upload", mapOf("album" to album, "file" to file.toString()))
 
@@ -186,6 +336,13 @@ suspend fun QQNativeBotApi.uploadQzonePhoto(album: QQNativeQzoneAlbumReference, 
 /**
  * 删除当前账号的个人照片
  */
+@NativeCapability(
+    "deleteQzonePhoto",
+    "删除当前账号的个人照片",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = false
+)
 suspend fun QQNativeBotApi.deleteQzonePhoto(photo: QQNativeQzonePhotoReference) =
     expandUnit("qzone_photo_delete", mapOf("photo" to photo))
 
@@ -198,6 +355,13 @@ fun QQNativeQzoneImage.photoReference(): QQNativeQzonePhotoReference =
 /**
  * 使用上一页的查询范围读取下一页动态
  */
+@NativeCapability(
+    "nextQzoneFeeds",
+    "使用上一页的查询范围读取下一页动态",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.nextQzoneFeeds(page: QQNativeQzoneFeedPage): QQNativeQzoneFeedPage {
     require(page.query.accountId == self().id) { "动态分页属于其他登录账号" }
     val cursor = requireNotNull(page.nextCursor) { "动态已读完" }
@@ -207,6 +371,13 @@ suspend fun QQNativeBotApi.nextQzoneFeeds(page: QQNativeQzoneFeedPage): QQNative
 /**
  * 使用上一页的引用和游标继续查询评论
  */
+@NativeCapability(
+    "nextQzoneComments",
+    "使用上一页的引用和游标继续查询评论",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.nextQzoneComments(page: QQNativeQzoneCommentPage): QQNativeQzoneCommentPage =
     getQzoneComments(page.reference, requireNotNull(page.nextCursor) { "评论已读完" })
 
@@ -250,6 +421,13 @@ suspend fun QQNativeBotApi.deleteQzonePhoto(image: QQNativeQzoneImage) = deleteQ
 /**
  * 使用上一页保存的父评论继续查询回复
  */
+@NativeCapability(
+    "nextQzoneReplies",
+    "使用上一页保存的父评论继续查询回复",
+    auth = ApiAuth.ADMINISTRATOR,
+    scope = NativeCapabilityScope.ACCOUNT,
+    readOnly = true
+)
 suspend fun QQNativeBotApi.nextQzoneReplies(page: QQNativeQzoneCommentPage): QQNativeQzoneCommentPage =
     getQzoneReplies(
         page.reference,
