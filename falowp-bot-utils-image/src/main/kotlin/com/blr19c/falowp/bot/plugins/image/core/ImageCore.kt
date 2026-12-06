@@ -29,7 +29,7 @@ internal class ImageCore(
     private val jpeg by lazy { select(loadJpeg) { fallbackJpeg } }
 
     fun warmUp() {
-        loadProcessor()
+        val _ = loadProcessor()
     }
 
     fun thumbnail(bytes: ByteArray, size: Int, format: Format, quality: Int): ByteArray {
