@@ -33,7 +33,7 @@ class WordCloud {
 
     private val executor = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
-    private val greetingEvent = eventListener<GreetingEvent> { (_, goodNight) ->
+    private val greetingEvent = eventListener<GreetingEvent> { [_, goodNight] ->
         if (!goodNight) return@eventListener
         this.publishEvent(WordCloudEvent())
     }
@@ -80,7 +80,7 @@ class WordCloud {
             val segmentCountMap = mutableMapOf<String, Int>()
             lateinit var sourceType: String
 
-            for ((_, text, _, _, sourceType1) in WordCloudTextInfo.queryBySourceId(sourceId, date)) {
+            for ([_, text, _, _, sourceType1] in WordCloudTextInfo.queryBySourceId(sourceId, date)) {
                 sourceType = sourceType1
                 HanLP.segment(text)
                     .map { it.word.replace(Regex("[\\pP\\p{Punct}]"), "") }

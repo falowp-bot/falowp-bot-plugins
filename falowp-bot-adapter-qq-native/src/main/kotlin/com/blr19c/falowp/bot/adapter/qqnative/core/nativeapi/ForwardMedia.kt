@@ -155,7 +155,7 @@ internal class ForwardMedia(private val bridge: NativeBridge, private val media:
         val infos = all(info, 1)
         check(infos.size >= files.size) { "QQ 未返回完整媒体资源" }
         val subFiles = all(upload, 10)
-        for ((index, file) in files.withIndex()) {
+        for ([index, file] in files.withIndex()) {
             val sub = if (index == 0) upload else subFiles.getOrNull(index - 1) ?: byteArrayOf()
             val key = s(sub, if (index == 0) 1 else 2)
             val uuid = s(b(infos[index], 1), 2)

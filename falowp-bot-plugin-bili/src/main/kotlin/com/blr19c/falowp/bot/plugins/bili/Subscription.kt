@@ -60,7 +60,7 @@ class Subscription : Log {
         subscriptionList: List<BiliSubscriptionVo>,
         sendMessageChain: SendMessageChain
     ) {
-        for ((_, _, sourceId, sourceType) in subscriptionList) {
+        for ([_, _, sourceId, sourceType] in subscriptionList) {
             if (sourceType == SourceTypeEnum.PRIVATE.name) {
                 this.sendPrivate(sendMessageChain, sourceId = sourceId)
             }
@@ -75,7 +75,7 @@ class Subscription : Log {
      */
     private val dynamicTask = periodicScheduling(1.minutes) {
         log().info("定时查询动态/直播")
-        for ((_, mid, _, name, _) in BiliUpInfo.queryAll()) {
+        for ([_, mid, _, name, _] in BiliUpInfo.queryAll()) {
             // 找到需要接收这个 UP 主消息的会话
             val subscriptionList = BiliSubscription.queryByMid(mid)
             if (subscriptionList.isEmpty()) continue
@@ -84,7 +84,7 @@ class Subscription : Log {
             // 去掉已经推送过的动态
             val alreadyPushDynamicList = BiliDynamic.queryByMid(mid)
             val prePushDynamicList = dynamicList.filter { !alreadyPushDynamicList.contains(it.id) }
-            for ((id, type) in prePushDynamicList.reversed()) {
+            for ([id, type] in prePushDynamicList.reversed()) {
                 // 开播提醒交给直播任务处理
                 if (type.startsWith("DYNAMIC_TYPE_LIVE")) {
                     BiliDynamic.insert(mid, id)
@@ -140,7 +140,7 @@ class Subscription : Log {
      */
     private val updateUserInfoTask = periodicScheduling(1.days) {
         log().info("更新up信息")
-        for ((_, mid, _, name) in BiliUpInfo.queryAll()) {
+        for ([_, mid, _, name] in BiliUpInfo.queryAll()) {
             val userInfo = client.getUserInfo(mid.toLong())
             if (name != userInfo.name) multiTransaction {
                 BiliUpInfo.update({ BiliUpInfo.mid eq mid }) {
@@ -153,7 +153,7 @@ class Subscription : Log {
     /**
      * 添加 B 站订阅
      */
-    private val subscription = message(Regex("[bB]站订阅\\s?(\\d+)"), auth = ApiAuth.MANAGER) { (subscriptionMid) ->
+    private val subscription = message(Regex("[bB]站订阅\\s?(\\d+)"), auth = ApiAuth.MANAGER) { [subscriptionMid] ->
         try {
             if (BiliSubscription.queryByMid(subscriptionMid).any { it.sourceId == this.receiveMessage.source.id }) {
                 return@message this.sendReply("此up已被订阅")
@@ -186,7 +186,7 @@ class Subscription : Log {
     /**
      * 删除 B 站订阅
      */
-    private val delSubscription = message(Regex("删除[bB]站订阅\\s?(\\d+)"), auth = ApiAuth.MANAGER) { (deleteMid) ->
+    private val delSubscription = message(Regex("删除[bB]站订阅\\s?(\\d+)"), auth = ApiAuth.MANAGER) { [deleteMid] ->
         val subscriptionList = BiliSubscription.queryByMid(deleteMid)
         val subscription = subscriptionList.firstOrNull { it.sourceId == this.receiveMessage.source.id }
         if (subscription == null) {

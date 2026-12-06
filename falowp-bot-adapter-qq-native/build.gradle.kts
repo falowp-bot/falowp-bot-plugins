@@ -2,7 +2,7 @@ dependencies {
     implementation("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
     compileOnly(project(":falowp-bot-utils-db"))
     implementation("org.jetbrains.exposed:exposed-jdbc:1.6.1")
-    implementation("org.xerial:sqlite-jdbc:3.51.3.0")
+    implementation("org.xerial:sqlite-jdbc:3.54.1.0")
 }
 
 val ui = layout.projectDirectory.dir("ui")

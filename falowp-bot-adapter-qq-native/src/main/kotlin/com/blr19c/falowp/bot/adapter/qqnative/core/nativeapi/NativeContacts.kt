@@ -90,12 +90,12 @@ internal class NativeContacts(private val bridge: NativeBridge) {
 
     @Synchronized
     fun memberUpdate(group: String, rows: JsonNode) {
-        for ((uid, member) in rows.mapEntries()) {
+        for ([uid, member] in rows.mapEntries()) {
             remember(member.s("uin"), uid)
             val profileKey = "$group/$uid"
             val old = memberProfiles[profileKey]
             val merged = if (old?.isObject == true) old.deepCopy() as ObjectNode else mapper.createObjectNode()
-            member.properties().forEach { (name, value) ->
+            member.properties().forEach { [name, value] ->
                 if (!value.isNull && (!value.isString || value.asString()
                         .isNotBlank() || name == "cardName")
                 ) merged.set(name, value)

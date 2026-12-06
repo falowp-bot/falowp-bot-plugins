@@ -34,7 +34,7 @@ internal class NativeNotifications(
 
     private suspend fun change(identity: String, added: Boolean, key: String, data: JsonNode) {
         val now = System.currentTimeMillis()
-        changes[identity]?.let { (previous, at) -> if (previous == added && now - at < 10_000) return }
+        changes[identity]?.let { [previous, at] -> if (previous == added && now - at < 10_000) return }
         emit(key, data)
         changes.remove(identity)
         changes[identity] = added to now
@@ -55,7 +55,7 @@ internal class NativeNotifications(
     }
 
     suspend fun members(group: String, rows: JsonNode) {
-        for ((uid, member) in rows.mapEntries()) {
+        for ([uid, member] in rows.mapEntries()) {
             if (member.path("isDelete").asBoolean(false)) {
                 cards.remove("$group/$uid"); continue
             }
@@ -206,7 +206,7 @@ internal class NativeNotifications(
                 }
             }
         }
-        for ((index, element) in row.list("elements").withIndex()) {
+        for ([index, element] in row.list("elements").withIndex()) {
             try {
                 messageElement(row, group, uid, element, "$key/$index", updatesOnly)
             } catch (error: Exception) {

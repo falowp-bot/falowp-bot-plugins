@@ -46,7 +46,7 @@ class Robbery {
         try {
             var sum = BigDecimal.ZERO
             multiTransaction {
-                for ((id1) in atList) {
+                for ([id1] in atList) {
                     if (successRate(currentUser)) {
                         val toUser = queryByUserId(id1, receiveMessage.source.id)!!
                         val coins = Random.nextDouble(10.0, 300.0)

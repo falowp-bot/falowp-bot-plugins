@@ -12,7 +12,7 @@ object Database : Log {
     init {
         log().info("初始化Database")
         pluginConfigList("").forEach { config ->
-            config.toMap().forEach { (name, dbConfig) ->
+            config.toMap().forEach { [name, dbConfig] ->
                 dbConfig as Map<*, *>
                 val db = org.jetbrains.exposed.v1.jdbc.Database.connect(
                     url = dbConfig["url"].toString(),

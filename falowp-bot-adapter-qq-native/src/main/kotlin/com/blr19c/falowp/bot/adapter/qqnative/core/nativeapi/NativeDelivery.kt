@@ -206,7 +206,7 @@ internal class NativeDelivery(private val bridge: NativeBridge, private val acco
                     "picElement" to "md5HexStr",
                     "pttElement" to "md5HexStr",
                     "videoElement" to "videoMd5"
-                ).firstNotNullOfOrNull { (a, b) -> e.path(a).takeIf { it.hasValue(b) }?.s(b) }.orEmpty()
+                ).firstNotNullOfOrNull { [a, b] -> e.path(a).takeIf { it.hasValue(b) }?.s(b) }.orEmpty()
             )
         }
     }

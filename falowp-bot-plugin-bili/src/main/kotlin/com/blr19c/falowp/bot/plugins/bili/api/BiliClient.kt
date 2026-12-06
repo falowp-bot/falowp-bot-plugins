@@ -72,7 +72,7 @@ class BiliClient : Log {
         build.block()
         val params = wbiParams(build)
         return client.get(url) {
-            params.forEach { (k, v) -> parameter(k, v) }
+            params.forEach { [k, v] -> parameter(k, v) }
         }.bodyAsJsonNode()["data"]
     }
 

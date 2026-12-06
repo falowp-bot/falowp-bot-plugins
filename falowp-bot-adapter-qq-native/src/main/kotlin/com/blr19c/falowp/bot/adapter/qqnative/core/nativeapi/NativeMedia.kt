@@ -281,7 +281,7 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
                     }
                 }.getOrDefault(false)
             }
-            for ((_, value) in data.path("thumbPath").mapEntries()
+            for ([_, value] in data.path("thumbPath").mapEntries()
                 .sortedBy { it.first.toIntOrNull() ?: Int.MAX_VALUE }) {
                 val path = runCatching { Path.of(value.asString()) }.getOrNull() ?: continue
                 image(path)?.let { return@withContext it.toUri().toString() }

@@ -100,7 +100,7 @@ object WBI {
         /**
          * 按查询参数格式拼接内容
          */
-        fun Map<String, String>.toQueryString() = this.entries.joinToString("&") { (k, v) ->
+        fun Map<String, String>.toQueryString() = this.entries.joinToString("&") { [k, v] ->
             "${k.encodeURLParameter()}=${v.encodeURLParameter()}"
         }
 

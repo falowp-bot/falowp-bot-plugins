@@ -30,7 +30,7 @@ internal class NativeEvents(
         if (data.s("kind") in listOf("join", "leave")) {
             val identity = "${data.s("kind")}/${data.s("target")}/${data.s("member")}"
             val time = System.currentTimeMillis()
-            transitions[identity]?.let { (previous, at) -> if (previous != origin && time - at < 10_000) return }
+            transitions[identity]?.let { [previous, at] -> if (previous != origin && time - at < 10_000) return }
             transitions.remove(identity)
             transitions[identity] = origin to time
             if (transitions.size > 8192) transitions.remove(transitions.keys.first())
@@ -257,7 +257,7 @@ internal class NativeEvents(
             val add = g.path("memberAdd")
             val show = add.path("showType").asInt(-1)
             if (g.i("type") == 1 && show == 8) return null // 已是群成员，不重复生成入群事件
-            val (memberUid, actorUid) = if (g.i("type") == 1) when (show) {
+            val [memberUid, actorUid] = if (g.i("type") == 1) when (show) {
                 0 -> add.path("otherAdd").s("uid") to g.s("adminUid")
                 1 -> account.s("uid") to g.s("adminUid")
                 2 -> add.path("otherAddByOtherQRCode").path("invited").s("uid") to add.path("otherAddByOtherQRCode")

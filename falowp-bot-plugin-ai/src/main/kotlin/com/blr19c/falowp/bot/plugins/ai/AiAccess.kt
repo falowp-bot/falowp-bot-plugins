@@ -48,7 +48,7 @@ class AiAccess : PluginLifecycle {
                 guarded(call, "http") { caller ->
                     val body = call.jsonBody()
                     require(body.path("capabilityId").isString && body.has("input")) { "缺少capabilityId或input" }
-                    pending.entries.removeIf { (id, context) ->
+                    pending.entries.removeIf { [id, context] ->
                         CapabilityManagement.execution(id, context)?.state != CapabilityExecutionState.RUNNING
                     }
                     val execution = CapabilityManagement.submit(
@@ -97,7 +97,7 @@ class AiAccess : PluginLifecycle {
 
     override suspend fun onDisable() {
         AiMcp.clear()
-        pending.forEach { (id, context) -> CapabilityManagement.cancel(id, context) }
+        pending.forEach { [id, context] -> CapabilityManagement.cancel(id, context) }
         pending.clear()
     }
 

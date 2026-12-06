@@ -23,7 +23,7 @@ internal object AiChatClient {
         return withTimeout(timeout.milliseconds) {
             val context = AiCapabilities.context(botApi)
             val infos = AiCapabilities.tools(context).associateBy { AiCapabilities.toolName(it.id) }
-            val tools = infos.map { (name, info) ->
+            val tools = infos.map { [name, info] ->
                 mapOf("type" to "function", "function" to mapOf(
                     "name" to name,
                     "description" to "${info.name}: ${info.desc}; 能力ID:${info.id}; 只读:${info.readOnly}",

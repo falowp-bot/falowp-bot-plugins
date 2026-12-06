@@ -36,7 +36,7 @@ class Ban {
     private val ban = message(Regex("ban"), auth = ApiAuth.ADMINISTRATOR) {
         val banList = multiTransaction {
             val banList = mutableListOf<String>()
-            for ((id1, nickname, auth) in this@message.receiveMessage.content.at) {
+            for ([id1, nickname, auth] in this@message.receiveMessage.content.at) {
                 if (auth == ApiAuth.ADMINISTRATOR) continue
                 BanInfo.insertIgnore {
                     it[userId] = id1
@@ -55,7 +55,7 @@ class Ban {
     private val unban = message(Regex("unban"), auth = ApiAuth.ADMINISTRATOR) {
         val unbanList = multiTransaction {
             val unbanList = mutableListOf<String>()
-            for ((id1, nickname) in this@message.receiveMessage.content.at) {
+            for ([id1, nickname] in this@message.receiveMessage.content.at) {
                 BanInfo.deleteWhere {
                     (userId eq id1).and(sourceId eq receiveMessage.source.id)
                 }

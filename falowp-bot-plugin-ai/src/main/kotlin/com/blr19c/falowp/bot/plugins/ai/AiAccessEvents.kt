@@ -65,7 +65,7 @@ internal object AiAccessEvents {
                         launch(start = CoroutineStart.UNDISPATCHED) { system.collect { send(it) } }
                         send("connected" to Unit)
                         heartbeat.collect { send(it) }
-                    }.collect { (type, data) ->
+                    }.collect { [type, data] ->
                         val current = AiAccess.authenticate(call)
                         if (current == null || current.context.callerId != caller.context.callerId ||
                             !AiAccess.settings().path("http").path("enabled").asBoolean(false)) {

@@ -29,7 +29,7 @@ internal object AiMcp {
 
     private fun prune() {
         val expired = sessions.filterValues { System.nanoTime() - it.touched > 1_800_000_000_000L }
-        expired.forEach { (id, session) ->
+        expired.forEach { [id, session] ->
             sessions.remove(id)
             session.running.values.forEach { it.cancel() }
         }

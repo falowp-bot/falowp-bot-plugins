@@ -125,7 +125,7 @@ class QQBotApi(receiveMessage: ReceiveMessage, originalClass: KClass<*>) : BotAp
     }
 
     private suspend fun sendAttachment(part: SendMessage, target: String, type: SourceTypeEnum, reference: Boolean) {
-        val (fileType, url) = when (part) {
+        val [fileType, url] = when (part) {
             is ImageSendMessage -> QQMediaType.IMAGE to part.image.toUrl()
             is VideoSendMessage -> QQMediaType.VIDEO to part.video.toString()
             is VoiceSendMessage -> QQMediaType.VOICE to part.voice.toString()

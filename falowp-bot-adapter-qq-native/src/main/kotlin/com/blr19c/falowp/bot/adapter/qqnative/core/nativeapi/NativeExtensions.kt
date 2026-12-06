@@ -142,7 +142,7 @@ internal class NativeExtensions(
     private suspend fun members(group: String, fresh: Boolean): List<JsonNode> {
         val response = bridge.invoke("group", "getAllMemberList", group, fresh)
         check(response.i("errCode") == 0 && response.path("result").has("infos")) { "读取群成员失败" }
-        return response.path("result").path("infos").mapEntries().map { (uid, row) ->
+        return response.path("result").path("infos").mapEntries().map { [uid, row] ->
             j(
                 obj(
                     "group_id" to group,
@@ -548,8 +548,8 @@ internal class NativeExtensions(
                 val values = current.deepCopy() as ObjectNode
                 request.set("extInfo", values)
                 val filter = defaults("createGroupExtFilter")
-                values.properties().forEach { (name, _) -> if (!filter.has(name)) filter.put(name, 0) }
-                for ((key, field) in listOf(
+                values.properties().forEach { [name, _] -> if (!filter.has(name)) filter.put(name, 0) }
+                for ([key, field] in listOf(
                     "robot_member_switch" to "inviteRobotMemberSwitch",
                     "robot_member_examine" to "inviteRobotMemberExamine"
                 )) if (args.hasValue(key)) {

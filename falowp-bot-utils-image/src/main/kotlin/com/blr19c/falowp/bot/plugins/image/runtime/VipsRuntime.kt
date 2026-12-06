@@ -46,7 +46,7 @@ internal object VipsRuntime {
         val manifest = Properties().apply {
             VipsRuntime::class.java.getResourceAsStream("/image/libvips.properties")!!.use { load(it) }
         }
-        val (url, archiveHash, entryName, libraryHash) = manifest.getProperty(platform).split(' ')
+        val [url, archiveHash, entryName, libraryHash] = manifest.getProperty(platform).split(' ')
         val cache = System.getProperty("falowp.image.cacheDir")
             ?: Path.of(System.getProperty("user.home"), ".cache", "falowp-bot", "image").toString()
         val dir = Files.createDirectories(Path.of(cache, platform, archiveHash).toAbsolutePath())
