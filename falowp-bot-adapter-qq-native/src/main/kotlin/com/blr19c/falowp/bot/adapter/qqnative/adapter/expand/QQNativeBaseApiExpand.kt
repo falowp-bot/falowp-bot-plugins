@@ -249,10 +249,12 @@ private fun QQNativeBotApi.context() = mapOf<String, Any?>(
     parameters = ["messageId=原生消息 ID"]
 )
 suspend fun QQNativeBotApi.getMsg(messageId: String): QQNativeMessage {
+    require(messageId.isNotBlank() && messageId != "0") { "需要有效的原生消息 ID" }
     val group = receiveMessage.source.type == SourceTypeEnum.GROUP
     val peer =
         if (group) QQNativeConversation.Group(receiveMessage.source.id) else QQNativeConversation.Private(receiveMessage.source.id)
-    val original = receiveMessage.adapter.data as? QQNativeMessage
+    val original = (receiveMessage.adapter.data as? QQNativeMessage)?.takeIf { it.conversation == peer }
+    if (original?.receipt?.id == messageId) return original
     val context = original ?: QQNativeMessage(peer, peer.id, QQNativeMessageReceipt("", "", "", ""), "", 0, emptyList())
     return checkNotNull(
         nativeAccount().messages.resolve(

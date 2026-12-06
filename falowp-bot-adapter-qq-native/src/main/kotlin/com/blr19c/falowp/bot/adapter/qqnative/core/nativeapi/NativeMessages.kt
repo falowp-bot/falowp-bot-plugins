@@ -21,13 +21,14 @@ internal class NativeMessages(
     private val forwardMedia = ForwardMedia(bridge, media, account.s("id"))
     private val forwardFiles = ForwardFiles(bridge, account)
     private val originals = OriginalMessages(media, contacts)
+    private val references = NativeReferences(bridge, history, account.s("id"))
     private val upload = ForwardUpload(
         bridge,
         account,
         contacts,
         forwardMedia,
         originals,
-        NativeReferences(bridge, history, account.s("id"))
+        references
     )
 
     suspend fun peer(group: Boolean, id: String) = Peer(if (group) 2 else 1, if (group) id else contacts.uid(id))
@@ -350,12 +351,14 @@ internal class NativeMessages(
     suspend fun reference(message: QQNativeMessage, r: QQNativeReceivedPart.Reply): JsonNode? {
         if (r.embedded) return null
         val peer = peer(message.conversation is QQNativeConversation.Group, message.peerUid)
-        var row: JsonNode? = null
-        if (usable(r.id)) row = bridge.msg("getMsgsByMsgId", peer, listOf(r.id)).list("msgList").firstOrNull()
-        if (row == null && usable(r.seq)) row =
-            bridge.msg("getSingleMsg", peer, r.seq).list("msgList").firstOrNull()
-        if (row == null && usable(r.clientSeq) && usable(r.time)) row =
-            bridge.msg("getMsgByClientSeqAndTime", peer, r.clientSeq, r.time).list("msgList").firstOrNull()
-        return row?.let { decode(it) }
+        val reply = j(
+            obj(
+                "replayMsgId" to r.id,
+                "replayMsgSeq" to r.seq,
+                "replyMsgClientSeq" to r.clientSeq,
+                "replyMsgTime" to r.time
+            )
+        )
+        return references.find(peer, reply)?.let { decode(it) }
     }
 }

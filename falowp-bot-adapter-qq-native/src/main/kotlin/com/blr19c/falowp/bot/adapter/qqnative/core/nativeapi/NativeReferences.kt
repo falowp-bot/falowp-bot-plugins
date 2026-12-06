@@ -12,13 +12,22 @@ internal class NativeReferences(
     private val history: MessageHistory,
     private val account: String
 ) {
-    suspend fun read(peer: Peer, reply: JsonNode): JsonNode {
+    suspend fun read(peer: Peer, reply: JsonNode): JsonNode =
+        find(peer, reply) ?: error(
+            "无法读取引用原文：${peer.peerUid}/${
+                reply.s("replayMsgId").ifBlank { reply.s("replayMsgSeq") }
+            }"
+        )
+
+    suspend fun find(peer: Peer, reply: JsonNode): JsonNode? {
         require(peer.chatType in listOf(1, 2) && peer.peerUid.isNotBlank()) { "引用缺少原会话信息" }
         fun matches(row: JsonNode) = row.i("chatType") == peer.chatType && row.s("peerUid") == peer.peerUid
         val id = reply.s("replayMsgId").takeIf { it.isNotBlank() && it != "0" }
         if (id != null) {
             val stored = history.get(HistoryKey(account, peer.chatType, peer.peerUid, id))?.path("raw")
-            if (stored != null && matches(stored) && stored.list("elements").isNotEmpty()) return stored
+            if (stored != null && matches(stored) && stored.s("msgId") == id && stored.list("elements")
+                    .isNotEmpty()
+            ) return stored
             bridge.msg("getMsgsByMsgId", peer, listOf(id)).list("msgList")
                 .firstOrNull { matches(it) && it.s("msgId") == id && it.list("elements").isNotEmpty() }
                 ?.let { return it }
@@ -38,6 +47,6 @@ internal class NativeReferences(
                 matches(it) && it.s("msgClientSeq") == clientSeq && it.s("msgTime") == time &&
                         (id == null || it.s("msgId") == id) && it.list("elements").isNotEmpty()
             }?.let { return it }
-        error("无法读取引用原文：${peer.peerUid}/${id ?: sequence.orEmpty()}")
+        return null
     }
 }

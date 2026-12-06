@@ -37,7 +37,7 @@ internal object NativeMessages {
         val parts = message.parts
         val media = parts.filterIsInstance<QQNativeReceivedPart.Attachment>().groupBy { it.type }
         val content = ReceiveMessage.Content(
-            parts.filterIsInstance<QQNativeReceivedPart.Text>().joinToString("") { it.value },
+            parts.filterIsInstance<QQNativeReceivedPart.Text>().joinToString("") { it.value }.trim(),
             media[QQNativeMediaType.VOICE]?.firstOrNull()?.let { ReceiveMessage.Voice(it.id, it.uri) },
             parts.filterIsInstance<QQNativeReceivedPart.Mention>().map { user(it.id, it.name, it.role) },
             media[QQNativeMediaType.IMAGE].orEmpty().map { ImageUrl(it.uri.toString()) } +

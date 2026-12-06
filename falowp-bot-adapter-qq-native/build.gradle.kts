@@ -1,3 +1,9 @@
+version = "3.0.0-alpha.2.1"
+
+mavenPublishing {
+    coordinates(project.group.toString(), project.name, project.version.toString())
+}
+
 dependencies {
     implementation("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
     compileOnly(project(":falowp-bot-utils-db"))
