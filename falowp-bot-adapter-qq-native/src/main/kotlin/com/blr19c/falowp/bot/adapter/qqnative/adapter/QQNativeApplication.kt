@@ -16,8 +16,7 @@ class QQNativeApplication : BotAdapterInterface {
     override suspend fun start(register: BotAdapterRegister) {
         registerSessionRoutes { client.status }
         AdapterApplication.botApiSupportRegister(NativeScheduling)
-        client.start()
-        register.finish(this)
+        client.start { register.finish(this) }
     }
 
     internal companion object {

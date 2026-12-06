@@ -17,7 +17,12 @@ class QQNativeClient(
 ) {
     private val worker = WorkerProcess(onMessage, onNotice)
     val status: QQNativeStatus get() = worker.status
-    fun start() = worker.start()
+    /**
+     * 启动工作进程，登录及联系人初始化完成后调用 onReady
+     *
+     * @param onReady 会话可用时的回调，重连成功后会再次调用
+     */
+    fun start(onReady: () -> Unit = {}) = worker.start(onReady)
 
     /**
      * 获取绑定指定账号的操作入口；在线账号改变后，原入口的调用会失败

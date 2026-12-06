@@ -24,6 +24,7 @@ internal class NativeExtensions(
     private val qzoneWeb = NativeQzoneWeb(web)
     private val qzone = NativeQzone(account, contacts::uid, qzoneWeb::call)
     private val qzoneAlbums = NativeQzoneAlbums(account.s("id"), qzoneWeb::cgi)
+    private val reactions = NativeReactions(bridge)
     private val groupFiles = NativeGroupFiles(bridge)
     private val friendList = NativeFriendList(bridge, account.s("id"))
     private val album = NativeAlbum(bridge, web, account.s("id"))
@@ -58,12 +59,12 @@ internal class NativeExtensions(
             Peer(if (group == true) 2 else 1, if (group == true) it else contacts.uid(it))
         }
         if (id.isBlank()) return checkNotNull(explicit) { "需要消息 ID 或目标会话" }
-        val matches = history.find(account.s("id"), id).filter {
-            (group == null || (it.chatType == 2) == group) &&
-                    (explicit == null || (it.chatType == explicit.chatType && it.peer == explicit.peerUid))
+        val matches = history.find(account.s("id"), id).filter { (val chatType, val peer) ->
+            (group == null || (chatType == 2) == group) &&
+                    (explicit == null || (chatType == explicit.chatType && peer == explicit.peerUid))
         }
         check(matches.size <= 1) { "消息 ID 对应多个会话，请指定群号或 QQ 号" }
-        matches.singleOrNull()?.let { return Peer(it.chatType, it.peer) }
+        matches.singleOrNull()?.let { (val chatType, val peer) -> return Peer(chatType, peer) }
         if (explicit != null) {
             val rows = bridge.msg("getMsgsByMsgId", explicit, listOf(id)).list("msgList")
             check(rows.any { it.s("msgId") == id && it.i("chatType") == explicit.chatType && it.s("peerUid") == explicit.peerUid }) {
@@ -670,19 +671,17 @@ internal class NativeExtensions(
 
                     else -> {
                         val row = bridge.msg("getMsgsByMsgId", peer, listOf(args.s("message_id"))).list("msgList")
-                            .firstOrNull() ?: error("消息不存在")
+                            .firstOrNull {
+                                it.s("msgId") == args.s("message_id") &&
+                                        it.i("chatType") == peer.chatType && it.s("peerUid") == peer.peerUid
+                            }
+                            ?: error("目标会话中不存在该消息")
                         val emoji = args.s("emoji_id")
                         val type = args.s("emoji_type").ifBlank { if (emoji.length > 3) "2" else "1" }
-                        if (operation == "set_msg_emoji_like") unit(
-                            "msg",
-                            "setMsgEmojiLikes",
-                            peer,
-                            row.s("msgSeq"),
-                            emoji,
-                            type,
-                            args.path("set").asBoolean(true)
-                        )
-                        else bridge.msg(
+                        if (operation == "set_msg_emoji_like") {
+                            reactions.set(peer, row.s("msgSeq"), emoji, type, args.path("set").asBoolean(true))
+                            j(null)
+                        } else bridge.msg(
                             "getMsgEmojiLikesList",
                             peer,
                             row.s("msgSeq"),

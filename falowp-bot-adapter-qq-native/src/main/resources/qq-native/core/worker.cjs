@@ -6,7 +6,22 @@ const path = require('node:path');
 const os = require('node:os');
 const readline = require('node:readline');
 const {encode, decode} = require('./native-rpc.cjs');
-const emit = (type, data = {}) => process.stdout.write('@falowp ' + JSON.stringify({type, ...encode(data)}) + '\n');
+const events = require('node:net').createConnection(process.env.FALOWP_QQ_EVENTS);
+events.on('error', () => app.exit(1));
+events.on('close', () => app.exit(1));
+function emit(type, data = {}) {
+    let message;
+    try {
+        message = JSON.stringify({type, ...encode(data)});
+    } catch (error) {
+        if (type !== 'result') {
+            process.stderr.write('QQNative event encoding failed: ' + error.name + '\n');
+            return;
+        }
+        message = JSON.stringify({type: 'result', request: data.request, ok: false, error: '原生返回值无法编码'});
+    }
+    events.write('@falowp ' + message + '\n');
+}
 const listener = names => new Proxy({}, {
     get: (_, name) => names.includes(name) ? (...args) => emit('nativeEvent', {
         name,

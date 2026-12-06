@@ -26,7 +26,13 @@ internal class NativeCallbacks {
     private val locks = ConcurrentHashMap<String, Mutex>()
     fun event(event: JsonNode) {
         val args = event.list("arguments")
-        pending.filter { it.name == event.s("name") && it.accepts(args) }.forEach { it.reply.complete(args) }
+        pending.filter { it.name == event.s("name") }.forEach { waiter ->
+            try {
+                if (waiter.accepts(args)) waiter.reply.complete(args)
+            } catch (error: Exception) {
+                waiter.reply.completeExceptionally(error)
+            }
+        }
     }
 
     suspend fun await(

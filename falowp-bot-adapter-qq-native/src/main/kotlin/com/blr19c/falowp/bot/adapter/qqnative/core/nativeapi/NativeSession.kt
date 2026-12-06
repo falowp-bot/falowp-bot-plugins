@@ -18,6 +18,7 @@ internal class NativeSession(
     private val host: JsonNode,
     private val onStatus: (QQNativeStatus) -> Unit,
     private val onReady: (JsonNode) -> Unit,
+    private val beforeOnline: suspend () -> Unit = {},
     private val stop: () -> Unit
 ) : AutoCloseable {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -124,9 +125,16 @@ internal class NativeSession(
         qr?.cancel()
         if (account == null) qr = launch {
             delay(delayMs.milliseconds)
-            if (account == null) {
-                log.info("QQNative 显示登录二维码：{}", reason)
-                bridge.invoke("login", "getQRCodePicture")
+            while (account == null) {
+                try {
+                    log.info("QQNative 显示登录二维码：{}", reason)
+                    bridge.invoke("login", "getQRCodePicture")
+                    return@launch
+                } catch (error: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    log.warn("QQNative 二维码获取失败，稍后重试：{}", error.javaClass.simpleName)
+                    delay(5000.milliseconds)
+                }
             }
         }
     }
@@ -290,6 +298,16 @@ internal class NativeSession(
                 "onInputStatusPush"
             )
         )
+        while (true) {
+            try {
+                beforeOnline()
+                break
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                log.warn("QQNative 联系人初始化失败，稍后重试：{}", error.javaClass.simpleName)
+                delay(5000.milliseconds)
+            }
+        }
         device = j(mapper.convertValue(device, Map::class.java) + obj("lastAccount" to user.s("uin")))
         save(device)
         val online = QQNativeStatus(

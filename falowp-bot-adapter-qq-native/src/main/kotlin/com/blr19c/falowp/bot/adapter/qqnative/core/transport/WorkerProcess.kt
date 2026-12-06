@@ -3,24 +3,34 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.transport
 import com.blr19c.falowp.bot.adapter.qqnative.core.QQNativeAccount
 import com.blr19c.falowp.bot.adapter.qqnative.core.history.*
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
-import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.*
+import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeBridge
+import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeRuntime
+import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeSession
 import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNotice
-import com.blr19c.falowp.bot.adapter.qqnative.core.session.*
+import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
+import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.slf4j.LoggerFactory
+import tools.jackson.core.exc.StreamReadException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.io.BufferedWriter
+import java.lang.ProcessBuilder
+import java.lang.Runnable
+import java.lang.Runtime
+import java.lang.System
+import java.lang.Thread
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardOpenOption.*
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.attribute.PosixFilePermissions
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.milliseconds
@@ -56,7 +66,10 @@ internal class WorkerProcess(
     private lateinit var eventRoot: Path
     private var persistEvents = false
 
-    fun start() {
+    private var onReady: () -> Unit = {}
+
+    fun start(onReady: () -> Unit = {}) {
+        this.onReady = onReady
         thread(isDaemon = true, name = "qq-native") {
             runCatching { supervise() }.onFailure {
                 status = QQNativeStatus(QQNativeSessionPhase.ERROR, "启动失败：${it.message}")
@@ -110,9 +123,15 @@ internal class WorkerProcess(
     }
 
     private fun runWorker(root: Path, scripts: Path) {
+        WorkerEvents().use { events -> runWorker(root, scripts, events) }
+    }
+
+    private fun runWorker(root: Path, scripts: Path, events: WorkerEvents) {
         status = QQNativeStatus(QQNativeSessionPhase.PREPARING, "正在准备 NTQQ 并连接登录服务")
         val process =
             ProcessBuilder("sh", scripts.resolve("start-linux.sh").toString(), root.toString(), scripts.toString())
+                .apply { environment()["FALOWP_QQ_EVENTS"] = events.path.toString() }
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.INHERIT).start()
         val stopProcess = Runnable {
             process.descendants().toList().asReversed().forEach { it.destroy() }
@@ -125,13 +144,13 @@ internal class WorkerProcess(
                 input = process.outputWriter()
                 stopWorker = { process.destroy() }
             }
-            process.inputReader().forEachLine { line ->
-                if (line.startsWith("@falowp ")) dispatch(json.readTree(line.substring(8)))
+            events.read(process) { line ->
+                readEvent(line)?.let(::dispatchSafely)
             }
             check(process.waitFor() == 0) { "退出码 ${process.exitValue()}" }
         } finally {
             stopProcess.run()
-            runCatching { Runtime.getRuntime().removeShutdownHook(shutdown) }
+            val _ = runCatching { Runtime.getRuntime().removeShutdownHook(shutdown) }
             synchronized(this) {
                 session?.close()
                 session = null
@@ -146,6 +165,38 @@ internal class WorkerProcess(
         }
     }
 
+    /**
+     * 跳过损坏的事件数据，避免中断会话
+     */
+    private fun readEvent(line: String): JsonNode? {
+        if (!line.startsWith("@falowp ")) return null
+        val event = try {
+            json.readTree(line.substring(8))
+        } catch (_: StreamReadException) {
+            log.warn("QQNative 收到无法解析的子进程数据，已跳过（长度 {}）", line.length)
+            return null
+        }
+        if (event == null || !event.isObject || !event.path("type").isString) {
+            log.warn("QQNative 收到无效的子进程事件，已跳过")
+            return null
+        }
+        return event
+    }
+
+    /**
+     * 单条业务事件失败不影响后续回调和请求回执
+     */
+    private fun dispatchSafely(event: JsonNode) {
+        try {
+            dispatch(event)
+        } catch (error: Exception) {
+            if (event.path("type").asString("") == "hostReady") throw error
+            pending.remove(event.path("request").asString(""))?.completeExceptionally(error)
+            log.warn("QQNative 事件处理失败：type={}，name={}",
+                event.path("type").asString(""), event.path("name").asString(""), error)
+        }
+    }
+
     private fun dispatch(event: JsonNode) {
         fun field(key: String) = event.path(key).asString("")
         when (field("type")) {
@@ -153,8 +204,13 @@ internal class WorkerProcess(
                 val raw: WorkerCall = { op, args -> request(op, null, args) }
                 session = NativeSession(NativeBridge(raw), event, { updated ->
                     status = updated
-                    if (updated.phase == QQNativeSessionPhase.ONLINE) runtime?.start()
-                }, ::openAccount) { stopWorker?.invoke() }.also { it.start() }
+                    if (updated.phase == QQNativeSessionPhase.ONLINE) {
+                        runtime?.start()
+                        onReady()
+                    }
+                }, ::openAccount, beforeOnline = {
+                    checkNotNull(runtime).prepare()
+                }) { stopWorker?.invoke() }.also { it.start() }
             }
 
             "nativeEvent" -> {

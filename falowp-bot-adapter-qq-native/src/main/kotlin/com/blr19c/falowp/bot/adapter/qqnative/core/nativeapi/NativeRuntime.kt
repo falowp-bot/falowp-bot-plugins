@@ -38,6 +38,7 @@ internal class NativeRuntime(
     private var closed = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val incoming = Channel<NativeEventInbox.Entry>(Channel.UNLIMITED)
+    private val readReceipts = NativeReadReceipts(bridge, scope)
     private val log = LoggerFactory.getLogger(javaClass)
     private val processing: Job
 
@@ -100,7 +101,15 @@ internal class NativeRuntime(
         if (startImmediately) start()
     }
 
+    /**
+     * 等待群列表可用，再允许调度和消息处理
+     */
+    suspend fun prepare() {
+        contacts.groups()
+    }
+
     fun start() {
+        readReceipts.start()
         processing.start()
     }
 
@@ -118,6 +127,7 @@ internal class NativeRuntime(
                 "onMemberInfoChange"
             )
         ) inbox.append(event) else null
+        if (name == "onRecvMsg") readReceipts.receive(args.firstOrNull()?.toList().orEmpty())
         extensions.callbacks.event(event)
         // 优先处理操作完成回调，避免被消息解码或媒体下载阻塞
         when (name) {
