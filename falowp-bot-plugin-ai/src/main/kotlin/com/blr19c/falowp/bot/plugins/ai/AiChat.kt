@@ -3,42 +3,42 @@ package com.blr19c.falowp.bot.plugins.ai
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.message.MessageMatch
 import com.blr19c.falowp.bot.system.plugin.message.queueMessage
-import io.github.oshai.kotlinlogging.KotlinLoggingConfiguration
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * ai聊天
  */
-@Plugin(
-    name = "AI",
-    tag = "聊天",
-    desc = """
-        <p>@机器人即可聊天</p>
-    """
-)
+@Plugin(name = "AI", tag = "聊天", desc = "<p>@机器人即可聊天</p>")
 class AiChat {
+    private val sessions = Array(64) { Mutex() }
+    private val permits = Semaphore(8)
 
-    private val chat = queueMessage(match = MessageMatch(atMe = true), order = Int.MAX_VALUE, onSuccess = {}) {
-        val question = this.receiveMessage.content.message
+    private val chat = queueMessage(match = MessageMatch(atMe = true), order = Int.MAX_VALUE, queueCapacity = 64, onSuccess = {}) {
+        val question = receiveMessage.content.message
         if (question.isBlank()) return@queueMessage
-        val session = AiChatSession(this.receiveMessage.source.id, this.receiveMessage.sender.id)
-        val res = AiChatAgentFactory
-            .build(this, session, session.prompt(), this@AiChat::class)
-            .run(question, session.id)
-            .trim()
-        if (!session.pluginInvoked && res.isNotBlank()) {
-            val replies = res.lineSequence()
-                .map(String::trim)
-                .filter(String::isNotBlank)
-                .toList()
-            this.sendReply(*replies.toTypedArray())
-            session.appendAnswer(question, res)
-        } else if (session.pluginInvoked) {
-            session.appendPluginTransfer(question)
+        require(question.length <= 32000) { "消息过长,请拆分后发送" }
+        val id = AiCapabilities.identity(this)
+        sessions[(id.hashCode() and Int.MAX_VALUE) % sessions.size].withLock {
+            val session = AiChatSession(id)
+            if (!permits.tryAcquire()) {
+                sendReply("AI正在处理其他请求,请稍后再试")
+                return@withLock
+            }
+            try {
+                val answer = AiChatClient.run(this, session, question)
+                if (answer.isNotBlank()) {
+                    sendReply(answer)
+                    session.appendAnswer(question, answer)
+                }
+            } finally {
+                permits.release()
+            }
         }
     }
 
     init {
-        KotlinLoggingConfiguration.logStartupMessage = false
         chat.register()
     }
 }

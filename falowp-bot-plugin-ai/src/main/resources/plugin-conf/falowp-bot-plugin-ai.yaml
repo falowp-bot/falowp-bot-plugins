@@ -2,3 +2,38 @@ bot:
   system:
     pluginPackage:
       - "com.blr19c.falowp.bot.plugins"
+  plugin:
+    ai:
+      # 在应用配置中填写模型和人设
+      # apiKey: 模型服务凭据
+      # baseUrl: https://api.openai.com
+      # model: 模型名称,支持服务商自定义名称
+      # systemPrompt: 你的人设文本
+      # 人设文件路径为plugins/ai/system-prompt.txt,存在时优先使用文件
+      maxIterations: 10
+      timeoutMillis: 120000
+      contextMaxTurns: 10
+      contextMaxMessageChars: 800
+      # capabilities不配置时按消息发送人的真实权限选择能力,空数组表示不使用工具
+      access:
+        http:
+          enabled: false
+        mcp:
+          enabled: false
+        # 仅填写允许的浏览器Origin,无Origin的服务端请求不受此项限制
+        allowedOrigins: []
+        clients: []
+        # 客户端示例,token使用至少32字符的随机值,与模型apiKey分开配置
+        # - id: local-harness
+        #   token: 替换为独立随机凭据
+        #   auth: ADMINISTRATOR
+        #   fullAccess: true
+        #   observeSystem: true
+        #   observeMessages: false
+        #   target:
+        #     adapterId: 适配器运行标识
+        #     botId: 机器人账号
+        #     sourceId: 接收人或群号
+        # fullAccess为false时只开放capabilities列表内且符合auth权限的能力
+        # HTTP: /ai/capabilities、/ai/executions、/ai/events
+        # MCP: /ai/mcp,使用Streamable HTTP和Bearer凭据
