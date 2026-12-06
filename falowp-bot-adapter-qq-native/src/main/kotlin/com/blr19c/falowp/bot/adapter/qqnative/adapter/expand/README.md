@@ -22,7 +22,7 @@
 | `setFriendRemark` | 已实现 | 修改、回读、恢复原值通过 |
 | `getFriendsWithCategory` | 已实现 | 只读实测通过 |
 | `getProfileLike` | 已实现 | 只读实测通过 |
-| `getUnidirectionalFriendList` | 已实现 | 单页只读实测通过；游标续拉、去重及异常响应有回归覆盖，真实多页未验收 |
+| `getUnidirectionalFriendList` | 已实现 | 单页只读实测通过；游标续拉、去重及异常响应此前已完成离线验证，真实多页未验收 |
 | `getUnidirectionalFriendPage` | 已实现 | 返回好友对象、续拉游标和完整性标记 |
 | `setOnlineStatus` | 已实现 | 编译通过；真实操作未逐项执行 |
 | `setDiyOnlineStatus` | 已实现 | 编译通过；真实操作未逐项执行 |
@@ -57,7 +57,7 @@
 | `setGroupWholeBan` | 已实现 | 开启、回读、关闭通过 |
 | `delGroupAlbumMedia` | 已实现 | 修正当前 QQ 的六参数签名后，删除图片及空列表回读通过 |
 | `doGroupAlbumComment` | 已实现 | 真实评论及评论数增加回读通过 |
-| `getGroupAlbumMediaList` | 已实现 | 非空媒体列表回读通过；按原生分页字段读取并有回归覆盖 |
+| `getGroupAlbumMediaList` | 已实现 | 非空媒体列表回读通过；按原生分页字段读取并此前已完成离线验证 |
 | `getGroupInfoEx` | 已实现 | 只读实测通过 |
 | `getQunAlbumList` | 已实现 | 空/非空相册列表实测通过 |
 | `sendGroupSign` | 已实现 | 真实调用返回成功 |
@@ -85,7 +85,7 @@
 | 转存永久文件 | `saveGroupFile` | 已实现，对应原生 `transGroupFile` |
 | 本地及远程文件上传 | `uploadGroupFile` | 已实现，可指定目标目录，沿用消息发送链路 |
 
-以上新增接口有离线回归覆盖，尚未在真实 QQ 逐项验收。文件 ID 直接使用列表或上传事件返回的原生标识，不使用其他适配器的编码 ID。
+以上新增接口此前已完成离线验证，尚未在真实 QQ 逐项验收。文件 ID 直接使用列表或上传事件返回的原生标识，不使用其他适配器的编码 ID。
 
 ## 基础消息扩展
 
@@ -209,7 +209,7 @@ sendGroup(chain, sourceId = "目标群号")
 
 精华和表情回应优先复用当前进程已解析的原文，否则查询原生记录并结合本地记录恢复 `ReceiveMessage`。无法查询时 `message` 为 `null`，仍保留消息 ID（能查到时）与原始序列号并发布事件。`reactions` 中每项包含框架表情和数量，表示本次通知涉及的回应，不冒充完整快照。表情目录提供 QQ 表情的类型和显示文字，Unicode 回应显示对应字符；未知 ID 保留原值并使用可识别的占位名称。目录数据来自 [QQ face_config](https://github.com/NapNeko/NapCatQQ/blob/main/packages/napcat-core/external/face_config.json)，运行时不依赖其他适配器。群文件地址查询失败时 `url` 为 `null`，文件元数据和事件照常保留。QQ 未提供操作者时 `actor.id` 为 `0`，不将受影响成员冒充操作者。群名片先建立基线，初次加载不产生变更事件；重复消息和序列更早的消息不会回滚名片。损坏的 JSON/XML 通知按元素隔离，不阻断同条消息中的正文及后续通知。新增回调经过账号隔离的持久化收件箱；重放仍遵循至少一次语义。
 
-群文件请求关联、两类文件转发编码、分块上传及失败回执、原文媒体重传、跨会话定位、通知补全与解析隔离均有离线回归覆盖。九类通知均有解析和对象转换回归覆盖，真实账号是否在各场景推送对应原生回调尚待验收。精华协议参考 [Lagrange 的通知定义](https://github.com/LagrangeDev/Lagrange.Core/blob/e1bd4baa16fa86ef000154e3eecb7816a29b63a7/Lagrange.Core/Internal/Packets/Notify/GroupEssenceMessage.cs)，表情回应和灰条参考 [NapCat 的群通知解析](https://github.com/NapNeko/NapCatQQ/blob/main/packages/napcat-onebot/api/group.ts)。
+群文件请求关联、两类文件转发编码、分块上传及失败回执、原文媒体重传、跨会话定位、通知补全与解析隔离均此前已完成离线验证。九类通知此前已完成解析和对象转换验证，真实账号是否在各场景推送对应原生回调尚待验收。精华协议参考 [Lagrange 的通知定义](https://github.com/LagrangeDev/Lagrange.Core/blob/e1bd4baa16fa86ef000154e3eecb7816a29b63a7/Lagrange.Core/Internal/Packets/Notify/GroupEssenceMessage.cs)，表情回应和灰条参考 [NapCat 的群通知解析](https://github.com/NapNeko/NapCatQQ/blob/main/packages/napcat-onebot/api/group.ts)。
 
 ## 未适配的独立扩展
 
@@ -226,9 +226,9 @@ sendGroup(chain, sourceId = "目标群号")
 
 ## 验证边界
 
-普通 `build` 不会向真实 QQ 发送扩展操作。扩展与系统事件回归测试随普通构建运行，包含 3 个 JS 桥接测试。新增测试覆盖卡片直发与转发回读、相册分页与对象交互引用、群 Web 的 CSRF 票据选择、并发回调隔离、有效禁言筛选、UID 解析、成员管理参数、禁言范围、关闭开关的零值、原生早到回调、好友 DTO、申请定位、相册分页/取消点赞、64 位待办序列号、小程序响应转换与桥接白名单。逐项实测情况见上表。群管理操作已回读并恢复，测试精华与表情回应已移除。新建临时群、邀请测试联系人、群戳一戳、单人踢人、批量入口踢出一人和解散已完成；再次邀请被踢成员未立即加入，不计为通过。申请审批、头像/在线状态等仍有验收限制，群搜索仍返回错误，不能算全部通过。
+普通 `build` 只执行编译和打包，不连接 QQ。下列验证结果为历史记录，当前模块不附带测试代码或专用测试任务。逐项实测情况见上表。群管理操作已回读并恢复，测试精华与表情回应已移除。新建临时群、邀请测试联系人、群戳一戳、单人踢人、批量入口踢出一人和解散已完成；再次邀请被踢成员未立即加入，不计为通过。申请审批、头像/在线状态等仍有验收限制，群搜索仍返回错误，不能算全部通过。
 
-本轮实测环境：2026-11-25，Linux arm64，NTQQ 3.2.34-53644。借助参考项目的创建/删除协议建立临时相册，真实上传图片、非空列表、评论及计数回读、点赞/取消点赞及状态回读、删除图片全部通过；临时相册已删除。多页数据使用当前原生字段的回归测试覆盖，真实多页、批次整体点赞及视频相册尚未验收。
+本轮实测环境：2026-11-25，Linux arm64，NTQQ 3.2.34-53644。借助参考项目的创建/删除协议建立临时相册，真实上传图片、非空列表、评论及计数回读、点赞/取消点赞及状态回读、删除图片全部通过；临时相册已删除。多页数据使用当前原生字段的离线验证覆盖，真实多页、批次整体点赞及视频相册尚未验收。
 
 ## 补充实现对照
 
