@@ -4,6 +4,9 @@ bot:
       - "com.blr19c.falowp.bot.plugins"
   plugin:
     ai:
+      #外部HTTP或MCP接入开启时不启用内置聊天
+      chat:
+        enabled: true
       # 在应用配置中填写模型和人设
       # apiKey: 模型服务凭据
       # baseUrl: https://api.openai.com

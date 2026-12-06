@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.plugins.ai
 
+import com.blr19c.falowp.bot.system.config
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginManagement
 import com.blr19c.falowp.bot.system.plugin.message.MessageMatch
@@ -17,6 +18,7 @@ class AiChat {
     private val permits = Semaphore(8)
 
     private val chat = queueMessage(match = MessageMatch(atMe = true, customBlock = { message ->
+        if (!chatEnabled()) return@MessageMatch false
         //已有业务插件匹配时不进入AI队列,全消息监听器不影响聊天兜底
         PluginManagement.messagePluginInfos()
             .none { (val match, val terminateEvent, val originalClass, val pluginEnable) ->
@@ -24,11 +26,13 @@ class AiChat {
                         (terminateEvent || match.regex != null) && match.checkMath(message)
             }
     }), order = Int.MAX_VALUE, queueCapacity = 64, onSuccess = {}) {
+        if (!chatEnabled()) return@queueMessage
         val question = receiveMessage.content.message
         if (question.isBlank()) return@queueMessage
         require(question.length <= 32000) { "消息过长,请拆分后发送" }
         val id = AiCapabilities.identity(this)
         sessions[(id.hashCode() and Int.MAX_VALUE) % sessions.size].withLock {
+            if (!chatEnabled()) return@withLock
             val session = AiChatSession(id)
             if (!permits.tryAcquire()) {
                 sendReply("AI正在处理其他请求,请稍后再试")
@@ -46,7 +50,15 @@ class AiChat {
         }
     }
 
+    private fun chatEnabled(): Boolean {
+        val settings = config("bot.plugin.ai").toJsonNode()
+        val access = settings.path("access")
+        return settings.path("chat").path("enabled").asBoolean(true) &&
+                !access.path("http").path("enabled").asBoolean(false) &&
+                !access.path("mcp").path("enabled").asBoolean(false)
+    }
+
     init {
-        chat.register()
+        if (chatEnabled()) chat.register()
     }
 }
