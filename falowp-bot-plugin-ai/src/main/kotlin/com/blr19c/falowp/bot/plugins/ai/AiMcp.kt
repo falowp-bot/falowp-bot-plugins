@@ -1,5 +1,7 @@
 package com.blr19c.falowp.bot.plugins.ai
 
+import com.blr19c.falowp.bot.system.capability.CapabilityManagement
+
 import com.blr19c.falowp.bot.system.json.Json
 import io.ktor.http.*
 import io.ktor.server.application.ApplicationCall
@@ -145,7 +147,7 @@ internal object AiMcp {
                         mapOf(
                             "name" to AiCapabilities.toolName(info.id), "title" to info.name,
                             "description" to "${info.desc}; 能力ID:${info.id}",
-                            "inputSchema" to AiCapabilities.schema(info),
+                            "inputSchema" to caller.schema(info),
                             "annotations" to mapOf("readOnlyHint" to info.readOnly)
                         )
                     })
@@ -160,7 +162,9 @@ internal object AiMcp {
                         return
                     }
                     try {
-                        val output = AiCapabilities.invoke(info, caller.context, params.path("arguments"))
+                        val arguments = params.path("arguments")
+                        require(arguments.propertyNames().all { it in setOf("input", "target", "message") }) { "工具参数不正确" }
+                        val output = CapabilityManagement.invoke(info.id, caller.invocation(arguments), arguments.path("input"))
                         toolResult(Json.toJsonString(output), false)
                     } catch (ex: CancellationException) {
                         throw ex

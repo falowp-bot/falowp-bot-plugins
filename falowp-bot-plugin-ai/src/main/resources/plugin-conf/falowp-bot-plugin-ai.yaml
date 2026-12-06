@@ -4,6 +4,8 @@ bot:
       - "com.blr19c.falowp.bot.plugins"
   plugin:
     ai:
+      #all处理全部消息,mention仅处理群聊@和私聊
+      messageMode: mention
       #外部HTTP或MCP接入开启时不启用内置聊天
       chat:
         enabled: true

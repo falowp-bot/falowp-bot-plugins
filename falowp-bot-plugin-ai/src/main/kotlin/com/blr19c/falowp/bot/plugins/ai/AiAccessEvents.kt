@@ -1,19 +1,17 @@
 package com.blr19c.falowp.bot.plugins.ai
 
+import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.capability.CapabilityManagement
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.runtime.*
 import io.ktor.http.*
-import io.ktor.server.application.ApplicationCall
-import io.ktor.server.response.respondBytesWriter
-import io.ktor.utils.io.writeStringUtf8
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.launch
+import io.ktor.server.application.*
+import io.ktor.server.response.*
+import io.ktor.utils.io.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
@@ -29,16 +27,27 @@ internal object AiAccessEvents {
             call.response.headers.append(HttpHeaders.CacheControl, "no-cache")
             call.respondBytesWriter(ContentType.Text.EventStream) {
                 val executions = CapabilityManagement.events().map { "execution" to it }
-                val system = SystemEvents.events().mapNotNull { record ->
-                    val value = record.event
+                val system = SystemEvents.events().mapNotNull { (val sequence, val timestamp, val value = event) ->
                     if (value is MessageReceivedEvent) {
                         val message = value.message
+                        val bot = AdapterApplication.botInfos().singleOrNull {
+                            it["botId"] == message.self.id &&
+                                    (it["messageAdapterId"] == message.adapter.id || it["adapterId"] == message.adapter.id)
+                        }
                         return@mapNotNull "message" to mapOf(
-                            "sequence" to record.sequence, "timestamp" to record.timestamp,
+                            "sequence" to sequence, "timestamp" to timestamp,
                             "adapterId" to message.adapter.id, "botId" to message.self.id,
+                            "target" to bot?.let {
+                                mapOf(
+                                    "adapterId" to it["adapterId"],
+                                    "botId" to message.self.id,
+                                    "sourceId" to message.source.id
+                                )
+                            },
                             "sourceId" to message.source.id, "sourceType" to message.source.type.name,
                             "messageId" to message.id, "userId" to message.sender.id,
-                            "nickname" to message.sender.nickname, "text" to message.content.message
+                            "nickname" to message.sender.nickname, "text" to message.content.message,
+                            "atMe" to message.atMe()
                         )
                     }
                     val event = when (value) {
@@ -49,9 +58,10 @@ internal object AiAccessEvents {
                             "type" to "pluginEvent", "eventClass" to value.event.javaClass.name,
                             "sourceId" to value.event.source.id, "actorId" to value.event.actor.id
                         )
+
                         else -> return@mapNotNull null
                     }
-                    "system" to mapOf("sequence" to record.sequence, "timestamp" to record.timestamp, "event" to event)
+                    "system" to mapOf("sequence" to sequence, "timestamp" to timestamp, "event" to event)
                 }
                 val heartbeat = flow {
                     while (true) {
@@ -68,7 +78,8 @@ internal object AiAccessEvents {
                     }.collect { [type, data] ->
                         val current = AiAccess.authenticate(call)
                         if (current == null || current.context.callerId != caller.context.callerId ||
-                            !AiAccess.settings().path("http").path("enabled").asBoolean(false)) {
+                            !AiAccess.settings().path("http").path("enabled").asBoolean(false)
+                        ) {
                             throw CancellationException("接入权限已失效")
                         }
                         when (type) {
@@ -79,15 +90,21 @@ internal object AiAccessEvents {
                                 if (!current.visible(execution)) return@collect
                                 writeStringUtf8("event: execution\ndata: ${Json.toJsonString(execution)}\n\n")
                             }
+
                             "message" -> {
                                 if (!current.observeMessages) return@collect
                                 val message = data as Map<*, *>
-                                current.context.target?.let { target ->
-                                    if (message["adapterId"] != target.adapterId || message["botId"] != target.botId ||
-                                        message["sourceId"] != target.sourceId) return@collect
+                                if (!AiMessageMode.accepts(message["atMe"] == true)) return@collect
+                                current.context.target?.let { (val adapterId, val botId, val sourceId) ->
+                                    val resolved = message["target"] as? Map<*, *>
+                                    if ((resolved?.get("adapterId")
+                                            ?: message["adapterId"]) != adapterId || message["botId"] != botId ||
+                                        message["sourceId"] != sourceId
+                                    ) return@collect
                                 }
                                 writeStringUtf8("event: message\ndata: ${Json.toJsonString(message)}\n\n")
                             }
+
                             "system" -> {
                                 if (!current.observeSystem) return@collect
                                 writeStringUtf8("event: system\ndata: ${Json.toJsonString(data)}\n\n")

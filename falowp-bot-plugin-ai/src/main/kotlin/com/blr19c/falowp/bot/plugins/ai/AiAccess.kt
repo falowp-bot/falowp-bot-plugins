@@ -41,7 +41,7 @@ class AiAccess : PluginLifecycle {
                     val body = call.jsonBody()
                     val id = requireNotNull(call.parameters["id"])
                     require(body.has("input")) { "缺少input" }
-                    call.json(CapabilityManagement.invoke(id, caller.context, body.path("input"), options(body)))
+                    call.json(CapabilityManagement.invoke(id, caller.invocation(body), body.path("input"), options(body)))
                 }
             }
             post("/executions") {
@@ -52,7 +52,7 @@ class AiAccess : PluginLifecycle {
                         CapabilityManagement.execution(id, context)?.state != CapabilityExecutionState.RUNNING
                     }
                     val execution = CapabilityManagement.submit(
-                        body.path("capabilityId").asString(), caller.context, body.path("input"), options(body)
+                        body.path("capabilityId").asString(), caller.invocation(body), body.path("input"), options(body)
                     )
                     pending[execution.id] = caller.context
                     call.json(execution, HttpStatusCode.Accepted)
@@ -171,6 +171,7 @@ class AiAccess : PluginLifecycle {
             }
             return AiAccessCaller(
                 CapabilityContext("ai:external:$id", auth, capabilities, target = target),
+                fullAccess = fullAccess && auth == ApiAuth.ADMINISTRATOR,
                 observeSystem = fullAccess && auth == ApiAuth.ADMINISTRATOR && client.path("observeSystem").asBoolean(false),
                 observeMessages = fullAccess && auth == ApiAuth.ADMINISTRATOR && client.path("observeMessages").asBoolean(false)
             )
@@ -184,6 +185,7 @@ internal data class AiAccessCaller(
     val context: CapabilityContext,
     val observeSystem: Boolean = false,
     val observeMessages: Boolean = false,
+    val fullAccess: Boolean = false,
 ) {
     fun visible(execution: CapabilityExecution): Boolean = execution.callerId == context.callerId &&
         context.capabilities?.contains(execution.capabilityId) != false
