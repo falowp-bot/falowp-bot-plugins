@@ -1,24 +1,28 @@
-package com.blr19c.falowp.bot.plugins.ai
+package com.blr19c.falowp.bot.plugins.ai.chat
 
+import com.blr19c.falowp.bot.plugins.ai.capability.AiCapabilities
+import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
+import com.blr19c.falowp.bot.plugins.ai.io.readBoundedText
+import com.blr19c.falowp.bot.plugins.ai.resource.AiResourceMessage
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.json.Json
-import com.blr19c.falowp.bot.system.pluginConfigProperty
+import com.blr19c.falowp.bot.system.web.webclient
 import io.ktor.client.*
-import io.ktor.client.engine.cio.*
+import io.ktor.client.plugins.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import tools.jackson.databind.JsonNode
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * OpenAI兼容接口的聊天和工具调用
  */
 internal object AiChatClient {
-    suspend fun run(botApi: BotApi, session: AiChatSession, question: String): String {
-        val timeout = pluginConfigProperty("timeoutMillis") { "120000" }.toLong()
+    suspend fun run(botApi: BotApi, session: AiChatSession, resources: AiResourceMessage): String {
+        val timeout = AiConfig.property("timeoutMillis") { "120000" }.toLong()
         require(timeout in 1000..600000) { "AI调用超时必须在1000到600000毫秒之间" }
         return withTimeout(timeout.milliseconds) {
             val context = AiCapabilities.context(botApi)
@@ -33,10 +37,11 @@ internal object AiChatClient {
                 )
             }
             val messages = session.messages(botApi).toMutableList()
-            messages.add(Json.readJsonNode(Json.toJsonString(mapOf("role" to "user", "content" to question))))
-            val iterations = pluginConfigProperty("maxIterations") { "10" }.toInt()
+            val content = AiResourceInput.content(resources)
+            messages.add(Json.readJsonNode(Json.toJsonString(mapOf("role" to "user", "content" to content))))
+            val iterations = AiConfig.property("maxIterations") { "10" }.toInt()
             require(iterations in 1..50) { "AI最大执行轮数必须在1到50之间" }
-            HttpClient(CIO) { followRedirects = false }.use { client ->
+            webclient().config { followRedirects = false }.use { client ->
                 repeat(iterations) {
                     val assistant = complete(client, messages, tools)
                     val calls = assistant.path("tool_calls")
@@ -83,15 +88,16 @@ internal object AiChatClient {
     }
 
     private suspend fun complete(client: HttpClient, messages: List<JsonNode>, tools: List<Any>): JsonNode {
-        val apiKey = pluginConfigProperty("apiKey").trim()
-        val model = pluginConfigProperty("model").trim()
+        val apiKey = AiConfig.property("apiKey").trim()
+        val model = AiConfig.property("model").trim()
         require(apiKey.isNotEmpty() && model.isNotEmpty()) { "请配置AI的apiKey和model" }
         val body = mutableMapOf("model" to model, "messages" to messages, "stream" to false)
-        pluginConfigProperty("temperature") { "" }.toDoubleOrNull()?.let { body["temperature"] = it }
+        AiConfig.property("temperature") { "" }.toDoubleOrNull()?.let { body["temperature"] = it }
         if (tools.isNotEmpty()) body["tools"] = tools
         val requestBody = Json.toJsonString(body)
-        require(requestBody.length <= 512000) { "AI上下文过长,请缩小任务范围" }
-        val response = client.post(endpoint(pluginConfigProperty("baseUrl") { "https://api.openai.com" })) {
+        require(requestBody.length <= 32 * 1024 * 1024) { "AI上下文过长,请缩小任务范围" }
+        val response = client.post(endpoint(AiConfig.property("baseUrl") { "https://api.openai.com" })) {
+            timeout { requestTimeoutMillis = AiConfig.property("timeoutMillis") { "120000" }.toLong() }
             bearerAuth(apiKey)
             contentType(ContentType.Application.Json)
             setBody(requestBody)

@@ -1,5 +1,6 @@
-package com.blr19c.falowp.bot.plugins.ai
+package com.blr19c.falowp.bot.plugins.ai.access
 
+import com.blr19c.falowp.bot.plugins.ai.capability.AiCapabilities
 import com.blr19c.falowp.bot.system.api.BotMessageContext
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
 import com.blr19c.falowp.bot.system.capability.CapabilityContext

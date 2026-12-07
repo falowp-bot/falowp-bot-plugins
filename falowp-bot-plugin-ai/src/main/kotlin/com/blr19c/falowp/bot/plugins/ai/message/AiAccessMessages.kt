@@ -1,5 +1,10 @@
-package com.blr19c.falowp.bot.plugins.ai
+package com.blr19c.falowp.bot.plugins.ai.message
 
+import com.blr19c.falowp.bot.plugins.ai.AiAccess
+import com.blr19c.falowp.bot.plugins.ai.access.AiAccessCaller
+import com.blr19c.falowp.bot.plugins.ai.access.AiAccessClients
+import com.blr19c.falowp.bot.plugins.ai.resource.AiResourceMessage
+import com.blr19c.falowp.bot.plugins.ai.resource.AiResources
 import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.plugin.message.MessageMatch
@@ -26,7 +31,21 @@ internal object AiAccessMessages {
                         }
             }),
             terminateEvent = true,
-            block = { SystemEvents.publish(AiAccessMessageEvent(receiveMessage)) },
+            block = {
+                val clients = AiAccess.settings().path("clients").mapNotNull { client ->
+                    runCatching { AiAccessClients.caller(client) }.getOrNull()?.takeIf { it.observes(receiveMessage) }
+                }
+                clients.forEach { (val messageMode, val context) ->
+                    AiMessageMode.record(receiveMessage, messageMode, context.callerId)
+                }
+                val resources = AiResources.prepare(receiveMessage)
+                SystemEvents.publish(
+                    AiAccessMessageEvent(
+                    receiveMessage,
+                    resources,
+                    clients.associate { (val context, val messageMode) -> context.callerId to messageMode }
+                ))
+            },
             originalClass = AiAccess::class
         )
     }
@@ -41,10 +60,14 @@ internal object AiAccessMessages {
     }?.get("adapterId") ?: message.adapter.id
 }
 
-internal data class AiAccessMessageEvent(val message: ReceiveMessage) : SystemEvent
+internal data class AiAccessMessageEvent(
+    val message: ReceiveMessage,
+    val resources: AiResourceMessage,
+    val recipients: Map<String, String>
+) : SystemEvent
 
-internal fun AiAccessCaller.observes(message: ReceiveMessage): Boolean {
-    if (!observeMessages || messageMode == "mention" && !message.atMe()) return false
+internal fun AiAccessCaller.observes(message: ReceiveMessage, checkMode: Boolean = true): Boolean {
+    if (!observeMessages || checkMode && !AiMessageMode.accepts(message, messageMode, context.callerId)) return false
     if (observeTargets.isEmpty()) return true
     val adapterId = AiAccessMessages.adapterId(message)
     return observeTargets.any { (val targetAdapterId = adapterId, val botId, val sourceId) ->

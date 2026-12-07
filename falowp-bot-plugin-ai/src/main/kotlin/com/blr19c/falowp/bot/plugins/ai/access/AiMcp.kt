@@ -1,17 +1,18 @@
-package com.blr19c.falowp.bot.plugins.ai
+package com.blr19c.falowp.bot.plugins.ai.access
 
+import com.blr19c.falowp.bot.plugins.ai.capability.AiCapabilities
 import com.blr19c.falowp.bot.system.capability.CapabilityManagement
 import com.blr19c.falowp.bot.system.json.Json
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
+import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import tools.jackson.databind.JsonNode
-import java.util.*
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 支持独立会话的MCP Streamable HTTP接入
@@ -19,9 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 @Suppress("UastIncorrectHttpHeaderInspection") // MCP协议自定义请求头
 internal object AiMcp {
-    private val pluginVersion = Properties().apply {
-        requireNotNull(AiMcp::class.java.getResourceAsStream("/ai-version.properties")).use { load(it) }
-    }.getProperty("version")
+    private val pluginVersion = AiMcp::class.java.`package`.implementationVersion ?: "development"
     private val versions = setOf("2025-03-26", "2025-06-18", "2025-11-25")
 
     private class Session(val owner: String, val version: String) {

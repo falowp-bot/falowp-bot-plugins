@@ -4,11 +4,17 @@ bot:
       - "com.blr19c.falowp.bot.plugins"
   plugin:
     ai:
-      #all处理全部消息,mention仅处理群聊@和私聊
+      #all处理全部消息,mention处理群聊@和私聊
+      #mention_followup群聊和私聊均需真实@,群聊同一用户可在窗口内续聊
       messageMode: mention
+      #群聊续聊窗口,每次实际交给AI的发言续期,单位秒
+      followUpSeconds: 120
       #外部HTTP或MCP接入开启时不启用内置聊天
       chat:
         enabled: true
+        #按模型能力选择输入类型;语音支持WAV/MP3,文件支持PDF和文本
+        #视频及其他格式保留附件ID,由外部harness下载处理
+        attachmentTypes: [image, voice, file]
       # 在应用配置中填写模型和人设
       # apiKey: 模型服务凭据
       # baseUrl: https://api.openai.com
@@ -19,6 +25,13 @@ bot:
       timeoutMillis: 120000
       contextMaxTurns: 10
       contextMaxMessageChars: 800
+      resources:
+        #单个附件上限,单位字节,默认5MiB;大小未知时不下载
+        maxBytes: 5242880
+        #从消息登记开始计算,到期不可下载,系统清理任务每秒删除过期副本
+        cacheSeconds: 7200
+        #独立下载接口GET /ai/resources/{id},使用接入客户端的Bearer凭据
+        #HTTP或MCP开启即可下载,ID仅在当前进程及缓存有效期内使用
       # capabilities不配置时按消息发送人的真实权限选择能力,空数组表示不使用工具
       access:
         #参与消息插件排序,数值越小越先执行,修改后重启生效

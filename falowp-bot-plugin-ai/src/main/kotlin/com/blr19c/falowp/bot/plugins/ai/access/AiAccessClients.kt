@@ -1,11 +1,13 @@
-package com.blr19c.falowp.bot.plugins.ai
+package com.blr19c.falowp.bot.plugins.ai.access
 
+import com.blr19c.falowp.bot.plugins.ai.AiAccess
+import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
+import com.blr19c.falowp.bot.plugins.ai.message.AiAccessMessages
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotTarget
 import com.blr19c.falowp.bot.system.capability.CapabilityContext
 import com.blr19c.falowp.bot.system.capability.CapabilityInfo
 import com.blr19c.falowp.bot.system.capability.CapabilityRegister
-import com.blr19c.falowp.bot.system.config
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.updateConfig
 import tools.jackson.databind.JsonNode
@@ -25,7 +27,7 @@ internal object AiAccessClients {
         val readSchema =
             Json.readJsonNode("""{"type":"object","properties":{"id":{"type":"string"}},"additionalProperties":false}""")
         val patchSchema =
-            Json.readJsonNode("""{"type":"object","properties":{"id":{"type":"string"},"changes":{"type":"object","properties":{"defaultTarget":$nullableTargetSchema,"allowedTargets":{"type":"array","items":$TARGET_SCHEMA},"observeTargets":{"type":"array","items":$TARGET_SCHEMA},"observeMessages":{"type":"boolean"},"observeSystem":{"type":"boolean"},"messageMode":{"enum":["all","mention",null]}},"additionalProperties":false}},"required":["changes"],"additionalProperties":false}""")
+            Json.readJsonNode("""{"type":"object","properties":{"id":{"type":"string"},"changes":{"type":"object","properties":{"defaultTarget":$nullableTargetSchema,"allowedTargets":{"type":"array","items":$TARGET_SCHEMA},"observeTargets":{"type":"array","items":$TARGET_SCHEMA},"observeMessages":{"type":"boolean"},"observeSystem":{"type":"boolean"},"messageMode":{"enum":["all","mention","mention_followup",null]}},"additionalProperties":false}},"required":["changes"],"additionalProperties":false}""")
         CapabilityRegister(
             CapabilityInfo(
                 "ai.access.client.get",
@@ -93,9 +95,8 @@ internal object AiAccessClients {
             if (client.has("observeTargets")) targets(client.path("observeTargets")) else listOfNotNull(legacy)
         require(fullAccess || defaultTarget == null || defaultTarget in allowed) { "默认目标必须在允许调用的范围内" }
         val mode = client.path("messageMode").takeUnless { it.isMissingNode || it.isNull }
-            ?: config("bot.plugin.ai.messageMode").toJsonNode()
-        val messageMode = mode.asString("mention")
-        require(messageMode in setOf("all", "mention")) { "AI消息模式必须是all或mention" }
+            ?: AiConfig.node("messageMode")
+        val messageMode = AiConfig.mode(mode)
         return AiAccessCaller(
             CapabilityContext("ai:external:$id", auth, capabilities, target = defaultTarget),
             observeSystem = fullAccess && client.path("observeSystem").asBoolean(false),
@@ -110,13 +111,21 @@ internal object AiAccessClients {
      */
     fun effective(caller: AiAccessCaller): Map<String, Any?> = mapOf(
         "id" to caller.context.callerId.removePrefix("ai:external:"),
-        "auth" to caller.context.auth, "fullAccess" to caller.fullAccess,
-        "capabilities" to caller.context.capabilities, "defaultTarget" to caller.context.target,
+        "auth" to caller.context.auth,
+        "fullAccess" to caller.fullAccess,
+        "capabilities" to caller.context.capabilities,
+        "defaultTarget" to caller.context.target,
         "allowedTargets" to if (caller.fullAccess) null else caller.allowedTargets,
-        "observeSystem" to caller.observeSystem, "observeMessages" to caller.observeMessages,
-        "observeTargets" to caller.observeTargets, "messageMode" to caller.messageMode,
-        "legacyTarget" to caller.legacyTarget, "connectionMaxAgeSeconds" to null,
-        "heartbeatSeconds" to 15, "replaySupported" to false, "order" to AiAccessMessages.order
+        "observeSystem" to caller.observeSystem,
+        "observeMessages" to caller.observeMessages,
+        "observeTargets" to caller.observeTargets,
+        "messageMode" to caller.messageMode,
+        "legacyTarget" to caller.legacyTarget,
+        "connectionMaxAgeSeconds" to null,
+        "followUpSeconds" to AiConfig.followUpSeconds(),
+        "heartbeatSeconds" to 15,
+        "replaySupported" to false,
+        "order" to AiAccessMessages.order
     )
 
     private fun clientId(context: CapabilityContext, id: String): String {

@@ -1,14 +1,14 @@
-package com.blr19c.falowp.bot.plugins.ai
+package com.blr19c.falowp.bot.plugins.ai.capability
 
+import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.capability.CapabilityContext
 import com.blr19c.falowp.bot.system.capability.CapabilityInfo
 import com.blr19c.falowp.bot.system.capability.CapabilityManagement
 import com.blr19c.falowp.bot.system.capability.CapabilityOptions
-import com.blr19c.falowp.bot.system.config
 import com.blr19c.falowp.bot.system.json.Json
-import tools.jackson.databind.JsonNode
 import java.security.MessageDigest
+import tools.jackson.databind.JsonNode
 
 /**
  * AI和外部工具共用的能力入口
@@ -16,7 +16,7 @@ import java.security.MessageDigest
 internal object AiCapabilities {
     fun context(botApi: BotApi): CapabilityContext {
         val message = botApi.receiveMessage
-        val allowed = config("bot.plugin.ai.capabilities").toJsonNode()
+        val allowed = AiConfig.node("capabilities")
         require(allowed.isMissingNode || allowed.isNull || allowed.isArray) { "能力白名单必须是数组" }
         require(!allowed.isArray || allowed.all { it.isString && it.asString().isNotBlank() }) { "能力ID不能为空" }
         return CapabilityContext(

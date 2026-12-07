@@ -1,9 +1,9 @@
-package com.blr19c.falowp.bot.plugins.ai
+package com.blr19c.falowp.bot.plugins.ai.chat
 
+import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
 import com.blr19c.falowp.bot.plugins.ai.database.AiChatHistory
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.json.Json
-import com.blr19c.falowp.bot.system.pluginConfigProperty
 import kotlinx.coroutines.CancellationException
 import tools.jackson.databind.JsonNode
 
@@ -62,13 +62,13 @@ internal class AiChatSession(val id: String) {
     }
 
     fun appendAnswer(question: String, answer: String) {
-        val maxChars = pluginConfigProperty("contextMaxMessageChars") { "800" }.toInt().coerceIn(100, 32000)
+        val maxChars = AiConfig.property("contextMaxMessageChars") { "800" }.toInt().coerceIn(100, 32000)
         AiChatHistory.append(id, id, "user", question.take(maxChars))
         AiChatHistory.append(id, id, "assistant", answer.take(maxChars))
         AiChatHistory.trim(id, id, maxMessages())
     }
 
-    private fun maxMessages(): Int = pluginConfigProperty("contextMaxTurns") { "10" }.toInt().coerceIn(0, 100) * 2
+    private fun maxMessages(): Int = AiConfig.property("contextMaxTurns") { "10" }.toInt().coerceIn(0, 100) * 2
 
     private fun entry(role: String, content: String): JsonNode =
         Json.readJsonNode(Json.toJsonString(mapOf("role" to role, "content" to content)))
