@@ -77,7 +77,7 @@ internal class ForwardUpload(
         title: String = ""
     ): Upload {
         fun section(name: String, records: List<ByteArray>) = m(2, m(1, name), m(2, *records.toTypedArray()))
-        val body = cat(section("MultiMsg", rows), *children.map { section(it.uuid, it.rows) }.toTypedArray())
+        val body = cat(section("MultiMsg", rows), *children.map { (val uuid, val rows) -> section(uuid, rows) }.toTypedArray())
         val request = cat(
             m(
                 2,

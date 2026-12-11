@@ -29,11 +29,11 @@ internal object QQMessageConverter {
         )
         val id = data.path("id").safeString()
         require(id.isNotBlank() && sender.id.isNotBlank() && source.id.isNotBlank()) { "QQ 消息缺少 ID/OpenID" }
-        val mentions = readMentions(data, type, self)
-        if (!isPrivate && groupMode == QQGroupMessageMode.AT && mentions.users.none { it.id == self.id }) return null
+        (val users, val selfIds) = readMentions(data, type, self)
+        if (!isPrivate && groupMode == QQGroupMessageMode.AT && users.none { it.id == self.id }) return null
         val content = readContent(data).copy(
-            message = normalizeText(data.path("content").safeString(), mentions.selfIds),
-            at = mentions.users,
+            message = normalizeText(data.path("content").safeString(), selfIds),
+            at = users,
             reference = { referenced(data, source, self) },
         )
         return ReceiveMessage(

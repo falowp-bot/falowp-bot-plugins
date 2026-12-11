@@ -25,11 +25,11 @@ suspend fun BiliClient.getVideoAiSummary(
     bvid: String,
     url: String = VIDEO_AI_SUMMARY
 ): BiliVideoAiSummary {
-    val videoInfo = this.getVideoInfo(bvid)
+    (val cid, val owner) = this.getVideoInfo(bvid)
     return Json.readObj(wbiGet(url) {
         put("bvid", bvid)
-        put("cid", videoInfo.cid)
-        put("up_mid", videoInfo.owner.mid)
+        put("cid", cid)
+        put("up_mid", owner.mid)
         put("web_location", 333.788.toString())
     })
 }

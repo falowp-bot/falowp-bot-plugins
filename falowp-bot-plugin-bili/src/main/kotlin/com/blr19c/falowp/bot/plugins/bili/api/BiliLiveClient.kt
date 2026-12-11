@@ -87,12 +87,12 @@ class BiliLiveClient internal constructor(
         var fansMedal: BiliFansMedal? = null
         val reader = ProtobufReader(Base64.getDecoder().decode(pb))
         while (true) {
-            val field = reader.next() ?: break
-            when (field.number) {
-                1 -> userId = field.varInt ?: userId
-                2 -> protobufUserName = field.bytes?.decodeToString() ?: protobufUserName
-                5 -> msgType = field.varInt?.toInt() ?: msgType
-                9 -> fansMedal = field.bytes?.let(::protobufMedal)
+            (val number, val varInt, val bytes) = reader.next() ?: break
+            when (number) {
+                1 -> userId = varInt ?: userId
+                2 -> protobufUserName = bytes?.decodeToString() ?: protobufUserName
+                5 -> msgType = varInt?.toInt() ?: msgType
+                9 -> fansMedal = bytes?.let(::protobufMedal)
             }
         }
         return protobufUserName.takeIf(String::isNotBlank)
@@ -117,12 +117,12 @@ class BiliLiveClient internal constructor(
         var anchorRoomId = 0L
         val reader = ProtobufReader(bytes)
         while (true) {
-            val field = reader.next() ?: break
-            when (field.number) {
-                1 -> anchorId = field.varInt ?: anchorId
-                2 -> level = field.varInt?.toInt() ?: level
-                3 -> name = field.bytes?.decodeToString() ?: name
-                12 -> anchorRoomId = field.varInt ?: anchorRoomId
+            (val number, val varInt, val bytes) = reader.next() ?: break
+            when (number) {
+                1 -> anchorId = varInt ?: anchorId
+                2 -> level = varInt?.toInt() ?: level
+                3 -> name = bytes?.decodeToString() ?: name
+                12 -> anchorRoomId = varInt ?: anchorRoomId
             }
         }
         return medal(level, name, anchorId, anchorRoomId)

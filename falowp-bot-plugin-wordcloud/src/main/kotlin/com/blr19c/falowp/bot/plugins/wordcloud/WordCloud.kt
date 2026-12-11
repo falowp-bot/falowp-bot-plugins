@@ -129,10 +129,10 @@ class WordCloud : PluginLifecycle, Log {
      * 分页统计一个会话，完成过滤和绘制后通过明确的机器人账号发送
      */
     private suspend fun BotApi.generate(session: WordCloudSession, day: LocalDate): Boolean {
-        val result = withContext(Dispatchers.Default) {
+        (val countedWords = words, val limited) = withContext(Dispatchers.Default) {
             statistics.count(session, day, settings.maxMessages, settings.maxTotalChars, settings.maxVocabulary)
         }
-        val words = result.words.toMutableMap()
+        val words = countedWords.toMutableMap()
         withPluginHook(this, WordCloudSegmentHook(words)) {
             pluginConfigListProperty("blockWords").forEach(words::remove)
         }
@@ -142,7 +142,7 @@ class WordCloud : PluginLifecycle, Log {
         } ?: return false
         val target = BotTarget(session.adapter, session.bot, session.source)
         val bot = AdapterApplication.resolveBot(target, WordCloud::class)
-        val title = if (result.limited) "$day 词云（消息较多，已截取部分内容统计）" else "$day 词云"
+        val title = if (limited) "$day 词云（消息较多，已截取部分内容统计）" else "$day 词云"
         val message = SendMessage.builder(title).image(image).build()
         if (session.type == SourceTypeEnum.GROUP) {
             bot.sendGroup(message, sourceId = session.source)

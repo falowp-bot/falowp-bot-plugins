@@ -9,7 +9,6 @@ import kotlinx.coroutines.withContext
 import software.amazon.awssdk.auth.credentials.*
 import software.amazon.awssdk.core.async.AsyncRequestBody
 import software.amazon.awssdk.core.async.AsyncResponseTransformer
-import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.services.s3.S3AsyncClient
 import software.amazon.awssdk.services.s3.S3Configuration
@@ -56,7 +55,7 @@ class S3Client(private val config: S3Config) : S3Storage, Closeable {
         val builder = S3AsyncClient.builder()
             .credentialsProvider(credentials)
             .serviceConfiguration(serviceConfiguration)
-            .httpClientBuilder(NettyNioAsyncHttpClient.builder())
+            .httpClientBuilder(KtorCioAsyncHttpClient.builder())
             .multipartEnabled(true)
             .overrideConfiguration { it.apiCallTimeout(Duration.ofMinutes(10)) }
         config.region?.let { builder.region(Region.of(it)) }

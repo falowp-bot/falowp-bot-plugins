@@ -38,10 +38,10 @@ internal class WordCloudStatistics(private val store: WordCloudStore) {
             currentCoroutineContext().ensureActive()
             val page = store.page(session, day, cursor, upper, minOf(250, maxMessages - messages))
             if (page.isEmpty()) break
-            for (row in page) {
+            for ((val id, val body = text) in page) {
                 currentCoroutineContext().ensureActive()
-                val text = row.text.take(maxCharacters - characters)
-                if (text.length < row.text.length) limited = true
+                val text = body.take(maxCharacters - characters)
+                if (text.length < body.length) limited = true
                 characters += text.length
                 messages++
                 for (term in HanLP.segment(text)) {
@@ -53,7 +53,7 @@ internal class WordCloudStatistics(private val store: WordCloudStore) {
                         limited = true
                     }
                 }
-                cursor = row.id
+                cursor = id
                 if (characters >= maxCharacters) break
             }
         }

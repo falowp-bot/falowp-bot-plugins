@@ -33,7 +33,9 @@ internal interface MessageHistory {
 internal class MemoryMessageHistory(private val capacity: Int = 8192) : MessageHistory {
     private val entries = linkedMapOf<HistoryKey, JsonNode>()
     override suspend fun find(account: String, message: String): List<HistoryKey> = synchronized(entries) {
-        entries.keys.filter { it.account == account && it.message == message }
+        entries.keys.filter { (val keyAccount = account, val keyMessage = message) ->
+            keyAccount == account && keyMessage == message
+        }
     }
 
     override suspend fun get(key: HistoryKey): JsonNode? = synchronized(entries) { entries[key]?.deepCopy() }

@@ -58,11 +58,11 @@ internal object NativeQzoneProtocol {
     }
 
     private fun content(parts: List<QQNativeQzoneContent>): String? {
-        val values = parts.map {
-            when (it.type) {
-                0, 2, 4 -> it.text
-                1 -> it.name?.let { name -> "@$name" }
-                5 -> it.name
+        val values = parts.map { (val type, val text, val name) ->
+            when (type) {
+                0, 2, 4 -> text
+                1 -> name?.let { "@$it" }
+                5 -> name
                 3 -> ""
                 else -> null
             }

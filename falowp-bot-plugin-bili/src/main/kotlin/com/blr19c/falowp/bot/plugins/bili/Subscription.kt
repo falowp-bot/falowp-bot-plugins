@@ -158,25 +158,24 @@ class Subscription : Log {
             if (BiliSubscription.queryByMid(subscriptionMid).any { it.sourceId == this.receiveMessage.source.id }) {
                 return@message this.sendReply("此up已被订阅")
             }
-            val userInfo = client.getUserInfo(subscriptionMid.toLong())
+            (val liveRoom, val mid, val name) = client.getUserInfo(subscriptionMid.toLong())
             val dynamicList = client.spaceDynamicInfo(subscriptionMid.toLong())
                 .items
                 .filter { !it.type.startsWith("DYNAMIC_TYPE_LIVE") }
                 .map { it.id }
-            val roomId = userInfo.liveRoom?.roomId ?: ""
-            val midString = userInfo.mid
+            val roomId = liveRoom?.roomId ?: ""
             suspendMultiTransaction {
-                dynamicList.forEach { BiliDynamic.insert(midString, it) }
+                dynamicList.forEach { BiliDynamic.insert(mid, it) }
                 BiliSubscription.insert(
-                    midString,
+                    mid,
                     this@message.receiveMessage.source.id,
                     this@message.receiveMessage.source.type.name
                 )
-                if (BiliUpInfo.queryByMid(midString) == null) {
-                    BiliUpInfo.insert(midString, roomId, userInfo.name)
+                if (BiliUpInfo.queryByMid(mid) == null) {
+                    BiliUpInfo.insert(mid, roomId, name)
                 }
             }
-            this.sendReply("订阅:$subscriptionMid(${userInfo.name})完成")
+            this.sendReply("订阅:$subscriptionMid($name)完成")
         } catch (e: Exception) {
             e.ensureNotCancelled()
             this.sendReply("订阅失败:${e.message}")

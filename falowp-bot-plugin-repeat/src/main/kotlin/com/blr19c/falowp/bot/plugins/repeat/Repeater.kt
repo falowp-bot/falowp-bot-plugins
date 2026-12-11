@@ -37,18 +37,18 @@ class Repeater : PluginLifecycle, Log {
 
     private val repeater = message(terminateEvent = false) {
         val current = runtime ?: return@message
-        val received = receiveMessage
-        if (received.sender.id == received.self.id) return@message
-        process(current, received.source, received.sender.id, received.id.ifBlank { null }) {
-            if (received.messageType == MessageTypeEnum.MESSAGE) RepeatContent.message(received.content) else null
+        (val sender, val self, val source, val id, val messageType, val content) = receiveMessage
+        if (sender.id == self.id) return@message
+        process(current, source, sender.id, id.ifBlank { null }) {
+            if (messageType == MessageTypeEnum.MESSAGE) RepeatContent.message(content) else null
         }
     }
 
-    private val nudgeListener = eventListener<NudgeEvent> { event ->
+    private val nudgeListener = eventListener<NudgeEvent> { (val actor, val source, val target) ->
         val current = runtime ?: return@eventListener
-        if (event.actor.id == receiveMessage.self.id) return@eventListener
-        process(current, event.source, event.actor.id, null) {
-            if (current.settings.nudgeEnabled && event.target.id.isNotBlank()) RepeatContent.nudge(event.target.id) else null
+        if (actor.id == receiveMessage.self.id) return@eventListener
+        process(current, source, actor.id, null) {
+            if (current.settings.nudgeEnabled && target.id.isNotBlank()) RepeatContent.nudge(target.id) else null
         }
     }
 

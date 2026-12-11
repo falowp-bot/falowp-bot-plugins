@@ -72,13 +72,14 @@ object BLiveUtils : Log {
      */
     private suspend fun <T> browserContext(block: BrowserContext.() -> T): T {
         return withContext(Dispatchers.IO) {
-            val cookies = DatabaseCookiesStorage.getAll().map {
-                Cookie(it.name, it.value)
-                    .setDomain(".bilibili.com")
-                    .setPath(it.path ?: "/")
-                    .setHttpOnly(it.httpOnly)
-                    .setSecure(it.secure)
-            }.toMutableList()
+            val cookies =
+                DatabaseCookiesStorage.getAll().map { (val name, val value, val path, val httpOnly, val secure) ->
+                    Cookie(name, value)
+                        .setDomain(".bilibili.com")
+                        .setPath(path ?: "/")
+                        .setHttpOnly(httpOnly)
+                        .setSecure(secure)
+                }.toMutableList()
             cookies.add(Cookie("bili_ticket", ticket).setDomain(".bilibili.com").setPath("/"))
             commonWebdriverContext {
                 this.addCookies(cookies)

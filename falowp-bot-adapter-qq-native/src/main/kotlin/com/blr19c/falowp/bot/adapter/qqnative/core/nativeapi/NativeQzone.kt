@@ -92,10 +92,10 @@ internal class NativeQzone(
     }
 
     private fun parentComment(args: JsonNode, ref: QQNativeQzoneReference): JsonNode {
-        val comment = Json.convertValue<QQNativeQzoneComment>(args.path("comment"))
-        require(comment.reference == ref) { "评论与目标动态不匹配，请使用查询返回的评论" }
-        return NativeQzoneProtocol.decode(comment.context).also {
-            require(it.s("id") == comment.id) { "评论标识与上下文不匹配" }
+        (val reference, val context, val id) = Json.convertValue<QQNativeQzoneComment>(args.path("comment"))
+        require(reference == ref) { "评论与目标动态不匹配，请使用查询返回的评论" }
+        return NativeQzoneProtocol.decode(context).also {
+            require(it.s("id") == id) { "评论标识与上下文不匹配" }
         }
     }
 
@@ -178,9 +178,9 @@ internal class NativeQzone(
                 "cell_permission" to obj("right" to right)
             )
         )
-        val result = NativeQzoneProtocol.feed(request(QzoneRoute.PUBLISH, j(body)).path("feed"), self)
-        check(result.reference != null) { "QQ 空间发表结果缺少标识，请查询列表确认，勿直接重试" }
-        val postId = checkNotNull(result.reference.postId) { "QQ 空间未返回说说 ID，请查询发表结果" }
+        (val reference, val time) = NativeQzoneProtocol.feed(request(QzoneRoute.PUBLISH, j(body)).path("feed"), self)
+        check(reference != null) { "QQ 空间发表结果缺少标识，请查询列表确认，勿直接重试" }
+        val postId = checkNotNull(reference.postId) { "QQ 空间未返回说说 ID，请查询发表结果" }
         return j(
             QQNativeQzonePost(
                 QQNativeQzonePostReference(self, self, postId),
@@ -188,7 +188,7 @@ internal class NativeQzone(
                 emptyList(),
                 visibility,
                 targets,
-                result.time
+                time
             )
         )
     }

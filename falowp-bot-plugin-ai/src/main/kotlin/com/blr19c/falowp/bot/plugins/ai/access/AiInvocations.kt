@@ -33,21 +33,21 @@ internal object AiInvocations {
      */
     @Synchronized
     fun create(caller: AiAccessCaller, botApi: BotApi, target: BotTarget, resources: AiResourceMessage): Invocation {
-        val message = botApi.receiveMessage
+        (val sender, val adapter) = botApi.receiveMessage
         require(caller.type == CapabilityIdentity.Type.USER) { "只有用户客户端可以接收消息调用凭据" }
         if (!caller.observeMessages || target !in caller.observeTargets || caller.allowedTargets?.contains(target) == false) {
             throw SecurityException("消息目标不在客户端订阅范围内")
         }
-        require(message.sender.id.isNotBlank()) { "消息缺少用户身份" }
+        require(sender.id.isNotBlank()) { "消息缺少用户身份" }
         cleanUp()
         check(entries.size < AiConfig.maxInvocations()) { "用户调用数量已达上限" }
         val id = UUID.randomUUID().toString()
         val context = CapabilityContext(
             callerId = "${caller.callerId}:$id",
-            auth = if (message.sender.auth.code < caller.auth.code) message.sender.auth else caller.auth,
+            auth = if (sender.auth.code < caller.auth.code) sender.auth else caller.auth,
             capabilities = caller.capabilities,
             botApi = botApi,
-            identity = CapabilityIdentity(message.sender.id, CapabilityIdentity.Type.USER, message.adapter.id),
+            identity = CapabilityIdentity(sender.id, CapabilityIdentity.Type.USER, adapter.id),
             allowedTargets = setOf(target)
         )
         return Invocation(
@@ -60,16 +60,15 @@ internal object AiInvocations {
      * 检查凭据归属和有效期,并与客户端当前配置取交集
      */
     fun context(caller: AiAccessCaller, id: String): CapabilityContext {
-        val entry = entries[id]?.takeIf { (val clientId, val expiresAt) ->
+        (val context, val target) = entries[id]?.takeIf { (val clientId, val expiresAt) ->
             clientId == caller.id && expiresAt > System.currentTimeMillis()
         } ?: throw SecurityException("消息调用凭据不存在或已过期")
-        val saved = entry.context
         if (caller.type != CapabilityIdentity.Type.USER || !caller.observeMessages ||
-            entry.target !in caller.observeTargets || caller.allowedTargets?.contains(entry.target) == false
+            target !in caller.observeTargets || caller.allowedTargets?.contains(target) == false
         ) throw SecurityException("消息调用权限已失效")
-        val capabilities = saved.capabilities
-        return saved.copy(
-            auth = if (saved.auth.code < caller.auth.code) saved.auth else caller.auth,
+        val capabilities = context.capabilities
+        return context.copy(
+            auth = if (context.auth.code < caller.auth.code) context.auth else caller.auth,
             capabilities = when {
                 capabilities == null -> caller.capabilities
                 caller.capabilities == null -> capabilities

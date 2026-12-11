@@ -123,15 +123,15 @@ internal class WordCloudStore {
                 .map { it[Messages.key] }
                 .toSet()
             val pending = uniqueRecords.filterNot { it.key in existing }
-            Messages.batchInsert(pending, shouldReturnGeneratedValues = false) { record ->
-                this[Messages.key] = record.key
-                this[Messages.session] = record.session.key
-                this[Messages.adapter] = record.session.adapter
-                this[Messages.bot] = record.session.bot
-                this[Messages.sourceId] = record.session.source
-                this[Messages.type] = record.session.type.name
-                this[Messages.day] = record.date
-                this[Messages.body] = record.text
+            Messages.batchInsert(pending, shouldReturnGeneratedValues = false) { (val key, val session, val date, val text) ->
+                this[Messages.key] = key
+                this[Messages.session] = session.key
+                this[Messages.adapter] = session.adapter
+                this[Messages.bot] = session.bot
+                this[Messages.sourceId] = session.source
+                this[Messages.type] = session.type.name
+                this[Messages.day] = date
+                this[Messages.body] = text
             }
         }
     }

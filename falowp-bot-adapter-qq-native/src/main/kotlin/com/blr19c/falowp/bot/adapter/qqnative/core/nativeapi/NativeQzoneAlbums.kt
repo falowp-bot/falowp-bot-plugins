@@ -70,13 +70,13 @@ internal class NativeQzoneAlbums(
     }
 
     private fun albumRef(args: JsonNode): QQNativeQzoneAlbumReference =
-        Json.convertValue<QQNativeQzoneAlbumReference>(args.path("album")).also {
-            account(it.accountId); NativeQzoneProtocol.uin(it.userId); identity(it.id)
+        Json.convertValue<QQNativeQzoneAlbumReference>(args.path("album")).also { (val accountId, val userId, val id) ->
+            account(accountId); NativeQzoneProtocol.uin(userId); identity(id)
         }
 
     private fun postRef(args: JsonNode): QQNativeQzonePostReference =
-        Json.convertValue<QQNativeQzonePostReference>(args.path("post")).also {
-            account(it.accountId); NativeQzoneProtocol.uin(it.userId); identity(it.id)
+        Json.convertValue<QQNativeQzonePostReference>(args.path("post")).also { (val accountId, val userId, val id) ->
+            account(accountId); NativeQzoneProtocol.uin(userId); identity(id)
         }
 
     /**
@@ -132,16 +132,18 @@ internal class NativeQzoneAlbums(
         val selected =
             visibility == QQNativeQzoneVisibility.SELECTED_FRIENDS || visibility == QQNativeQzoneVisibility.EXCLUDE_FRIENDS
         require(if (selected) targets.isNotEmpty() else targets.isEmpty()) { "说说可见范围与好友列表不匹配" }
-        images.forEach {
-            account(it.accountId); require(it.forPost) { "请先上传说说图片，不能直接复用个人相册照片" }
-            listOf(it.albumId, it.id, it.smallId).forEach(::identity); require(it.width > 0 && it.height > 0)
+        images.forEach { (val accountId, val forPost, val albumId, val id, val smallId, val width, val height) ->
+            account(accountId); require(forPost) { "请先上传说说图片，不能直接复用个人相册照片" }
+            listOf(albumId, id, smallId).forEach(::identity); require(width > 0 && height > 0)
         }
         val form = base() + mapOf(
             "con" to content, "syn_tweet_verson" to "1", "paramstr" to "1", "feedversion" to "1",
             "ver" to "1", "ugc_right" to visibility.webValue.toString(), "to_sign" to "0", "code_version" to "1",
             "pic_template" to if (images.isEmpty()) "" else "tpl-${images.size}-1",
             "richtype" to if (images.isEmpty()) "" else "1", "subrichtype" to if (images.isEmpty()) "" else "1",
-            "richval" to images.joinToString("\t") { ",${it.albumId},${it.id},${it.smallId},${it.type},${it.height},${it.width},,${it.height},${it.width}" },
+            "richval" to images.joinToString("\t") { (val albumId, val id, val smallId, val type, val height, val width) ->
+                ",$albumId,$id,$smallId,$type,$height,$width,,$height,$width"
+            },
             "pic_bo" to images.joinToString("\t") { it.bo }, "special_url" to ""
         )
         return form + if (selected) mapOf("allow_uins" to targets.joinToString("|")) else emptyMap()
@@ -217,8 +219,8 @@ internal class NativeQzoneAlbums(
         }
 
         "qzone_post_delete" -> {
-            val ref = postRef(args); owner(ref.userId)
-            request(QzoneCgiRoute.DELETE, base() + mapOf("tid" to ref.id, "code_version" to "1")); j(null)
+            (val userId, val id) = postRef(args); owner(userId)
+            request(QzoneCgiRoute.DELETE, base() + mapOf("tid" to id, "code_version" to "1")); j(null)
         }
 
         "qzone_albums" -> {
@@ -333,16 +335,16 @@ internal class NativeQzoneAlbums(
         }
 
         "qzone_album_delete" -> {
-            val album = albumRef(args); owner(album.userId)
-            request(QzoneCgiRoute.DELETE_ALBUM, base() + mapOf("hostUin" to self, "topicId" to album.id)); j(null)
+            (val userId, val id) = albumRef(args); owner(userId)
+            request(QzoneCgiRoute.DELETE_ALBUM, base() + mapOf("hostUin" to self, "topicId" to id)); j(null)
         }
 
         "qzone_photo_delete" -> {
-            val photo = Json.convertValue<QQNativeQzonePhotoReference>(args.path("photo"))
-            account(photo.album.accountId); owner(photo.album.userId); identity(photo.album.id); identity(photo.id)
+            (val album, val id) = Json.convertValue<QQNativeQzonePhotoReference>(args.path("photo"))
+            account(album.accountId); owner(album.userId); identity(album.id); identity(id)
             request(
                 QzoneCgiRoute.DELETE_PHOTO,
-                base() + mapOf("hostUin" to self, "topicId" to photo.album.id, "lloc" to photo.id)
+                base() + mapOf("hostUin" to self, "topicId" to album.id, "lloc" to id)
             ); j(null)
         }
 

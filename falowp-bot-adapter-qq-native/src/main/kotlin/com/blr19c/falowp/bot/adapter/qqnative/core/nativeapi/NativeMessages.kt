@@ -158,29 +158,29 @@ internal class NativeMessages(
                 }
 
                 else -> {
-                    val item = listOf(
+                    (val kind = first, val element = second) = listOf(
                         "image" to "picElement",
                         "voice" to "pttElement",
                         "video" to "videoElement",
                         "file" to "fileElement"
                     ).firstOrNull { e.hasValue(it.second) } ?: continue
-                    val data = e.path(item.second)
+                    val data = e.path(element)
                     parts.add(
                         try {
                             val uri = media.read(row, e, data)
                             j(
                                 obj(
-                                    "kind" to item.first,
+                                    "kind" to kind,
                                     "uri" to uri,
                                     "id" to data.s("fileUuid").ifEmpty { e.s("elementId") },
                                     "name" to data.s("fileName"),
                                     "size" to data.s("fileSize"),
-                                    "thumbnail" to if (item.first == "video") media.videoThumbnail(data, uri) else null
+                                    "thumbnail" to if (kind == "video") media.videoThumbnail(data, uri) else null
                                 )
                             )
                         } catch (error: Exception) {
                             if (error is CancellationException) throw error
-                            j(obj("kind" to "unavailable", "mediaKind" to item.first, "id" to e.s("elementId")))
+                            j(obj("kind" to "unavailable", "mediaKind" to kind, "id" to e.s("elementId")))
                         }
                     )
                 }
