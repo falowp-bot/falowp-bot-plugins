@@ -1,14 +1,12 @@
 package com.blr19c.falowp.bot.plugins.ai.capability
 
 import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
+import com.blr19c.falowp.bot.plugins.ai.message.AiMessageTargets
 import com.blr19c.falowp.bot.system.api.BotApi
-import com.blr19c.falowp.bot.system.capability.CapabilityContext
-import com.blr19c.falowp.bot.system.capability.CapabilityInfo
-import com.blr19c.falowp.bot.system.capability.CapabilityManagement
-import com.blr19c.falowp.bot.system.capability.CapabilityOptions
+import com.blr19c.falowp.bot.system.capability.core.*
 import com.blr19c.falowp.bot.system.json.Json
-import java.security.MessageDigest
 import tools.jackson.databind.JsonNode
+import java.security.MessageDigest
 
 /**
  * AI和外部工具共用的能力入口
@@ -19,11 +17,14 @@ internal object AiCapabilities {
         val allowed = AiConfig.node("capabilities")
         require(allowed.isMissingNode || allowed.isNull || allowed.isArray) { "能力白名单必须是数组" }
         require(!allowed.isArray || allowed.all { it.isString && it.asString().isNotBlank() }) { "能力ID不能为空" }
+        val target = AiMessageTargets.resolve(message)
         return CapabilityContext(
             callerId = "ai:chat:${identity(botApi)}",
             auth = message.sender.auth,
             capabilities = if (allowed.isArray) allowed.iterator().asSequence().map { it.asString() }.toSet() else null,
-            botApi = botApi
+            botApi = botApi,
+            identity = CapabilityIdentity(message.sender.id, CapabilityIdentity.Type.USER, message.adapter.id),
+            allowedTargets = setOf(target)
         )
     }
 
@@ -51,13 +52,37 @@ internal object AiCapabilities {
         "additionalProperties" to false
     )
 
-    fun tools(context: CapabilityContext): List<CapabilityInfo> = CapabilityManagement.infos(context)
+    fun tools(context: CapabilityContext): List<CapabilityInfo> = CapabilityManagement.infos(context).filter { (val messagePluginId, val pluginId) ->
+        messagePluginId == null || pluginId?.startsWith("com.blr19c.falowp.bot.plugins.ai.") != true
+    }
 
-    suspend fun invoke(info: CapabilityInfo, context: CapabilityContext, arguments: JsonNode): JsonNode {
-        require(arguments.isObject && arguments.has("input") && arguments.propertyNames().all { it == "input" }) {
-            "工具参数必须是仅包含input的对象"
-        }
-        return CapabilityManagement.invoke(info.id, context, arguments.path("input"), CapabilityOptions())
+    /**
+     * HTTP直接调用和提交任务同样使用工具范围,避免绕过AI自身消息入口的排除规则
+     */
+    fun tool(id: String, context: CapabilityContext): CapabilityInfo = tools(context).find { it.id == id }
+        ?: throw SecurityException("工具不存在或没有调用权限:$id")
+
+    /**
+     * 各接入方式共用工具范围检查,实际授权和执行交给system
+     */
+    suspend fun invoke(
+        id: String,
+        context: CapabilityContext,
+        input: JsonNode,
+        options: CapabilityOptions = CapabilityOptions(),
+    ): JsonNode {
+        tool(id, context)
+        return CapabilityManagement.invoke(id, context, input, options)
+    }
+
+    fun submit(
+        id: String,
+        context: CapabilityContext,
+        input: JsonNode,
+        options: CapabilityOptions = CapabilityOptions(),
+    ): CapabilityExecution {
+        tool(id, context)
+        return CapabilityManagement.submit(id, context, input, options)
     }
 
     private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")

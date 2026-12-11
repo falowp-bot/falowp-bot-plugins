@@ -14,12 +14,14 @@ dependencies {
 val ui = layout.projectDirectory.dir("ui")
 val npm = if (System.getProperty("os.name").startsWith("Windows")) "npm.cmd" else "npm"
 val installUi = tasks.register<Exec>("installUi") {
+    description = "安装QQ Native管理界面的依赖"
     workingDir(ui)
     commandLine(npm, "ci", "--no-audit", "--no-fund")
     inputs.files(ui.file("package.json"), ui.file("package-lock.json"))
     outputs.dir(ui.dir("node_modules"))
 }
 val buildUi = tasks.register<Exec>("buildUi") {
+    description = "构建QQ Native管理界面"
     dependsOn(installUi)
     workingDir(ui)
     commandLine(npm, "run", "build")

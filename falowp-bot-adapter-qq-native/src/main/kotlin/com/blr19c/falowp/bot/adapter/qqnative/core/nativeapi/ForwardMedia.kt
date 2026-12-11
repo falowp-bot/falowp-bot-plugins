@@ -7,10 +7,10 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.m
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.n
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.s
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.u
+import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
 import java.nio.file.Path
 import java.security.SecureRandom
@@ -20,7 +20,7 @@ internal class EncodedPart(val elements: List<ByteArray>, val preview: String, v
 /**
  * 为合并转发准备媒体数据与上传凭据
  */
-internal class ForwardMedia(private val bridge: NativeBridge, private val media: NativeMedia, uin: String) {
+internal class ForwardMedia(private val bridge: NativeBridge, private val media: NativeMedia, uin: String) : Log {
     private val highway = Highway(bridge, uin)
     private fun business(kind: String) = when (kind) {
         "image" -> 1
@@ -200,7 +200,7 @@ internal class ForwardMedia(private val bridge: NativeBridge, private val media:
                 url(b(cover, 1))
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                LoggerFactory.getLogger(javaClass)
+                log()
                     .warn("QQ 转发视频缩略图解析失败，保留视频正文：{}", error.javaClass.simpleName)
                 null
             }

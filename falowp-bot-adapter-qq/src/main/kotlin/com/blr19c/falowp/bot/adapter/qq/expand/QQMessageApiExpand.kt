@@ -3,9 +3,12 @@
 package com.blr19c.falowp.bot.adapter.qq.expand
 
 import com.blr19c.falowp.bot.adapter.qq.api.QQBotApi
-import com.blr19c.falowp.bot.adapter.qq.expand.model.QQReply
+import com.blr19c.falowp.bot.adapter.qq.capability.QQCapabilityOutputs
 import com.blr19c.falowp.bot.adapter.qq.expand.model.QQKeyboard
+import com.blr19c.falowp.bot.adapter.qq.expand.model.QQReply
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
+import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 import io.ktor.http.*
 import tools.jackson.databind.JsonNode
 
@@ -20,6 +23,17 @@ import tools.jackson.databind.JsonNode
  * @param reply 回复模式，默认沿用当前消息或事件
  * @return 平台原始 JSON 响应
  */
+@Capability(
+    id = "qq.sendMarkdown", name = "发送Markdown",
+    desc = "发送原生Markdown,支持内嵌键盘及图片校验", outputSchema = QQCapabilityOutputs.MESSAGE
+)
+@CapabilityParam(name = "content", desc = "消息正文;媒体消息可省略,默认空字符串")
+@CapabilityParam(name = "sourceId", desc = "目标用户或群OpenID,默认当前会话;普通成员不能跨会话")
+@CapabilityParam(name = "sourceType", desc = "目标会话类型,仅支持PRIVATE和GROUP,默认当前会话")
+@CapabilityParam(name = "keyboard", desc = "内嵌键盘,模板id与自定义content二选一,默认不附带键盘")
+@CapabilityParam(name = "reference", desc = "是否引用当前消息,默认false,缺少引用索引时按普通消息发送")
+@CapabilityParam(name = "forceVerifyImageResource", desc = "是否校验Markdown图片转存结果,默认false")
+@CapabilityParam(name = "reply", desc = "回复模式,默认auto;指定消息或事件ID必须来自当前可信上下文")
 suspend fun QQBotApi.sendMarkdown(
     content: String,
     sourceId: String = receiveMessage.source.id,
@@ -46,6 +60,13 @@ suspend fun QQBotApi.sendMarkdown(
  * @param sourceType 目标会话类型，仅支持 PRIVATE 和 GROUP
  * @return 平台原始 JSON 响应
  */
+@Capability(
+    id = "qq.recallMessage", name = "撤回机器人消息",
+    desc = "撤回目标会话中机器人发送的消息,平台校验时限和权限", outputSchema = QQCapabilityOutputs.ACTION
+)
+@CapabilityParam(name = "messageId", desc = "要撤回的机器人消息ID")
+@CapabilityParam(name = "sourceId", desc = "目标用户或群OpenID,默认当前会话;普通成员不能跨会话")
+@CapabilityParam(name = "sourceType", desc = "目标会话类型,仅支持PRIVATE和GROUP,默认当前会话")
 suspend fun QQBotApi.recallMessage(
     messageId: String,
     sourceId: String = receiveMessage.source.id,
@@ -66,6 +87,14 @@ suspend fun QQBotApi.recallMessage(
  * @param reply 回复模式，默认沿用当前消息或事件
  * @return 平台原始 JSON 响应
  */
+@Capability(
+    id = "qq.sendText", name = "发送文本",
+    desc = "发送文本,支持主动发送和互动召回", outputSchema = QQCapabilityOutputs.MESSAGE
+)
+@CapabilityParam(name = "content", desc = "消息正文;媒体消息可省略,默认空字符串")
+@CapabilityParam(name = "sourceId", desc = "目标用户或群OpenID,默认当前会话;普通成员不能跨会话")
+@CapabilityParam(name = "sourceType", desc = "目标会话类型,仅支持PRIVATE和GROUP,默认当前会话")
+@CapabilityParam(name = "reply", desc = "回复模式,默认auto;指定消息或事件ID必须来自当前可信上下文")
 suspend fun QQBotApi.sendText(
     content: String,
     sourceId: String = receiveMessage.source.id,
@@ -83,6 +112,13 @@ suspend fun QQBotApi.sendText(
  * @param reply 回复模式，默认沿用当前消息或事件
  * @return 平台原始 JSON 响应
  */
+@Capability(
+    id = "qq.sendTyping", name = "展示输入状态",
+    desc = "展示单聊输入状态,仅支持单聊", outputSchema = QQCapabilityOutputs.MESSAGE
+)
+@CapabilityParam(name = "seconds", desc = "输入状态持续秒数,1至60,默认30")
+@CapabilityParam(name = "sourceId", desc = "目标用户或群OpenID,默认当前会话;普通成员不能跨会话")
+@CapabilityParam(name = "reply", desc = "回复模式,默认auto;指定消息或事件ID必须来自当前可信上下文")
 suspend fun QQBotApi.sendTyping(
     seconds: Int = 30,
     sourceId: String = receiveMessage.source.id,
@@ -107,6 +143,14 @@ suspend fun QQBotApi.sendTyping(
  * @param reply 回复模式，默认沿用当前消息或事件
  * @return 平台原始 JSON 响应
  */
+@Capability(
+    id = "qq.sendCard", name = "发送图文卡片",
+    desc = "发送包含标题、摘要、跳转链接和封面的图文卡片", outputSchema = QQCapabilityOutputs.MESSAGE
+)
+@CapabilityParam(name = "card", desc = "图文卡片内容")
+@CapabilityParam(name = "sourceId", desc = "目标用户或群OpenID,默认当前会话;普通成员不能跨会话")
+@CapabilityParam(name = "sourceType", desc = "目标会话类型,仅支持PRIVATE和GROUP,默认当前会话")
+@CapabilityParam(name = "reply", desc = "回复模式,默认auto;指定消息或事件ID必须来自当前可信上下文")
 suspend fun QQBotApi.sendCard(
     card: com.blr19c.falowp.bot.adapter.qq.expand.model.QQCard,
     sourceId: String = receiveMessage.source.id,

@@ -1,118 +1,114 @@
 package com.blr19c.falowp.bot.plugins.repeat
 
+import com.blr19c.falowp.bot.plugins.repeat.service.*
+import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.listener.events.NudgeEvent
 import com.blr19c.falowp.bot.system.plugin.Plugin
+import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 import com.blr19c.falowp.bot.system.plugin.event.eventListener
-import com.blr19c.falowp.bot.system.plugin.message.MessageMatch
-import com.blr19c.falowp.bot.system.plugin.message.queueMessage
-import java.util.concurrent.ConcurrentHashMap
+import com.blr19c.falowp.bot.system.plugin.message.message
+import kotlinx.coroutines.CancellationException
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * 复读机
+ * 连续相同消息达到阈值时复读一次
  */
-@Plugin(
-    name = "复读机",
-    tag = "聊天",
-    desc = "和大家一起复读"
-)
-class Repeater {
+@Plugin(name = "复读机", tag = "聊天", desc = "和大家一起复读")
+class Repeater : PluginLifecycle, Log {
 
-    private val historyMessage = ConcurrentHashMap<String, RepeaterData>()
+    private val nextWarning = AtomicLong()
 
-    private val repeater = queueMessage(
-        match = MessageMatch.allMatch(),
-        terminateEvent = false,
-        onSuccess = {},
-        onOverFlow = {}
+    @Volatile
+    private var runtime: Runtime? = Runtime(RepeatSettings())
+
+    /**
+     * 同一次启用使用一致的配置和会话状态
+     */
+    private class Runtime(val settings: RepeatSettings) {
+        val engine = RepeatEngine<SendMessageChain>(
+            settings.threshold,
+            settings.distinctUsers,
+            settings.expirySeconds * 1_000_000_000L,
+            settings.historyCapacity,
+            settings.pendingCapacity
+        )
+    }
+
+    private val repeater = message(terminateEvent = false) {
+        val current = runtime ?: return@message
+        val received = receiveMessage
+        if (received.sender.id == received.self.id) return@message
+        process(current, received.source, received.sender.id, received.id.ifBlank { null }) {
+            if (received.messageType == MessageTypeEnum.MESSAGE) RepeatContent.message(received.content) else null
+        }
+    }
+
+    private val nudgeListener = eventListener<NudgeEvent> { event ->
+        val current = runtime ?: return@eventListener
+        if (event.actor.id == receiveMessage.self.id) return@eventListener
+        process(current, event.source, event.actor.id, null) {
+            if (current.settings.nudgeEnabled && event.target.id.isNotBlank()) RepeatContent.nudge(event.target.id) else null
+        }
+    }
+
+    /**
+     * 普通消息和戳一戳共用会话串行处理，失败时限频记录日志
+     */
+    private suspend fun BotApi.process(
+        current: Runtime,
+        source: ReceiveMessage.Source,
+        sender: String,
+        messageId: String?,
+        prepare: suspend () -> RepeatMessage<SendMessageChain>?
     ) {
-        if (this.receiveMessage.messageType != MessageTypeEnum.MESSAGE) {
-            clearMessage(this.receiveMessage.source.id)
-            return@queueMessage
-        }
-        addMessage(
-            this.receiveMessage.source,
-            this.receiveMessage.content,
-            this.receiveMessage.content.toSummary(),
-        )
-    }
-
-    private val nudgeEventListener = eventListener<NudgeEvent> { event ->
-        this.addMessage(event.source, NudgeSendMessage(event.target.id), RepeatSummary.Nudge(event.target.id))
-    }
-
-    private suspend fun BotApi.addMessage(source: ReceiveMessage.Source, content: Any, summary: RepeatSummary) {
-        var sendMessage: RepeaterData? = null
-        historyMessage.compute(source.id) { _, old ->
-            var new = when {
-                old == null || (old.summary != summary) -> RepeaterData(summary, content)
-                else -> old.copy(count = old.count + 1)
+        if (source.type != SourceTypeEnum.GROUP && source.type != SourceTypeEnum.PRIVATE) return
+        if (source.type == SourceTypeEnum.PRIVATE && !current.settings.privateEnabled) return
+        val session = RepeatSession(receiveMessage.adapter.id, receiveMessage.self.id, source.type, source.id)
+        if (listOf(session.adapter, session.bot, session.source, sender).any { it.isBlank() || it.length > 128 }) return
+        try {
+            val accepted = current.engine.accept(session, sender, messageId, prepare) { content ->
+                if (source.type == SourceTypeEnum.GROUP) sendGroup(content, sourceId = source.id)
+                else sendPrivate(content, sourceId = source.id)
             }
-            if (new.count >= 2 && !new.repeat) {
-                sendMessage = new
-                new = new.copy(repeat = true)
-            }
-            return@compute new
-        }
-        sendMessage?.let { sendRepeater(source, it) }
-    }
-
-    private suspend fun BotApi.sendRepeater(source: ReceiveMessage.Source, new: RepeaterData) {
-        val message = when (new.content) {
-            is ReceiveMessage.Content -> SendMessage.builder()
-                .at(new.content.at.map { it.id })
-                .text(new.content.message)
-                .image(new.content.image.map { it.info })
-                .emoji(new.content.emoji.map { EmojiSendMessage(it.id, it.type, it.display) })
-                .build()
-
-            is NudgeSendMessage -> SendMessage.builder()
-                .nudge(new.content.id)
-                .build()
-
-            else -> return
-        }
-        if (source.type == SourceTypeEnum.GROUP) {
-            this.sendGroup(message, sourceId = source.id)
-        }
-        if (source.type == SourceTypeEnum.PRIVATE) {
-            this.sendPrivate(message, sourceId = source.id)
+            if (!accepted) warn("复读处理容量已满，本轮计数已重置")
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            warn("复读处理失败：${ex.javaClass.simpleName}")
         }
     }
 
-    private suspend fun ReceiveMessage.Content.toSummary(): RepeatSummary.Message {
-        return RepeatSummary.Message(
-            message = this.message,
-            at = this.at.map { it.id },
-            emoji = this.emoji.map { it.id },
-            image = this.image.map { it.toSummary() }
-        )
+    /**
+     * 一分钟最多记录一次告警
+     */
+    private fun warn(message: String) {
+        val now = System.nanoTime()
+        val next = nextWarning.get()
+        if ((next == 0L || now - next >= 0) && nextWarning.compareAndSet(next, now + 60_000_000_000L)) {
+            log().warn(message)
+        }
     }
 
-    private fun clearMessage(sourceId: String) {
-        historyMessage.remove(sourceId)
+    /**
+     * 停用时释放会话状态
+     */
+    override suspend fun onDisable() {
+        val previous = runtime
+        runtime = null
+        previous?.engine?.clear()
+    }
+
+    /**
+     * 启用时重新读取配置并开始新的复读计数
+     */
+    override suspend fun onEnable() {
+        runtime = Runtime(RepeatSettings())
+        nextWarning.set(0)
     }
 
     init {
         repeater.register()
-        nudgeEventListener.register()
+        nudgeListener.register()
     }
-
-    private sealed interface RepeatSummary {
-        data class Message(
-            val message: String,
-            val at: List<String>,
-            val emoji: List<String>,
-            val image: List<String>
-        ) : RepeatSummary
-
-        data class Nudge(val id: String) : RepeatSummary
-    }
-
-    private data class RepeaterData(
-        val summary: RepeatSummary,
-        val content: Any,
-        val count: Int = 1,
-        val repeat: Boolean = false
-    )
 }

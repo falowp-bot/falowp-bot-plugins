@@ -6,7 +6,7 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.n
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.s
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.u
 import tools.jackson.databind.JsonNode
-import java.util.UUID
+import java.util.*
 
 internal suspend fun NativeBridge.miniApp(a: JsonNode): JsonNode {
     val template = when (a.s("type")) {

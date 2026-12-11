@@ -1,7 +1,7 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import tools.jackson.databind.JsonNode
-import java.util.Base64
+import java.util.*
 
 /**
  * 读取单向好友列表，按服务端返回的游标续拉

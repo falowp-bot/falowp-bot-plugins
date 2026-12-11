@@ -1,10 +1,10 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.history
 
+import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.adapterConfigProperty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.exposed.v1.jdbc.Database
-import org.slf4j.LoggerFactory
 import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteDataSource
 import java.nio.file.Files
@@ -36,9 +36,8 @@ internal data class HistorySettings(
 /**
  * 根据配置选择共享数据库或本地存储，并按需包装持久化补偿日志
  */
-internal object HistoryStores {
+internal object HistoryStores : Log {
     private const val DB_CLASS = "com.blr19c.falowp.bot.plugins.db.Database"
-    private val log = LoggerFactory.getLogger(javaClass)
 
     suspend fun open(
         settings: HistorySettings,
@@ -79,7 +78,7 @@ internal object HistoryStores {
             root.resolve("history-pending"), settings.retentionDays
         )
         store.replay()
-        log.info("QQNative 消息记录：{}，保留 {} 天", backend, settings.retentionDays)
+        log().info("QQNative 消息记录：{}，保留 {} 天", backend, settings.retentionDays)
         store
     }
 

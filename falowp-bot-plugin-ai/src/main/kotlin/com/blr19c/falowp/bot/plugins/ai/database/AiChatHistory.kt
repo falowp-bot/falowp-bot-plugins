@@ -2,6 +2,7 @@ package com.blr19c.falowp.bot.plugins.ai.database
 
 import com.blr19c.falowp.bot.plugins.ai.vo.AiChatHistoryVo
 import com.blr19c.falowp.bot.plugins.db.multiTransaction
+import com.blr19c.falowp.bot.plugins.db.suspendMultiTransaction
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.and
@@ -47,8 +48,8 @@ object AiChatHistory : Table("ai_chat_history") {
         }
     }
 
-    fun query(sourceId: String, userId: String, limit: Int): List<AiChatHistoryVo> = multiTransaction {
-        if (limit <= 0) return@multiTransaction emptyList()
+    suspend fun query(sourceId: String, userId: String, limit: Int): List<AiChatHistoryVo> = suspendMultiTransaction {
+        if (limit <= 0) return@suspendMultiTransaction emptyList()
         AiChatHistory.selectAll()
             .where { (AiChatHistory.sourceId eq sourceId).and(AiChatHistory.userId eq userId) }
             .orderBy(AiChatHistory.id, SortOrder.DESC)
@@ -66,7 +67,7 @@ object AiChatHistory : Table("ai_chat_history") {
             .reversed()
     }
 
-    fun append(sourceId: String, userId: String, role: String, content: String) = multiTransaction {
+    suspend fun append(sourceId: String, userId: String, role: String, content: String) = suspendMultiTransaction {
         AiChatHistory.insert {
             it[AiChatHistory.sourceId] = sourceId
             it[AiChatHistory.userId] = userId
@@ -76,8 +77,8 @@ object AiChatHistory : Table("ai_chat_history") {
         }
     }
 
-    fun trim(sourceId: String, userId: String, maxRows: Int) = multiTransaction {
-        if (maxRows < 0) return@multiTransaction
+    suspend fun trim(sourceId: String, userId: String, maxRows: Int) = suspendMultiTransaction {
+        if (maxRows < 0) return@suspendMultiTransaction
         val expiredIds = AiChatHistory.select(AiChatHistory.id)
             .where { (AiChatHistory.sourceId eq sourceId).and(AiChatHistory.userId eq userId) }
             .orderBy(AiChatHistory.id, SortOrder.DESC)

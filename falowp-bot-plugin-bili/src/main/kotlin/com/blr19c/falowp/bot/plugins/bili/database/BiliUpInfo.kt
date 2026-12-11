@@ -2,6 +2,7 @@ package com.blr19c.falowp.bot.plugins.bili.database
 
 import com.blr19c.falowp.bot.plugins.bili.vo.BiliUpInfoVo
 import com.blr19c.falowp.bot.plugins.db.multiTransaction
+import com.blr19c.falowp.bot.plugins.db.suspendMultiTransaction
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -46,8 +47,8 @@ object BiliUpInfo : Table("bili_up_info") {
     /**
      * 查询全部 UP 主
      */
-    fun queryAll(): List<BiliUpInfoVo> {
-        return multiTransaction {
+    suspend fun queryAll(): List<BiliUpInfoVo> {
+        return suspendMultiTransaction {
             BiliUpInfo.selectAll().map {
                 BiliUpInfoVo(
                     it[BiliUpInfo.id],
@@ -63,8 +64,8 @@ object BiliUpInfo : Table("bili_up_info") {
     /**
      * 按 UID 查询 UP 主
      */
-    fun queryByMid(mid: String): BiliUpInfoVo? {
-        return multiTransaction {
+    suspend fun queryByMid(mid: String): BiliUpInfoVo? {
+        return suspendMultiTransaction {
             BiliUpInfo.selectAll().where { BiliUpInfo.mid eq mid }.map {
                 BiliUpInfoVo(
                     it[BiliUpInfo.id],
@@ -80,8 +81,8 @@ object BiliUpInfo : Table("bili_up_info") {
     /**
      * 按直播状态查询 UP 主
      */
-    fun queryByLiveStatus(liveStatus: Boolean): List<BiliUpInfoVo> {
-        return multiTransaction {
+    suspend fun queryByLiveStatus(liveStatus: Boolean): List<BiliUpInfoVo> {
+        return suspendMultiTransaction {
             BiliUpInfo.selectAll().where { BiliUpInfo.liveStatus eq liveStatus }.map {
                 BiliUpInfoVo(
                     it[BiliUpInfo.id],
@@ -97,8 +98,8 @@ object BiliUpInfo : Table("bili_up_info") {
     /**
      * 更新 UP 主的直播状态
      */
-    fun updateLiveStatus(mid: String, liveStatus: Boolean) {
-        multiTransaction {
+    suspend fun updateLiveStatus(mid: String, liveStatus: Boolean) {
+        suspendMultiTransaction {
             BiliUpInfo.update({ BiliUpInfo.mid eq mid }) {
                 it[BiliUpInfo.liveStatus] = liveStatus
             }
@@ -108,8 +109,8 @@ object BiliUpInfo : Table("bili_up_info") {
     /**
      * 保存一个新的 UP 主
      */
-    fun insert(mid: String, roomId: String, name: String) {
-        multiTransaction {
+    suspend fun insert(mid: String, roomId: String, name: String) {
+        suspendMultiTransaction {
             BiliUpInfo.insert {
                 it[BiliUpInfo.mid] = mid
                 it[BiliUpInfo.roomId] = roomId

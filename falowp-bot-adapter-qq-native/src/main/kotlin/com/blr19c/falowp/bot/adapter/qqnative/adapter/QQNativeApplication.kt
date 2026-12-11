@@ -6,7 +6,10 @@ import com.blr19c.falowp.bot.adapter.qqnative.adapter.notice.nativeNotice
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.scheduling.NativeScheduling
 import com.blr19c.falowp.bot.adapter.qqnative.core.QQNativeClient
 import com.blr19c.falowp.bot.adapter.qqnative.ui.registerSessionRoutes
-import com.blr19c.falowp.bot.system.adapter.*
+import com.blr19c.falowp.bot.system.adapter.AdapterApplication
+import com.blr19c.falowp.bot.system.adapter.BotAdapter
+import com.blr19c.falowp.bot.system.adapter.BotAdapterInterface
+import com.blr19c.falowp.bot.system.adapter.BotAdapterRegister
 import com.blr19c.falowp.bot.system.plugin.PluginManagement
 
 /**

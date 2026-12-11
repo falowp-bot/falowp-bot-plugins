@@ -320,17 +320,13 @@ internal class NativeMessages(
                             Wire.n(if (group) 2 else 5, conversation.toLong()),
                             Wire.n(6, 0)
                         )
-                        val response = bridge.packet(
-                            "OidbSvcTrpcTcp.0xED3_1",
-                            cat(Wire.n(1, 0xed3), Wire.n(2, 1), Wire.m(4, body), Wire.n(12, 1))
-                        )
-                        check(Wire.u(response, 3) == 0uL) {
-                            "QQ 戳一戳失败 (${Wire.u(response, 3)})：${
-                                Wire.s(
-                                    response,
-                                    5
-                                )
-                            }"
+                        delivery.submit(peer, "戳一戳") {
+                            val response = bridge.packet(
+                                "OidbSvcTrpcTcp.0xED3_1",
+                                cat(Wire.n(1, 0xed3), Wire.n(2, 1), Wire.m(4, body), Wire.n(12, 1))
+                            )
+                            val code = Wire.u(response, 3).toInt()
+                            if (code != 0) throw NativeSendRejectedException(code, "戳一戳", Wire.s(response, 5))
                         }
                     }
 

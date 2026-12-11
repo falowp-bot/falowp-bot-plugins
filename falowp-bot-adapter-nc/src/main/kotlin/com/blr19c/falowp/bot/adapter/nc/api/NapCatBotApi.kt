@@ -37,10 +37,10 @@ class NapCatBotApi(receiveMessage: ReceiveMessage, originalClass: KClass<*>) : B
             return
         }
         dealPoke(*sendMessageChain, messageType = GROUP, sourceId = sourceId)
-        sendMessageChain.map { it to buildMessage(it).splitIndependent() }.forEach {
-            it.second.forEach { messages ->
+        sendMessageChain.map { it to buildMessage(it).splitIndependent() }.forEach { [chain, parts] ->
+            parts.forEach { messages ->
                 val message = buildReference(reference, messages)
-                if (message.isNotEmpty()) this.sendGroupMsg(sourceId, message).saveHistory(it.first)
+                if (message.isNotEmpty()) this.sendGroupMsg(sourceId, message).saveHistory(chain)
             }
         }
     }
@@ -76,10 +76,10 @@ class NapCatBotApi(receiveMessage: ReceiveMessage, originalClass: KClass<*>) : B
             return
         }
         dealPoke(*sendMessageChain, messageType = PRIVATE, sourceId = sourceId)
-        sendMessageChain.map { it to buildMessage(it).splitIndependent() }.forEach {
-            it.second.forEach { messages ->
+        sendMessageChain.map { it to buildMessage(it).splitIndependent() }.forEach { [chain, parts] ->
+            parts.forEach { messages ->
                 val message = buildReference(reference, messages)
-                if (message.isNotEmpty()) this.sendPrivateMsg(sourceId, message).saveHistory(it.first)
+                if (message.isNotEmpty()) this.sendPrivateMsg(sourceId, message).saveHistory(chain)
             }
         }
     }

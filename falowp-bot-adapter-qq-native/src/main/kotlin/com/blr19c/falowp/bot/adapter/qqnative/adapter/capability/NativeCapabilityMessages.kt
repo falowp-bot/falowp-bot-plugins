@@ -2,10 +2,11 @@ package com.blr19c.falowp.bot.adapter.qqnative.adapter.capability
 
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.*
+import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.SendMessage
 import com.blr19c.falowp.bot.system.api.SendMessageChain
-import java.net.URI
 import tools.jackson.databind.JsonNode
+import java.net.URI
 
 /**
  * 将能力调用的消息段转换为标准消息链及 QQ 扩展消息
@@ -48,6 +49,34 @@ internal object NativeCapabilityMessages {
             "required" to listOf("messages"), "additionalProperties" to false
         )
         return mapOf("type" to "array", "items" to chain)
+    }
+
+    /**
+     * 消息能力沿用 system 包装后的 BotApi，保留发送 hook 和插件归属
+     */
+    suspend fun send(id: String, input: JsonNode, api: QQNativeBotApi, bot: BotApi): Boolean {
+        when (id) {
+            "sendGroupMsg" -> bot.sendGroup(
+                *decode(input.path("chains"), api),
+                sourceId = input.optionalText("groupId") ?: api.receiveMessage.source.id
+            )
+
+            "sendPrivateMsg" -> bot.sendPrivate(
+                *decode(input.path("chains"), api),
+                sourceId = input.optionalText("userId") ?: api.receiveMessage.sender.id
+            )
+
+            "sendPoke" -> {
+                val userId = input.optionalText("userId") ?: api.receiveMessage.sender.id
+                val message = SendMessage.builder().nudge(userId).build()
+                val groupId = input.optionalText("groupId")
+                if (groupId == null) bot.sendPrivate(message, sourceId = userId)
+                else bot.sendGroup(message, sourceId = groupId)
+            }
+
+            else -> return false
+        }
+        return true
     }
 
     suspend fun decode(value: JsonNode, api: QQNativeBotApi): Array<SendMessageChain> {
@@ -145,7 +174,7 @@ internal object NativeCapabilityMessages {
         return path(name).asString()
     }
 
-    private fun JsonNode.optionalText(name: String): String? = if (has(name)) text(name) else null
+    private fun JsonNode.optionalText(name: String): String? = if (hasNonNull(name)) text(name) else null
 
     private fun JsonNode.result(max: Int): Int? = if (!has("result")) null else path("result").asInt().also {
         require(it in 1..max) { "result 必须在 1 到 $max 之间" }

@@ -7,9 +7,9 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.history.NativeEventInbox
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
 import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNotice
 import com.blr19c.falowp.bot.adapter.qqnative.core.transport.WorkerCall
+import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
 
 /**
@@ -23,12 +23,13 @@ internal class NativeRuntime(
     history: MessageHistory = MemoryMessageHistory(),
     private val inbox: NativeEventInbox = NativeEventInbox(),
     startImmediately: Boolean = true
-) : AutoCloseable {
+) : AutoCloseable, Log {
     private val bridge = NativeBridge(call)
     private val contacts = NativeContacts(bridge)
-    private val extensions = NativeExtensions(bridge, contacts, account, history)
+    private val sends = NativeSendRetry(account.s("id"))
+    private val extensions = NativeExtensions(bridge, contacts, account, history, sends)
     private val media = NativeMedia(bridge, account.path("paths"))
-    private val delivery = NativeDelivery(bridge, account)
+    private val delivery = NativeDelivery(bridge, account, sends)
     private val messages = NativeMessages(bridge, account, contacts, media, delivery, history)
     private val events = NativeEvents(
         account, contacts, messages, history,
@@ -37,9 +38,9 @@ internal class NativeRuntime(
     @Volatile
     private var closed = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val requests = NativeRequestQueue(scope)
     private val incoming = Channel<NativeEventInbox.Entry>(Channel.UNLIMITED)
     private val readReceipts = NativeReadReceipts(bridge, scope)
-    private val log = LoggerFactory.getLogger(javaClass)
     private val processing: Job
 
     init {
@@ -58,7 +59,10 @@ internal class NativeRuntime(
                                         true
                                     } catch (error: Exception) {
                                         if (error is CancellationException) throw error
-                                        log.error("QQ 原生消息处理失败，继续处理同批其他消息", error)
+                                        log().error(
+                                            "QQNative-消息处理失败 账号={} 会话={} 消息={}，继续处理同批其他消息",
+                                            account.s("id"), row.s("peerUid"), row.s("msgId"), error
+                                        )
                                         false
                                     }
                                 successful && received
@@ -94,7 +98,7 @@ internal class NativeRuntime(
                     if (successful) inbox.acknowledge(entry)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
-                    log.warn("QQ 原生事件解析失败：{}", name, error)
+                    log().warn("QQ 原生事件解析失败：{}", name, error)
                 }
             }
         }
@@ -117,6 +121,7 @@ internal class NativeRuntime(
         val name = event.s("name")
         val args = event.list("arguments")
         // 先持久化完整回调，再完成发送回执或写入内存队列，防止进程退出时丢失原文
+        log().debug("QQNative-原生回调 账号={} 回调={}", account.s("id"), name)
         val entry = if (name in listOf(
                 "onRecvMsg",
                 "onMsgInfoListUpdate",
@@ -147,7 +152,7 @@ internal class NativeRuntime(
      * 绑定当前会话，账号切换或会话关闭后拒绝继续调用
      */
     fun account(nickname: String, checkActive: () -> Unit = {}): QQNativeAccount {
-        val operations = NativeAccount(contacts, messages, delivery, extensions) {
+        val operations = NativeAccount(contacts, messages, delivery, extensions, requests) {
             check(!closed) { "QQ 会话已关闭" }
             checkActive()
         }
@@ -156,6 +161,7 @@ internal class NativeRuntime(
 
     override fun close() {
         closed = true
+        requests.close()
         incoming.close()
         scope.cancel()
     }

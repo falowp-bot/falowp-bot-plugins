@@ -1,68 +1,41 @@
 package com.blr19c.falowp.bot.plugins.ai.access
 
-import com.blr19c.falowp.bot.plugins.ai.AiAccess
 import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
 import com.blr19c.falowp.bot.plugins.ai.message.AiAccessMessages
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotTarget
-import com.blr19c.falowp.bot.system.capability.CapabilityContext
-import com.blr19c.falowp.bot.system.capability.CapabilityInfo
-import com.blr19c.falowp.bot.system.capability.CapabilityRegister
-import com.blr19c.falowp.bot.system.json.Json
-import com.blr19c.falowp.bot.system.updateConfig
+import com.blr19c.falowp.bot.system.capability.core.CapabilityIdentity
 import tools.jackson.databind.JsonNode
-import tools.jackson.databind.node.ObjectNode
 
 /**
- * 按客户端ID管理接入配置,调用范围和消息订阅分别生效
+ * 接入客户端配置,身份类型和权限只能由可信配置确定
  */
 internal object AiAccessClients {
-    private const val TARGET_SCHEMA =
-        """{"type":"object","properties":{"adapterId":{"type":"string"},"botId":{"type":"string"},"sourceId":{"type":"string"}},"required":["adapterId","botId","sourceId"],"additionalProperties":false}"""
-    private val nullableTargetSchema = TARGET_SCHEMA.replace("\"type\":\"object\",", "")
-    private val fields =
-        setOf("defaultTarget", "allowedTargets", "observeTargets", "observeMessages", "observeSystem", "messageMode")
-    private val registered by lazy {
-        val output = Json.readJsonNode("""{"type":"object"}""")
-        val readSchema =
-            Json.readJsonNode("""{"type":"object","properties":{"id":{"type":"string"}},"additionalProperties":false}""")
-        val patchSchema =
-            Json.readJsonNode("""{"type":"object","properties":{"id":{"type":"string"},"changes":{"type":"object","properties":{"defaultTarget":$nullableTargetSchema,"allowedTargets":{"type":"array","items":$TARGET_SCHEMA},"observeTargets":{"type":"array","items":$TARGET_SCHEMA},"observeMessages":{"type":"boolean"},"observeSystem":{"type":"boolean"},"messageMode":{"enum":["all","mention","mention_followup",null]}},"additionalProperties":false}},"required":["changes"],"additionalProperties":false}""")
-        CapabilityRegister(
-            CapabilityInfo(
-                "ai.access.client.get",
-                "接入客户端生效配置",
-                "省略id时查询当前客户端,不返回Token",
-                readSchema,
-                output,
-                ApiAuth.ADMINISTRATOR,
-                true
-            ), { input ->
-                Json.readJsonNode(Json.toJsonString(read(this, input.path("id").asString(""))))
-            }, AiAccess::class
-        ).register()
-        CapabilityRegister(
-            CapabilityInfo(
-                "ai.access.client.update",
-                "修改接入客户端配置",
-                "按ID修改默认目标、调用范围和订阅;当前连接热更新,重启后恢复YAML,不修改Token和权限",
-                patchSchema,
-                output,
-                ApiAuth.ADMINISTRATOR,
-                false
-            ), { input ->
-                Json.readJsonNode(Json.toJsonString(update(this, input.path("id").asString(""), input.path("changes"))))
-            }, AiAccess::class
-        ).register()
+    /**
+     * 启动时校验客户端配置和凭据,拒绝重复标识或共用Token
+     */
+    fun validate() {
+        val clients = AiConfig.access().path("clients")
+        require(clients.isArray) { "接入客户端必须配置为数组" }
+        val ids = mutableSetOf<String>()
+        val tokens = mutableSetOf<String>()
+        clients.forEach { client ->
+            val caller = caller(client)
+            require(ids.add(caller.id)) { "客户端ID不能重复" }
+            val token = client.path("token")
+            require(token.isString && token.asString().length in 32..4096) { "客户端Token长度必须为32到4096字符" }
+            require(tokens.add(token.asString())) { "不同客户端必须使用独立Token" }
+        }
     }
 
-    fun configure() = registered
-
+    /**
+     * 解析明确的机器人运行目标,不按平台名称猜测账号
+     */
     fun target(value: JsonNode): BotTarget? {
         if (value.isMissingNode || value.isNull) return null
-        require(
-            value.isObject && value.propertyNames()
-                .all { it in setOf("adapterId", "botId", "sourceId") }) { "目标格式不正确" }
+        require(value.isObject && value.propertyNames().all { it in setOf("adapterId", "botId", "sourceId") }) {
+            "目标格式不正确"
+        }
         require(listOf("adapterId", "botId", "sourceId").all {
             value.path(it).isString && value.path(it).asString().isNotBlank()
         }) { "目标配置不完整" }
@@ -73,93 +46,62 @@ internal object AiAccessClients {
         )
     }
 
-    private fun targets(value: JsonNode): List<BotTarget> {
+    private fun targets(value: JsonNode): Set<BotTarget> {
         require(value.isArray) { "目标范围必须是数组" }
-        return value.iterator().asSequence().map { requireNotNull(target(it)) { "目标不能为空" } }.distinct().toList()
+        return value.iterator().asSequence().map { requireNotNull(target(it)) { "目标不能为空" } }.toSet()
     }
 
+    /**
+     * 从可信配置构建客户端权限上限,用户身份由消息凭据提供
+     */
     fun caller(client: JsonNode): AiAccessCaller {
+        require(client.isObject && client.propertyNames().all {
+            it in setOf(
+                "id", "token", "type", "auth", "capabilities", "allowedTargets", "defaultTarget",
+                "observeSystem", "observeMessages", "observeTargets", "messageMode"
+            )
+        }) { "客户端包含不支持的配置项" }
         val id = client.path("id").asString("")
         require(id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "客户端ID格式不正确" }
+        val type = CapabilityIdentity.Type.valueOf(client.path("type").asString(""))
         val auth = ApiAuth.valueOf(client.path("auth").asString("ORDINARY_MEMBER"))
-        val unrestricted = client.path("fullAccess").asBoolean(false)
-        val fullAccess = unrestricted && auth == ApiAuth.ADMINISTRATOR
+        val configured = client.path("capabilities")
+        require(configured.isMissingNode || configured.isNull || configured.isArray && configured.all {
+            it.isString && it.asString().isNotBlank()
+        }) { "能力白名单必须是字符串数组,元素不能为空" }
         val capabilities =
-            if (unrestricted) null else client.path("capabilities").iterator().asSequence().map { it.asString() }
-                .toSet()
-        val legacy = target(client.path("target"))
-        val defaultTarget = if (client.has("defaultTarget")) target(client.path("defaultTarget")) else legacy
-        val allowed =
-            if (client.has("allowedTargets")) targets(client.path("allowedTargets")) else listOfNotNull(legacy)
-        val observed =
-            if (client.has("observeTargets")) targets(client.path("observeTargets")) else listOfNotNull(legacy)
-        require(fullAccess || defaultTarget == null || defaultTarget in allowed) { "默认目标必须在允许调用的范围内" }
-        val mode = client.path("messageMode").takeUnless { it.isMissingNode || it.isNull }
-            ?: AiConfig.node("messageMode")
-        val messageMode = AiConfig.mode(mode)
+            if (configured.isArray) configured.iterator().asSequence().map { it.asString() }.toSet() else null
+        val allowed = client.path("allowedTargets").takeUnless { it.isMissingNode || it.isNull }?.let(::targets)
+        val defaultTarget = target(client.path("defaultTarget"))
+        val observed = client.path("observeTargets").takeUnless { it.isMissingNode }?.let(::targets).orEmpty()
+        for (key in listOf("observeMessages", "observeSystem")) {
+            require(!client.has(key) || client.path(key).isBoolean) { "观察开关必须是布尔值" }
+        }
+        val observeMessages = client.path("observeMessages").asBoolean(false)
+        val observeSystem = client.path("observeSystem").asBoolean(false)
+        require(allowed == null || defaultTarget == null || defaultTarget in allowed) { "默认目标必须在允许调用的范围内" }
+        require(type == CapabilityIdentity.Type.USER || !observeMessages) { "服务客户端不能订阅用户消息,请配置独立的用户客户端" }
+        require(type == CapabilityIdentity.Type.SERVICE || defaultTarget == null && !observeSystem) {
+            "用户客户端不能配置默认目标或订阅系统事件"
+        }
+        require(!observeMessages || observed.isNotEmpty()) { "订阅用户消息必须指定observeTargets" }
+        require(!observeSystem || auth == ApiAuth.ADMINISTRATOR) { "系统事件需要管理员权限" }
+        val mode = client.path("messageMode").takeUnless { it.isMissingNode } ?: AiConfig.node("messageMode")
         return AiAccessCaller(
-            CapabilityContext("ai:external:$id", auth, capabilities, target = defaultTarget),
-            observeSystem = fullAccess && client.path("observeSystem").asBoolean(false),
-            observeMessages = fullAccess && client.path("observeMessages").asBoolean(false),
-            fullAccess = fullAccess, allowedTargets = allowed, observeTargets = observed,
-            messageMode = messageMode, legacyTarget = legacy != null
+            id, type, auth, capabilities, allowed, defaultTarget,
+            observeSystem, observeMessages, observed, AiConfig.mode(mode)
         )
     }
 
     /**
-     * 返回生效范围,不包含访问凭据
+     * 返回当前客户端配置,不包含访问凭据
      */
     fun effective(caller: AiAccessCaller): Map<String, Any?> = mapOf(
-        "id" to caller.context.callerId.removePrefix("ai:external:"),
-        "auth" to caller.context.auth,
-        "fullAccess" to caller.fullAccess,
-        "capabilities" to caller.context.capabilities,
-        "defaultTarget" to caller.context.target,
-        "allowedTargets" to if (caller.fullAccess) null else caller.allowedTargets,
-        "observeSystem" to caller.observeSystem,
-        "observeMessages" to caller.observeMessages,
-        "observeTargets" to caller.observeTargets,
-        "messageMode" to caller.messageMode,
-        "legacyTarget" to caller.legacyTarget,
-        "connectionMaxAgeSeconds" to null,
-        "followUpSeconds" to AiConfig.followUpSeconds(),
-        "heartbeatSeconds" to 15,
-        "replaySupported" to false,
-        "order" to AiAccessMessages.order
+        "id" to caller.id, "type" to caller.type, "auth" to caller.auth,
+        "capabilities" to caller.capabilities, "allowedTargets" to caller.allowedTargets,
+        "defaultTarget" to caller.defaultTarget, "observeSystem" to caller.observeSystem,
+        "observeMessages" to caller.observeMessages, "observeTargets" to caller.observeTargets,
+        "messageMode" to caller.messageMode, "invocationSeconds" to AiConfig.invocationSeconds(),
+        "heartbeatSeconds" to 15, "replaySupported" to false, "order" to AiAccessMessages.order
     )
-
-    private fun clientId(context: CapabilityContext, id: String): String {
-        if (!context.callerId.startsWith("ai:external:")) throw SecurityException("仅外部管理员可管理接入客户端")
-        val currentId = context.callerId.removePrefix("ai:external:")
-        val current = AiAccess.settings().path("clients").singleOrNull { it.path("id").asString() == currentId }
-            ?: throw SecurityException("客户端已失效")
-        if (context.auth != ApiAuth.ADMINISTRATOR || !caller(current).fullAccess) throw SecurityException("需要完全访问的管理员权限")
-        return id.ifBlank { currentId }
-    }
-
-    fun read(context: CapabilityContext, id: String): Map<String, Any?> {
-        val selectedId = clientId(context, id)
-        val selected = AiAccess.settings().path("clients").singleOrNull { it.path("id").asString() == selectedId }
-            ?: throw IllegalArgumentException("客户端不存在")
-        return effective(caller(selected))
-    }
-
-    @Synchronized
-    fun update(context: CapabilityContext, id: String, changes: JsonNode): Map<String, Any?> {
-        val selectedId = clientId(context, id)
-        require(changes.isObject && changes.propertyNames().all { it in fields }) { "仅允许修改目标和订阅配置" }
-        require(
-            listOf(
-                "observeMessages",
-                "observeSystem"
-            ).all { !changes.has(it) || changes.path(it).isBoolean }) { "观察开关必须是布尔值" }
-        val clients = Json.readJsonNode(Json.toJsonString(AiAccess.settings().path("clients")))
-        require(clients.isArray) { "请配置接入客户端" }
-        val selected = clients.singleOrNull { it.path("id").asString() == selectedId } as? ObjectNode
-            ?: throw IllegalArgumentException("客户端不存在")
-        changes.properties().forEach { selected.set(it.key, it.value) }
-        val result = caller(selected)
-        updateConfig("bot.plugin.ai.access.clients", clients)
-        return effective(result) + mapOf("applied" to true, "requiresRestart" to false, "persistent" to false)
-    }
 }

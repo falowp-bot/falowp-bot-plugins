@@ -3,7 +3,10 @@
 
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 
-import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.*
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeFileMessage
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeGameMessage
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeMarketFaceMessage
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeOriginalMessage
 import com.blr19c.falowp.bot.system.adapterConfigProperty
 import com.blr19c.falowp.bot.system.api.SendMessage
 import java.net.URI

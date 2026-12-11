@@ -21,6 +21,10 @@ internal object AiConfig {
         }
     }
 
+    fun maxInvocations(): Int = integer("access.maxInvocations", 256, 4096).toInt()
+
+    fun invocationSeconds(): Long = integer("access.invocationSeconds", 600, 3600)
+
     fun followUpSeconds(): Long = integer("followUpSeconds", 120, 3600)
     fun resourceMaxBytes(): Long = integer("resources.maxBytes", 5 * 1024 * 1024, 100 * 1024 * 1024)
     fun resourceCacheMillis(): Long = integer("resources.cacheSeconds", 7200, 604800) * 1000

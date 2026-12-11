@@ -4,9 +4,12 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.mapper
 import tools.jackson.databind.JsonNode
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.nio.file.*
-import java.nio.file.StandardOpenOption.*
-import java.util.UUID
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption.READ
+import java.nio.file.StandardOpenOption.WRITE
+import java.util.*
 
 /**
  * 在原生回调读取线程中同步提交本地日志，不等待 JDBC 或原生 RPC

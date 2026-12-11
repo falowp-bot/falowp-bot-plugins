@@ -2,3 +2,10 @@ bot:
   system:
     pluginPackage:
       - "com.blr19c.falowp.bot.plugins"
+  plugin:
+    user:
+      # 资料未变化时，最近活跃时间最多每隔指定秒数写入一次
+      # 首次发现、昵称、头像或角色变化会立即写入
+      syncIntervalSeconds: 300
+      # 同步节流缓存的最大会话用户数
+      syncCacheCapacity: 10000

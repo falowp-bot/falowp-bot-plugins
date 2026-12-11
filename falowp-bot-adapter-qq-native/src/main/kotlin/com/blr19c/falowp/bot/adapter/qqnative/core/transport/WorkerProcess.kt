@@ -9,12 +9,12 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeSession
 import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNotice
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
+import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import org.slf4j.LoggerFactory
 import tools.jackson.core.exc.StreamReadException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -43,9 +43,8 @@ internal typealias WorkerCall = suspend (String, Map<String, Any>) -> JsonNode
 internal class WorkerProcess(
     private val onMessage: (QQNativeMessage, QQNativeAccount) -> Unit,
     private val onNotice: (QQNativeNotice, QQNativeAccount) -> Unit
-) {
+) : Log {
     private val json = JsonMapper.builder().build()
-    private val log = LoggerFactory.getLogger(javaClass)
 
     @Volatile
     var status = QQNativeStatus(QQNativeSessionPhase.PREPARING, "正在准备 Linux NTQQ")
@@ -73,7 +72,7 @@ internal class WorkerProcess(
         thread(isDaemon = true, name = "qq-native") {
             runCatching { supervise() }.onFailure {
                 status = QQNativeStatus(QQNativeSessionPhase.ERROR, "启动失败：${it.message}")
-                log.error("QQNative 启动失败", it)
+                log().error("QQNative 启动失败", it)
             }
         }
     }
@@ -110,7 +109,7 @@ internal class WorkerProcess(
                         }
                     }
                     while (true) {
-                        runCatching { runWorker(root, scripts) }.onFailure { log.warn("QQNative 子进程退出", it) }
+                        runCatching { runWorker(root, scripts) }.onFailure { log().warn("QQNative 子进程退出", it) }
                         status =
                             QQNativeStatus(QQNativeSessionPhase.RETRYING, "NTQQ 已退出，30 秒后重试。请查看容器日志。")
                         Thread.sleep(30_000)
@@ -173,11 +172,11 @@ internal class WorkerProcess(
         val event = try {
             json.readTree(line.substring(8))
         } catch (_: StreamReadException) {
-            log.warn("QQNative 收到无法解析的子进程数据，已跳过（长度 {}）", line.length)
+            log().warn("QQNative 收到无法解析的子进程数据，已跳过（长度 {}）", line.length)
             return null
         }
         if (event == null || !event.isObject || !event.path("type").isString) {
-            log.warn("QQNative 收到无效的子进程事件，已跳过")
+            log().warn("QQNative 收到无效的子进程事件，已跳过")
             return null
         }
         return event
@@ -192,7 +191,7 @@ internal class WorkerProcess(
         } catch (error: Exception) {
             if (event.path("type").asString("") == "hostReady") throw error
             pending.remove(event.path("request").asString(""))?.completeExceptionally(error)
-            log.warn("QQNative 事件处理失败：type={}，name={}",
+            log().warn("QQNative 事件处理失败：type={}，name={}",
                 event.path("type").asString(""), event.path("name").asString(""), error)
         }
     }

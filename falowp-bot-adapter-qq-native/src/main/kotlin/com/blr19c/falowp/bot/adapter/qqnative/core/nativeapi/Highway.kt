@@ -5,6 +5,10 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.b
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.m
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.n
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.u
+import java.io.IOException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,6 +27,7 @@ internal class Highway(private val bridge: NativeBridge, private val uin: String
 
     private var session: Session? = null
     private val mutex = Mutex()
+    private val retries = NativeUploadRetry()
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build()
     private suspend fun session(): Session = mutex.withLock {
         session ?: run {
@@ -110,27 +115,38 @@ internal class Highway(private val bridge: NativeBridge, private val uin: String
                             n(13, 0)
                         ), m(3, ext), n(4, 0), m(5, n(1, 8), n(3, 1600001604))
                     )
-                    var failure: Exception? = null
-                    for (server in connection.servers) {
-                        try {
-                            val request =
-                                HttpRequest.newBuilder(URI("http://$server/cgi-bin/httpconn?htcmd=0x6FF0087&uin=$uin"))
-                                    .timeout(Duration.ofSeconds(30)).header("Accept-Encoding", "identity")
-                                    .POST(HttpRequest.BodyPublishers.ofByteArray(frame(head, block))).build()
-                            val reply = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
-                            reply.body().use { stream ->
-                                check(reply.statusCode() == 200) { "QQ 上传 HTTP ${reply.statusCode()}" }
-                                val data = stream.readNBytes(2 * 1024 * 1024 + 1)
-                                check(data.size <= 2 * 1024 * 1024) { "QQ 上传回执过大" }
-                                response(data)
+                    retries.execute(offset) {
+                        check(connection.servers.isNotEmpty()) { "QQ 未返回上传服务器" }
+                        var failure: Exception? = null
+                        for (server in connection.servers) {
+                            currentCoroutineContext().ensureActive()
+                            try {
+                                val request =
+                                    HttpRequest.newBuilder(URI("http://$server/cgi-bin/httpconn?htcmd=0x6FF0087&uin=$uin"))
+                                        .timeout(Duration.ofSeconds(30)).header("Accept-Encoding", "identity")
+                                        .POST(HttpRequest.BodyPublishers.ofByteArray(frame(head, block))).build()
+                                val reply =
+                                    runInterruptible { http.send(request, HttpResponse.BodyHandlers.ofInputStream()) }
+                                runInterruptible {
+                                    reply.body().use { stream ->
+                                        if (reply.statusCode() == 429 || reply.statusCode() in 500..599) {
+                                            throw IOException("QQ 上传临时 HTTP 错误 ${reply.statusCode()}")
+                                        }
+                                        check(reply.statusCode() == 200) { "QQ 上传 HTTP ${reply.statusCode()}" }
+                                        val data = stream.readNBytes(2 * 1024 * 1024 + 1)
+                                        check(data.size <= 2 * 1024 * 1024) { "QQ 上传回执过大" }
+                                        response(data)
+                                    }
+                                }
+                                failure = null
+                                break
+                            } catch (error: IOException) {
+                                currentCoroutineContext().ensureActive()
+                                failure = error
                             }
-                            failure = null
-                            break
-                        } catch (error: Exception) {
-                            failure = error
                         }
+                        failure?.let { throw it }
                     }
-                    failure?.let { throw it }
                     offset += block.size
                 }
             }

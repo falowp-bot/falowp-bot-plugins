@@ -29,6 +29,7 @@ internal object JvmThumbnail : ThumbnailEngine {
                     if (hasHeader || length != 13 || input.get(input.position() + 8).toInt() != 8) return false
                     hasHeader = true
                 }
+
                 "IEND" -> return hasHeader && length == 0
                 "IDAT", "PLTE", "tRNS" -> Unit
                 else -> return false

@@ -1,7 +1,7 @@
 package com.blr19c.falowp.bot.plugins.bili.api
 
 import com.blr19c.falowp.bot.plugins.bili.database.BiliCookie
-import com.blr19c.falowp.bot.plugins.db.multiTransaction
+import com.blr19c.falowp.bot.plugins.db.suspendMultiTransaction
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.json.Json
 import io.ktor.client.plugins.cookies.*
@@ -21,42 +21,51 @@ import kotlin.math.min
  */
 object DatabaseCookiesStorage : CookiesStorage, Log {
 
-    /**
-     * 第一次使用时从数据库加载 Cookie
-     */
-    private val container by lazy {
-        multiTransaction {
-            BiliCookie.selectAll()
-                .map { Json.readObj<Cookie>(it[BiliCookie.cookie]) }
-                .toMutableList()
-        }
-    }
+    private val container = mutableListOf<Cookie>()
+    private var loaded = false
     private val oldestCookie = AtomicLong(0L)
     private val mutex = Mutex()
+
+    /**
+     * 持有互斥锁时加载 Cookie，加载失败允许下次重试
+     */
+    private suspend fun ensureLoaded() {
+        if (loaded) return
+        val cookies = suspendMultiTransaction {
+            BiliCookie.selectAll().map { Json.readObj<Cookie>(it[BiliCookie.cookie]) }
+        }
+        container.clear()
+        container.addAll(cookies)
+        oldestCookie.set(0L)
+        loaded = true
+    }
 
     /**
      * 更新 Cookie 后同步写回数据库
      */
     override suspend fun addCookie(requestUrl: Url, cookie: Cookie): Unit = mutex.withLock {
+        ensureLoaded()
         if (cookie.name.isBlank()) return@withLock
-        container.removeAll { it.name == cookie.name && it.matches(requestUrl) }
-        container.add(cookie.fillDefaults(requestUrl))
-        cookie.expires?.timestamp?.let { expires ->
-            if (oldestCookie.get() > expires) {
-                oldestCookie.set(expires)
-            }
-        }
-        multiTransaction {
+        val updated = container.filterNot { it.name == cookie.name && it.matches(requestUrl) }.toMutableList()
+        updated.add(cookie.fillDefaults(requestUrl))
+        // 提交失败或取消后重新读库，避免缓存与已提交的数据不一致
+        loaded = false
+        suspendMultiTransaction {
             BiliCookie.deleteAll()
-            container.map { Json.toJsonString(it) }
+            updated.map { Json.toJsonString(it) }
                 .forEach { cookieJson -> BiliCookie.insert { it[BiliCookie.cookie] = cookieJson } }
         }
+        container.clear()
+        container.addAll(updated)
+        oldestCookie.set(0L)
+        loaded = true
     }
 
     /**
      * 获取能用于当前地址的 Cookie
      */
     override suspend fun get(requestUrl: Url): List<Cookie> = mutex.withLock {
+        ensureLoaded()
         val now = getTimeMillis()
         if (now >= oldestCookie.get()) cleanup(now)
         return@withLock container.filter { it.matches(requestUrl) }
@@ -65,12 +74,16 @@ object DatabaseCookiesStorage : CookiesStorage, Log {
     /**
      * 获取当前保存的全部 Cookie
      */
-    suspend fun getAll(): List<Cookie> = mutex.withLock { container }
+    suspend fun getAll(): List<Cookie> = mutex.withLock {
+        ensureLoaded()
+        container.toList()
+    }
 
     /**
      * 获取提交表单时要用的 CSRF Token
      */
     suspend fun csrfToken(): String? = mutex.withLock {
+        ensureLoaded()
         container.firstOrNull { it.name == "bili_jct" }
             ?.value
             ?.takeIf { it.isNotBlank() }
@@ -80,6 +93,7 @@ object DatabaseCookiesStorage : CookiesStorage, Log {
      * 获取当前登录的 B 站账号 UID
      */
     suspend fun uid(): String? = mutex.withLock {
+        ensureLoaded()
         container.firstOrNull { it.name == "DedeUserID" }
             ?.value
             ?.takeIf { it.isNotBlank() }

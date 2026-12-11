@@ -2,12 +2,14 @@
 
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 
-import com.blr19c.falowp.bot.system.api.ApiAuth
-import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityScope
-import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapability
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityPolicy
+import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityScope
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeOnlineStatus
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativePrivateApiExpand
+import com.blr19c.falowp.bot.system.api.ApiAuth
 
 /**
  * 获取 Cookies
@@ -16,14 +18,12 @@ import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativePriva
  *
  * @param domain 域名
  */
-@NativeCapability(
-    "getCookies",
-    "获取 Cookies",
-    auth = ApiAuth.ADMINISTRATOR,
-    scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = true,
-    parameters = ["domain=域名"]
+@Capability(
+    id = "qqnative.getCookies", name = "获取 Cookies",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
+@CapabilityParam(name = "domain", desc = "域名")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.getCookies(domain: String): QQNativePrivateApiExpand.Cookies {
     return expandRequest("get_cookies", mapOf("domain" to domain))
 }
@@ -33,14 +33,12 @@ suspend fun QQNativeBotApi.getCookies(domain: String): QQNativePrivateApiExpand.
  *
  * @param noCache 是否禁用缓存
  */
-@NativeCapability(
-    "getFriendList",
-    "获取好友列表",
-    auth = ApiAuth.ADMINISTRATOR,
-    scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = true,
-    parameters = ["noCache=是否禁用缓存"]
+@Capability(
+    id = "qqnative.getFriendList", name = "获取好友列表",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
+@CapabilityParam(name = "noCache", desc = "是否禁用缓存")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.getFriendList(noCache: Boolean = true): List<QQNativePrivateApiExpand.FriendUser> {
     return expandRequest("get_friend_list", mapOf("no_cache" to noCache))
 }
@@ -50,14 +48,12 @@ suspend fun QQNativeBotApi.getFriendList(noCache: Boolean = true): List<QQNative
  *
  * @param count 获取数量
  */
-@NativeCapability(
-    "getRecentContact",
-    "获取最近会话",
-    auth = ApiAuth.ADMINISTRATOR,
-    scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = true,
-    parameters = ["count=获取数量"]
+@Capability(
+    id = "qqnative.getRecentContact", name = "获取最近会话",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
+@CapabilityParam(name = "count", desc = "获取数量")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.getRecentContact(count: Long): List<QQNativePrivateApiExpand.RecentContactItemItem> {
     return expandRequest("get_recent_contact", mapOf("count" to count))
 }
@@ -68,13 +64,13 @@ suspend fun QQNativeBotApi.getRecentContact(count: Long): List<QQNativePrivateAp
  * @param userId 用户ID
  * @param times 点赞次数
  */
-@NativeCapability(
-    "sendLike",
-    "点赞", auth = ApiAuth.ORDINARY_MEMBER, scope = NativeCapabilityScope.CONVERSATION,
-    readOnly = false,
-    parameters = ["userId=用户ID", "times=点赞次数"],
-    defaults = ["userId=sender"]
+@Capability(
+    id = "qqnative.sendLike", name = "点赞",
+    auth = ApiAuth.ORDINARY_MEMBER, readOnly = false
 )
+@CapabilityParam(name = "userId", desc = "用户ID")
+@CapabilityParam(name = "times", desc = "点赞次数")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.CONVERSATION, defaults = ["userId=sender"])
 suspend fun QQNativeBotApi.sendLike(userId: String = this.receiveMessage.sender.id, times: Long) {
     expandUnit("send_like", mapOf("user_id" to userId, "times" to times))
 }
@@ -86,12 +82,14 @@ suspend fun QQNativeBotApi.sendLike(userId: String = this.receiveMessage.sender.
  * @param approve 是否同意
  * @param remark 备注
  */
-@NativeCapability(
-    "setFriendAddRequest",
-    "处理加好友请求", auth = ApiAuth.ADMINISTRATOR, scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = false,
-    parameters = ["flag=请求标识", "approve=是否同意", "remark=备注"]
+@Capability(
+    id = "qqnative.setFriendAddRequest", name = "处理加好友请求",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = false
 )
+@CapabilityParam(name = "flag", desc = "请求标识")
+@CapabilityParam(name = "approve", desc = "是否同意")
+@CapabilityParam(name = "remark", desc = "备注")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.setFriendAddRequest(flag: String, approve: Boolean, remark: String? = null) {
     expandUnit("set_friend_add_request", mapOf("flag" to flag, "approve" to approve, "remark" to remark))
 }
@@ -102,13 +100,13 @@ suspend fun QQNativeBotApi.setFriendAddRequest(flag: String, approve: Boolean, r
  * @param userId 用户ID
  * @param remark 备注
  */
-@NativeCapability(
-    "setFriendRemark",
-    "设置好友备注", auth = ApiAuth.ADMINISTRATOR, scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = false,
-    parameters = ["userId=用户ID", "remark=备注"],
-    defaults = ["userId=sender"]
+@Capability(
+    id = "qqnative.setFriendRemark", name = "设置好友备注",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = false
 )
+@CapabilityParam(name = "userId", desc = "用户ID")
+@CapabilityParam(name = "remark", desc = "备注")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT, defaults = ["userId=sender"])
 suspend fun QQNativeBotApi.setFriendRemark(userId: String = this.receiveMessage.sender.id, remark: String) {
     expandUnit("set_friend_remark", mapOf("user_id" to userId, "remark" to remark))
 }
@@ -116,13 +114,11 @@ suspend fun QQNativeBotApi.setFriendRemark(userId: String = this.receiveMessage.
 /**
  * 获取带分组的好友列表
  */
-@NativeCapability(
-    "getFriendsWithCategory",
-    "获取带分组的好友列表",
-    auth = ApiAuth.ADMINISTRATOR,
-    scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = true
+@Capability(
+    id = "qqnative.getFriendsWithCategory", name = "获取带分组的好友列表",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.getFriendsWithCategory(): List<QQNativePrivateApiExpand.FriendsWithCategoryItemItem> {
     return expandRequest("get_friends_with_category")
 }
@@ -134,12 +130,14 @@ suspend fun QQNativeBotApi.getFriendsWithCategory(): List<QQNativePrivateApiExpa
  * @param start 起始位置
  * @param count 获取数量
  */
-@NativeCapability(
-    "getProfileLike",
-    "获取资料点赞", auth = ApiAuth.ADMINISTRATOR, scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = true,
-    parameters = ["userId=用户ID", "start=起始位置", "count=获取数量"]
+@Capability(
+    id = "qqnative.getProfileLike", name = "获取资料点赞",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
+@CapabilityParam(name = "userId", desc = "用户ID")
+@CapabilityParam(name = "start", desc = "起始位置")
+@CapabilityParam(name = "count", desc = "获取数量")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.getProfileLike(
     userId: String? = null,
     start: Long,
@@ -151,13 +149,11 @@ suspend fun QQNativeBotApi.getProfileLike(
 /**
  * 获取单向好友列表
  */
-@NativeCapability(
-    "getUnidirectionalFriendList",
-    "获取单向好友列表",
-    auth = ApiAuth.ADMINISTRATOR,
-    scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = true
+@Capability(
+    id = "qqnative.getUnidirectionalFriendList", name = "获取单向好友列表",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.getUnidirectionalFriendList(): List<QQNativePrivateApiExpand.UnidirectionalFriendItem> {
     return expandRequest("get_unidirectional_friend_list")
 }
@@ -165,13 +161,11 @@ suspend fun QQNativeBotApi.getUnidirectionalFriendList(): List<QQNativePrivateAp
 /**
  * 获取单向好友的一页，nextCookie 原样传入下一次调用
  */
-@NativeCapability(
-    "getUnidirectionalFriendPage",
-    "获取单向好友的一页，nextCookie 原样传入下一次调用",
-    auth = ApiAuth.ADMINISTRATOR,
-    scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = true
+@Capability(
+    id = "qqnative.getUnidirectionalFriendPage", name = "获取单向好友的一页，nextCookie 原样传入下一次调用",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.getUnidirectionalFriendPage(
     cookie: String = "", count: Int = 99
 ): QQNativePrivateApiExpand.UnidirectionalFriendPage =
@@ -183,12 +177,13 @@ suspend fun QQNativeBotApi.getUnidirectionalFriendPage(
  * @param onlineStatus 在线状态
  * @param battery 电池电量
  */
-@NativeCapability(
-    "setOnlineStatus",
-    "设置在线状态", auth = ApiAuth.ADMINISTRATOR, scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = false,
-    parameters = ["onlineStatus=在线状态", "battery=电池电量"]
+@Capability(
+    id = "qqnative.setOnlineStatus", name = "设置在线状态",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = false
 )
+@CapabilityParam(name = "onlineStatus", desc = "在线状态")
+@CapabilityParam(name = "battery", desc = "电池电量")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.setOnlineStatus(onlineStatus: QQNativeOnlineStatus, battery: Int = 0) {
     expandUnit(
         "set_online_status",
@@ -207,12 +202,14 @@ suspend fun QQNativeBotApi.setOnlineStatus(onlineStatus: QQNativeOnlineStatus, b
  * @param faceType 表情类型
  * @param wording 状态文案
  */
-@NativeCapability(
-    "setDiyOnlineStatus",
-    "设置自定义在线状态", auth = ApiAuth.ADMINISTRATOR, scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = false,
-    parameters = ["faceId=表情 ID", "faceType=表情类型", "wording=状态文案"]
+@Capability(
+    id = "qqnative.setDiyOnlineStatus", name = "设置自定义在线状态",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = false
 )
+@CapabilityParam(name = "faceId", desc = "表情 ID")
+@CapabilityParam(name = "faceType", desc = "表情类型")
+@CapabilityParam(name = "wording", desc = "状态文案")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.setDiyOnlineStatus(faceId: String, faceType: String = "1", wording: String) {
     expandUnit(
         "set_diy_online_status",
@@ -225,14 +222,12 @@ suspend fun QQNativeBotApi.setDiyOnlineStatus(faceId: String, faceType: String =
  *
  * @param file 头像文件
  */
-@NativeCapability(
-    "setQQAvatar",
-    "设置QQ头像",
-    auth = ApiAuth.ADMINISTRATOR,
-    scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = false,
-    parameters = ["file=头像文件"]
+@Capability(
+    id = "qqnative.setQQAvatar", name = "设置QQ头像",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = false
 )
+@CapabilityParam(name = "file", desc = "头像文件")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.setQQAvatar(file: String) {
     expandUnit("set_qq_avatar", mapOf("file" to file))
 }
@@ -242,14 +237,12 @@ suspend fun QQNativeBotApi.setQQAvatar(file: String) {
  *
  * @param longNick 个性签名内容
  */
-@NativeCapability(
-    "setSelfLongNick",
-    "设置个性签名",
-    auth = ApiAuth.ADMINISTRATOR,
-    scope = NativeCapabilityScope.ACCOUNT,
-    readOnly = false,
-    parameters = ["longNick=个性签名内容"]
+@Capability(
+    id = "qqnative.setSelfLongNick", name = "设置个性签名",
+    auth = ApiAuth.ADMINISTRATOR, readOnly = false
 )
+@CapabilityParam(name = "longNick", desc = "个性签名内容")
+@NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)
 suspend fun QQNativeBotApi.setSelfLongNick(longNick: String) {
     expandUnit("set_self_longnick", mapOf("longNick" to longNick))
 }

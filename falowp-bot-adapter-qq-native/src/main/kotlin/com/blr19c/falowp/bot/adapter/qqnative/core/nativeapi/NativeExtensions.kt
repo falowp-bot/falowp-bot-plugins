@@ -17,7 +17,8 @@ internal class NativeExtensions(
     private val bridge: NativeBridge,
     private val contacts: NativeContacts,
     private val account: JsonNode,
-    private val history: MessageHistory = MemoryMessageHistory()
+    private val history: MessageHistory = MemoryMessageHistory(),
+    private val sends: NativeSendRetry = NativeSendRetry(account.s("id"))
 ) {
     val callbacks = NativeCallbacks()
     private val web = ExtensionWeb(bridge, account.s("id"))
@@ -666,7 +667,13 @@ internal class NativeExtensions(
                             if (args.path("to_group").asBoolean()) 2 else 1,
                             if (args.path("to_group").asBoolean()) args.s("to") else contacts.uid(args.s("to"))
                         )
-                        unit("msg", "forwardMsg", listOf(args.s("message_id")), peer, listOf(to), nativeMap())
+                        sends.submit(to, "单条转发") {
+                            checkSendResult(
+                                bridge.msg("forwardMsg", listOf(args.s("message_id")), peer, listOf(to), nativeMap()),
+                                "单条转发"
+                            )
+                            j(null)
+                        }
                     }
 
                     else -> {

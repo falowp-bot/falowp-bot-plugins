@@ -1,7 +1,7 @@
 package com.blr19c.falowp.bot.plugins.image.engine.feature
 
-import com.blr19c.falowp.bot.plugins.image.spi.Rgb
 import com.blr19c.falowp.bot.plugins.image.spi.ColorFeature
+import com.blr19c.falowp.bot.plugins.image.spi.Rgb
 import java.awt.image.BufferedImage
 
 internal object ColorFeatures : ColorFeature {

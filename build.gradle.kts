@@ -58,9 +58,8 @@ subprojects {
         from(sourceSets.main.get().allSource)
     }
 
-    artifacts {
-        add("archives", tasks.named<Jar>("javadocJar"))
-        add("archives", tasks.named<Jar>("sourcesJar"))
+    tasks.named("assemble") {
+        dependsOn(tasks.named("javadocJar"), tasks.named("sourcesJar"))
     }
 
 
@@ -78,9 +77,9 @@ subprojects {
             url.set("https://github.com/falowp-bot")
 
             scm {
-                url.set("https://github.com/falowp-bot")
-                connection.set("scm:git:https://github.com/falowp-bot.git")
-                developerConnection.set("scm:git:ssh://git@github.com/falowp-bot.git")
+                url.set("https://github.com/falowp-bot/falowp-bot-plugins")
+                connection.set("scm:git:https://github.com/falowp-bot/falowp-bot-plugins.git")
+                developerConnection.set("scm:git:ssh://git@github.com/falowp-bot/falowp-bot-plugins.git")
             }
 
             licenses {

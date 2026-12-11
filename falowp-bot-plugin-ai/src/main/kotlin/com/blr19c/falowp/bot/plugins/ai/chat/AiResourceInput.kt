@@ -5,12 +5,12 @@ import com.blr19c.falowp.bot.plugins.ai.resource.AiResourceMessage
 import com.blr19c.falowp.bot.plugins.ai.resource.AiResources
 import com.blr19c.falowp.bot.plugins.ai.resource.ResourceRejected
 import com.blr19c.falowp.bot.system.json.Json
-import java.util.Base64
 import kotlinx.coroutines.CancellationException
 import tools.jackson.databind.JsonNode
+import java.util.*
 
 /**
- * 将附件转换为聊天接口支持的输入,原文件仍可通过附件接口下载
+ * 将当前消息的附件转换为聊天接口支持的输入
  */
 internal object AiResourceInput {
     suspend fun content(message: AiResourceMessage): JsonNode {

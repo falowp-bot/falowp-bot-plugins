@@ -1,11 +1,15 @@
 package com.blr19c.falowp.bot.adapter.qqnative.adapter
 
-import com.blr19c.falowp.bot.adapter.qqnative.adapter.message.*
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.message.NativeMessages
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.message.OutboundMedia
 import com.blr19c.falowp.bot.adapter.qqnative.core.QQNativeAccount
 import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeConversation
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeOutgoingChain
-import com.blr19c.falowp.bot.system.api.*
+import com.blr19c.falowp.bot.system.api.BotApi
+import com.blr19c.falowp.bot.system.api.BotSelf
+import com.blr19c.falowp.bot.system.api.ReceiveMessage
+import com.blr19c.falowp.bot.system.api.SendMessageChain
 import tools.jackson.databind.JsonNode
 import kotlin.reflect.KClass
 

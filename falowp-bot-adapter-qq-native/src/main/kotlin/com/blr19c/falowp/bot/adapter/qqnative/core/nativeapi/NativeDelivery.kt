@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
+import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
@@ -9,13 +10,24 @@ import tools.jackson.databind.node.ObjectNode
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * 跟踪原生发送回调，将发送请求与消息回执关联
  */
-internal class NativeDelivery(private val bridge: NativeBridge, private val account: JsonNode) {
-    private data class Pending(val peer: String, val result: CompletableDeferred<JsonNode>)
+internal class NativeDelivery(
+    private val bridge: NativeBridge,
+    private val account: JsonNode,
+    private val sends: NativeSendRetry = NativeSendRetry(account.s("id")),
+    private val receiptTimeout: Duration = 30.seconds,
+    private val recoveryTimeout: Duration = 5.seconds
+) : Log {
+
+    private class Pending(val peer: String, val result: CompletableDeferred<JsonNode>) {
+        @Volatile
+        var messageId: String = ""
+    }
 
     private val pending = ConcurrentHashMap<String, Pending>()
     private val forwards = ConcurrentHashMap<String, Channel<JsonNode>>()
@@ -24,8 +36,11 @@ internal class NativeDelivery(private val bridge: NativeBridge, private val acco
     fun update(rows: List<JsonNode>) {
         for (row in rows) {
             val entry = pending[row.s("guildId")]
-            if (entry != null && row.s("peerUid") == entry.peer && row.i("sendStatus") in listOf(0, 2, 3)) {
-                if (row.i("sendStatus") == 0) entry.result.completeExceptionally(IllegalStateException("NTQQ 消息发送失败")) else entry.result.complete(
+            if (entry != null && row.s("peerUid") == entry.peer) {
+                entry.messageId = row.s("msgId")
+            }
+            if (entry != null && row.s("peerUid") == entry.peer && row.path("sendStatus").asInt(-1) in listOf(0, 2, 3)) {
+                if (row.i("sendStatus") == 0) entry.result.completeExceptionally(NativeSendFailedException()) else entry.result.complete(
                     row
                 )
             }
@@ -46,19 +61,64 @@ internal class NativeDelivery(private val bridge: NativeBridge, private val acco
         )
     )
 
-    suspend fun deliver(peer: Peer, elements: List<JsonNode>): JsonNode {
+    suspend fun deliver(peer: Peer, elements: List<JsonNode>): JsonNode =
+        sends.execute(peer) { deliverOnce(peer, elements) }
+
+    suspend fun <T> submit(peer: Peer, action: String, send: suspend () -> T): T = sends.submit(peer, action, send)
+
+    private suspend fun deliverOnce(peer: Peer, elements: List<JsonNode>): JsonNode {
         val time = bridge.invoke("msf", "getServerTime")
         val marker = bridge.msg("generateMsgUniqueId", peer.chatType, time).asString()
         val completion = CompletableDeferred<JsonNode>()
         pending[marker] = Pending(peer.peerUid, completion)
         try {
-            checkResult(bridge.msg("sendMsg", "0", peer.copy(guildId = marker), elements, nativeMap()))
-            val row = withTimeout(30_000.milliseconds) { completion.await() }
+            val row = try {
+                checkSendResult(bridge.msg("sendMsg", "0", peer.copy(guildId = marker), elements, nativeMap()))
+                withTimeout(receiptTimeout) { completion.await() }
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                if (error is NativeSendRejectedException || error is NativeSendFailedException) throw error
+                recover(peer, marker, completion, error)
+            }
             check(row.s("msgId").isNotBlank()) { "NTQQ 未确认消息发送成功" }
+            NativeMessageLog.sent(account.s("id"), row)
             return receipt(row)
+        } catch (error: Exception) {
+            if (error is CancellationException && error !is TimeoutCancellationException) throw error
+            log().warn("QQNative-消息发送失败 账号={} 会话={} 请求={}", account.s("id"), peer.peerUid, marker, error)
+            throw error
         } finally {
             pending.remove(marker)
         }
+    }
+
+    /**
+     * 提交结果不明确时查询已知消息，并留出迟到回执的等待时间
+     */
+    private suspend fun recover(
+        peer: Peer, marker: String, completion: CompletableDeferred<JsonNode>, cause: Exception
+    ): JsonNode {
+        log().warn("QQNative-核对发送结果 账号={} 会话={} 请求={}", account.s("id"), peer.peerUid, marker)
+        val row = withTimeoutOrNull(recoveryTimeout) {
+            val id = pending[marker]?.messageId.orEmpty()
+            if (id.isNotBlank() && !completion.isCompleted) {
+                try {
+                    val rows = bridge.msg("getMsgsByMsgId", peer, listOf(id)).list("msgList")
+                    rows.firstOrNull { it.s("msgId") == id && it.s("peerUid") == peer.peerUid }?.let {
+                        when (it.path("sendStatus").asInt(-1)) {
+                            0 -> completion.completeExceptionally(NativeSendFailedException())
+                            2, 3 -> completion.complete(it)
+                        }
+                    }
+                } catch (error: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    log().debug("QQNative-查询发送结果失败 会话={} 消息={}", peer.peerUid, id, error)
+                }
+            }
+            completion.await()
+        }
+        return row ?: throw NativeSendUnknownException("消息发送", cause)
     }
 
     suspend fun read(peer: Peer, rootId: String, parentId: String = rootId): List<JsonNode> {
@@ -131,7 +191,10 @@ internal class NativeDelivery(private val bridge: NativeBridge, private val acco
         )
     }
 
-    suspend fun forward(source: Peer, destination: Peer, ids: List<String>): JsonNode {
+    suspend fun forward(source: Peer, destination: Peer, ids: List<String>): JsonNode =
+        sends.execute(destination) { forwardOnce(source, destination, ids) }
+
+    private suspend fun forwardOnce(source: Peer, destination: Peer, ids: List<String>): JsonNode {
         val key = "${destination.chatType}/${destination.peerUid}"
         return locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
             val rows = bridge.msg("getMsgsByMsgId", source, ids).list("msgList").associateBy { it.s("msgId") }
@@ -146,17 +209,25 @@ internal class NativeDelivery(private val bridge: NativeBridge, private val acco
                         "senderShowName" to rows.getValue(it).s("sendMemberName")
                             .ifEmpty { rows.getValue(it).s("sendNickName") })
                 }
-                checkResult(
-                    bridge.msg(
-                        "multiForwardMsgWithComment",
-                        nodes,
-                        source,
-                        destination,
-                        emptyList<Any>(),
-                        nativeMap()
-                    ), "合并转发"
-                )
-                withTimeout(30_000.milliseconds) {
+                var submissionError: Exception? = null
+                try {
+                    checkSendResult(
+                        bridge.msg(
+                            "multiForwardMsgWithComment",
+                            nodes,
+                            source,
+                            destination,
+                            emptyList<Any>(),
+                            nativeMap()
+                        ), "合并转发"
+                    )
+                } catch (error: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                    if (error is NativeSendRejectedException) throw error
+                    submissionError = error
+                }
+                val result = withTimeoutOrNull(receiptTimeout + recoveryTimeout) {
                     var matched: JsonNode? = null
                     while (matched == null) {
                         val row = channel.receive()
@@ -171,8 +242,12 @@ internal class NativeDelivery(private val bridge: NativeBridge, private val acco
                             }.onFailure { if (it is CancellationException) throw it }.getOrNull()
                         if (children?.map { contentKey(it) } == expected) matched = row
                     }
+                    NativeMessageLog.sent(account.s("id"), matched)
                     receipt(matched)
                 }
+                result ?: throw NativeSendUnknownException(
+                    "合并转发", submissionError ?: IllegalStateException("等待合并转发回执超时")
+                )
             } finally {
                 forwards.remove(key, channel)
                 channel.close()

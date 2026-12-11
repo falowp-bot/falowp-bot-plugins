@@ -2,6 +2,7 @@ package com.blr19c.falowp.bot.plugins.bili.database
 
 import com.blr19c.falowp.bot.plugins.bili.vo.BiliSubscriptionVo
 import com.blr19c.falowp.bot.plugins.db.multiTransaction
+import com.blr19c.falowp.bot.plugins.db.suspendMultiTransaction
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -44,8 +45,8 @@ object BiliSubscription : Table("bili_subscription") {
     /**
      * 添加一条订阅
      */
-    fun insert(mid: String, sourceId: String, sourceType: String) {
-        multiTransaction {
+    suspend fun insert(mid: String, sourceId: String, sourceType: String) {
+        suspendMultiTransaction {
             BiliSubscription.insert {
                 it[BiliSubscription.mid] = mid
                 it[BiliSubscription.sourceId] = sourceId
@@ -57,8 +58,8 @@ object BiliSubscription : Table("bili_subscription") {
     /**
      * 查询一个 UP 主的全部订阅
      */
-    fun queryByMid(mid: String): List<BiliSubscriptionVo> {
-        return multiTransaction {
+    suspend fun queryByMid(mid: String): List<BiliSubscriptionVo> {
+        return suspendMultiTransaction {
             BiliSubscription.selectAll().where(BiliSubscription.mid eq mid).map {
                 BiliSubscriptionVo(
                     it[BiliSubscription.id],
@@ -73,8 +74,8 @@ object BiliSubscription : Table("bili_subscription") {
     /**
      * 查询一个会话里的全部订阅
      */
-    fun queryBySourceId(sourceId: String): List<BiliSubscriptionVo> {
-        return multiTransaction {
+    suspend fun queryBySourceId(sourceId: String): List<BiliSubscriptionVo> {
+        return suspendMultiTransaction {
             BiliSubscription.selectAll().where(BiliSubscription.sourceId eq sourceId).map {
                 BiliSubscriptionVo(
                     it[BiliSubscription.id],

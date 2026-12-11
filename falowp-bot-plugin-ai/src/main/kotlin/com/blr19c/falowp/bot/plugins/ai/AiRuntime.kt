@@ -1,5 +1,7 @@
 package com.blr19c.falowp.bot.plugins.ai
 
+import com.blr19c.falowp.bot.plugins.ai.access.AiExecutions
+import com.blr19c.falowp.bot.plugins.ai.access.AiInvocations
 import com.blr19c.falowp.bot.plugins.ai.message.AiMessageMode
 import com.blr19c.falowp.bot.plugins.ai.resource.AiResourceCache
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
@@ -18,6 +20,8 @@ internal object AiRuntime : PluginLifecycle {
         TaskPluginRegister(PeriodicTrigger(false, 1.seconds, 1.seconds, false), {
             AiResourceCache.cleanUp()
             AiMessageMode.cleanUp()
+            AiInvocations.cleanUp()
+            AiExecutions.cleanUp()
         }, AiRuntime::class).register()
     }
 
@@ -32,6 +36,8 @@ internal object AiRuntime : PluginLifecycle {
 
     override suspend fun onDisable() {
         AiResourceCache.clear()
+        AiExecutions.cancelAll()
+        AiInvocations.clear()
         AiMessageMode.clear()
     }
 }

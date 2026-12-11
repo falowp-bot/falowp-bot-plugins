@@ -2,3 +2,9 @@ bot:
   system:
     pluginPackage:
       - "com.blr19c.falowp.bot.plugins"
+  plugin:
+    idle:
+      # holiday-cn年度JSON地址，{year}替换为年份，可配置镜像或自建服务
+      # 格式：{"year":2026,"papers":["公告地址"],"days":[{"date":"2026-01-01","name":"元旦","isOffDay":true}]}
+      # isOffDay为false表示补班；定时推送及日期计算均使用bot.system.zoneOffset
+      holidayUrl: "https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/{year}.json"

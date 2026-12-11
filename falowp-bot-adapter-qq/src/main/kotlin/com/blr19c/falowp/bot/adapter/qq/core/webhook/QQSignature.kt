@@ -1,13 +1,9 @@
 package com.blr19c.falowp.bot.adapter.qq.core.webhook
 
-import java.security.KeyPair
-import java.security.KeyPairGenerator
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.security.Signature
+import java.security.*
 import java.security.interfaces.EdECPrivateKey
 import java.security.spec.NamedParameterSpec
-import java.util.HexFormat
+import java.util.*
 
 /**
  * 使用 JDK Ed25519 处理 QQ 回调签名

@@ -11,7 +11,7 @@ import com.blr19c.falowp.bot.plugins.bili.event.BiliDynamicEvent
 import com.blr19c.falowp.bot.plugins.bili.event.BiliLiveEndEvent
 import com.blr19c.falowp.bot.plugins.bili.event.BiliLiveStartEvent
 import com.blr19c.falowp.bot.plugins.bili.vo.BiliSubscriptionVo
-import com.blr19c.falowp.bot.plugins.db.multiTransaction
+import com.blr19c.falowp.bot.plugins.db.suspendMultiTransaction
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.expand.encodeToBase64String
@@ -142,7 +142,7 @@ class Subscription : Log {
         log().info("更新up信息")
         for ([_, mid, _, name] in BiliUpInfo.queryAll()) {
             val userInfo = client.getUserInfo(mid.toLong())
-            if (name != userInfo.name) multiTransaction {
+            if (name != userInfo.name) suspendMultiTransaction {
                 BiliUpInfo.update({ BiliUpInfo.mid eq mid }) {
                     it[BiliUpInfo.name] = userInfo.name
                 }
@@ -165,7 +165,7 @@ class Subscription : Log {
                 .map { it.id }
             val roomId = userInfo.liveRoom?.roomId ?: ""
             val midString = userInfo.mid
-            multiTransaction {
+            suspendMultiTransaction {
                 dynamicList.forEach { BiliDynamic.insert(midString, it) }
                 BiliSubscription.insert(
                     midString,
@@ -193,9 +193,8 @@ class Subscription : Log {
             return@message this.sendReply("此订阅不存在")
         }
         val upInfo = BiliUpInfo.queryByMid(subscription.mid)
-        multiTransaction {
+        suspendMultiTransaction {
             BiliSubscription.deleteWhere { id eq subscription.id }
-            BiliUpInfo.queryByMid(subscription.mid)
             if (subscriptionList.size == 1) {
                 BiliUpInfo.deleteWhere { mid eq subscription.mid }
                 BiliDynamic.deleteWhere { mid eq subscription.mid }
@@ -252,7 +251,7 @@ class Subscription : Log {
             .map { SendMessage.builder().image(it).build() }
             .toTypedArray()
         if (replyMessages.isEmpty()) {
-            this.sendReply("看不懂啊")
+            return@message this.sendReply("看不懂啊")
         }
         this.sendReply(*replyMessages)
     }

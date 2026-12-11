@@ -1,11 +1,13 @@
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.notice
 
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
-import com.blr19c.falowp.bot.adapter.qqnative.adapter.notice.event.*
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeReaction
-import com.blr19c.falowp.bot.adapter.qqnative.adapter.message.*
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.message.NativeMessages
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.notice.event.*
 import com.blr19c.falowp.bot.adapter.qqnative.core.QQNativeAccount
-import com.blr19c.falowp.bot.adapter.qqnative.core.notice.*
+import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNotice
+import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNoticeDetail
+import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNoticeUser
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.listener.events.*
 import com.blr19c.falowp.bot.system.plugin.PluginBotApi
@@ -71,7 +73,7 @@ internal fun nativeNotice(notice: QQNativeNotice, account: QQNativeAccount) {
             actor,
             detail.messageId,
             detail.sequence,
-            detail.reactions.map { QQNativeReaction(NativeMessages.emoji(it.emojiId), it.count) },
+            detail.reactions.map { (val emojiId, val count) -> QQNativeReaction(NativeMessages.emoji(emojiId), count) },
             detail.added,
             detail.message?.let { NativeMessages.decode(it, account) }
         )

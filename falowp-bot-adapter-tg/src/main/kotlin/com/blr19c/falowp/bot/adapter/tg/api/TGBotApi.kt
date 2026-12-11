@@ -4,6 +4,7 @@ package com.blr19c.falowp.bot.adapter.tg.api
 
 import com.blr19c.falowp.bot.adapter.tg.TGApplication
 import com.blr19c.falowp.bot.adapter.tg.database.TGUserInfo
+import com.blr19c.falowp.bot.plugins.db.suspendMultiTransaction
 import com.blr19c.falowp.bot.system.api.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,7 +23,7 @@ import kotlin.reflect.KClass
 class TGBotApi(receiveMessage: ReceiveMessage, originalClass: KClass<*>) : BotApi(receiveMessage, originalClass) {
 
     override suspend fun sendAllGroup(vararg sendMessageChain: SendMessageChain, reference: Boolean, forward: Boolean) {
-        for (groupId in TGUserInfo.queryAllGroup()) {
+        for (groupId in suspendMultiTransaction { TGUserInfo.queryAllGroup() }) {
             sendMessageChain.forEach { sendTelegramMessage(it, groupId.toString()) }
         }
     }

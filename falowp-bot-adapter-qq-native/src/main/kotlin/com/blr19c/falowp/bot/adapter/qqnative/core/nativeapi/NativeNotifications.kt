@@ -3,10 +3,10 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.b
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.s
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.u
+import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.slf4j.LoggerFactory
 import org.xml.sax.InputSource
 import tools.jackson.databind.JsonNode
 import java.io.StringReader
@@ -22,13 +22,12 @@ import javax.xml.parsers.DocumentBuilderFactory
 internal class NativeNotifications(
     private val contacts: NativeContacts,
     private val emit: suspend (String, JsonNode) -> Unit
-) {
+) : Log {
     private val cards = linkedMapOf<String, String>()
     private val changes = linkedMapOf<String, Pair<Boolean, Long>>()
     private fun group(id: String) = obj("source" to "group", "target" to id)
     private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).hex()
 
-    private val log = LoggerFactory.getLogger(javaClass)
     private val observed = linkedSetOf<String>()
     private val cardSequences = linkedMapOf<String, Long>()
 
@@ -211,7 +210,7 @@ internal class NativeNotifications(
                 messageElement(row, group, uid, element, "$key/$index", updatesOnly)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                log.warn("QQNative 通知元素解析失败，继续处理其余元素：{}/{}", key, index, error)
+                log().warn("QQNative 通知元素解析失败，继续处理其余元素：{}/{}", key, index, error)
             }
         }
     }

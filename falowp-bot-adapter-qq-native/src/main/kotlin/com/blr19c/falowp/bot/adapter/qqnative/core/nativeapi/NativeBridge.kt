@@ -40,12 +40,14 @@ internal class NativeBridge(private val call: WorkerCall) {
 }
 
 internal fun checkResult(result: JsonNode, action: String = "发送") {
-    val code = when {
-        result.has("errCode") -> result.i("errCode")
-        result.path("result").isNumber -> result.i("result")
-        else -> error("NTQQ $action 缺少结果码")
-    }
+    val code = resultCode(result, action)
     check(code == 0) { "NTQQ ${action}失败 ($code)：${result.s("errMsg")}" }
+}
+
+internal fun resultCode(result: JsonNode, action: String): Int = when {
+    result.has("errCode") -> result.i("errCode")
+    result.path("result").isNumber -> result.i("result")
+    else -> error("NTQQ $action 缺少结果码")
 }
 
 internal data class Peer(val chatType: Int, val peerUid: String, val guildId: String = "")

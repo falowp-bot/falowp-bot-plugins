@@ -1,15 +1,20 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.history
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.*
-import kotlinx.coroutines.*
+import com.blr19c.falowp.bot.system.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.slf4j.LoggerFactory
+import kotlinx.coroutines.withContext
 import tools.jackson.databind.JsonNode
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.nio.file.*
-import java.nio.file.StandardOpenOption.*
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption.READ
+import java.nio.file.StandardOpenOption.WRITE
 
 /**
  * 先将记录提交到本地日志，再写入数据库；数据库故障时保留记录，并在启动或后续写入时重放
@@ -19,9 +24,8 @@ internal class JournalMessageHistory(
     private val directory: Path,
     private val retentionDays: Int,
     private val now: () -> Long = System::currentTimeMillis
-) : MessageHistory {
+) : MessageHistory, Log {
     private val lock = Mutex()
-    private val log = LoggerFactory.getLogger(javaClass)
 
     init {
         Files.createDirectories(directory)
@@ -73,7 +77,7 @@ internal class JournalMessageHistory(
                 delegate.find(account, message)
             } catch (error: Exception) {
                 if (error is CancellationException || pending.isEmpty()) throw error
-                log.warn("QQNative 数据库查询失败，使用本地待重放记录定位消息", error)
+                log().warn("QQNative 数据库查询失败，使用本地待重放记录定位消息", error)
                 emptyList()
             }
             (pending + stored).distinct()
@@ -101,7 +105,7 @@ internal class JournalMessageHistory(
                     delegate.put(key, entry.path("payload"))
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
-                    log.warn("QQNative 数据库写入失败，原文已保存在本地待重放记录中", error)
+                    log().warn("QQNative 数据库写入失败，原文已保存在本地待重放记录中", error)
                     break
                 }
                 Files.delete(path)

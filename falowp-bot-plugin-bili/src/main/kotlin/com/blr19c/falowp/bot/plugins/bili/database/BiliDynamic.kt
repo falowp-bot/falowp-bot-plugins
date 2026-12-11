@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.plugins.bili.database
 
 import com.blr19c.falowp.bot.plugins.db.multiTransaction
+import com.blr19c.falowp.bot.plugins.db.suspendMultiTransaction
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -35,8 +36,8 @@ object BiliDynamic : Table("bili_dynamic") {
     /**
      * 查询一个 UP 主已经推送过的动态
      */
-    fun queryByMid(mid: String): List<String> {
-        return multiTransaction {
+    suspend fun queryByMid(mid: String): List<String> {
+        return suspendMultiTransaction {
             BiliDynamic.selectAll().where(BiliDynamic.mid eq mid).map { it[dynamic] }.toList()
         }
     }
@@ -44,8 +45,8 @@ object BiliDynamic : Table("bili_dynamic") {
     /**
      * 记下一条已经推送的动态
      */
-    fun insert(mid: String, dynamic: String) {
-        multiTransaction {
+    suspend fun insert(mid: String, dynamic: String) {
+        suspendMultiTransaction {
             BiliDynamic.insert {
                 it[BiliDynamic.mid] = mid
                 it[BiliDynamic.dynamic] = dynamic

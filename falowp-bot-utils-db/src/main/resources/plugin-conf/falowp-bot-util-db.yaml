@@ -2,3 +2,7 @@ bot:
   system:
     pluginPackage:
       - "com.blr19c.falowp.bot.plugins"
+# 数据源在应用的bot.plugin.db列表中配置，不在插件中提供默认账号或连接地址。
+# 每项以数据源名称为键，包含url、driver，可选username、password、primary和pool。
+# pool支持maximumPoolSize、minimumIdle、connectionTimeout、validationTimeout、idleTimeout、maxLifetime。
+# 超时参数单位均为毫秒。

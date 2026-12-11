@@ -24,7 +24,7 @@ internal object AiMessageMode {
         when (mode) {
             "all" -> true
             "mention" -> message.atMe()
-            "mention_followup" -> mentioned(message) || message.group() &&
+            "mention_followup" -> message.atMe() || message.group() &&
                     conversations[key(message, scope)]?.let { active(it) } == true
 
             else -> throw IllegalArgumentException("AI消息模式必须是all、mention或mention_followup")

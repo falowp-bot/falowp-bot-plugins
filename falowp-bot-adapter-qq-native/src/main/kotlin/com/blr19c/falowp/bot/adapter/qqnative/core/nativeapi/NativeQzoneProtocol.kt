@@ -2,8 +2,8 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.*
 import com.blr19c.falowp.bot.system.json.Json
-import java.util.Base64
 import tools.jackson.databind.JsonNode
+import java.util.*
 
 /**
  * 校验空间协议字段，保留未知动态和原始标识

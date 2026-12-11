@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.adapter.tg.api
 
 import com.blr19c.falowp.bot.adapter.tg.database.TGUserInfo
+import com.blr19c.falowp.bot.plugins.db.suspendMultiTransaction
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
@@ -21,6 +22,8 @@ object TGBotApiSupport : SchedulingBotApiSupport, Log {
 
     override suspend fun supportReceive(receiveId: String): Boolean {
         val sourceId = receiveId.toLongOrNull() ?: return false
-        return TGUserInfo.queryByUserId(sourceId) != null || TGUserInfo.queryBySourceId(sourceId).isNotEmpty()
+        return suspendMultiTransaction {
+            TGUserInfo.queryByUserId(sourceId) != null || TGUserInfo.queryBySourceId(sourceId).isNotEmpty()
+        }
     }
 }

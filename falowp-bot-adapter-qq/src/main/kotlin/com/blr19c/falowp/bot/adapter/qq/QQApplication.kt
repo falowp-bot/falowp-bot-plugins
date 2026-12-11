@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.adapter.qq
 
 import com.blr19c.falowp.bot.adapter.qq.api.QQBotApiSupport
+import com.blr19c.falowp.bot.adapter.qq.capability.QQCapabilities
 import com.blr19c.falowp.bot.adapter.qq.core.client.QQClient
 import com.blr19c.falowp.bot.adapter.qq.core.config.QQConfig
 import com.blr19c.falowp.bot.adapter.qq.core.webhook.QQWebhook
@@ -30,6 +31,7 @@ class QQApplication : BotAdapterInterface {
         val client = QQClient(config)
         QQBotApiSupport.configure(client, config.appId, config.groupMessageMode)
         AdapterApplication.botApiSupportRegister(QQBotApiSupport)
+        QQCapabilities.register()
         when (config.mode) {
             "webhook" -> {
                 QQWebhook(config) { QQBotApiSupport.dispatchMessage(it) }.register()

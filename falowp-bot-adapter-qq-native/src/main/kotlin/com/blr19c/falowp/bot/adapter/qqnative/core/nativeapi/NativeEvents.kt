@@ -1,8 +1,8 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.history.*
+import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.CancellationException
-import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
 import java.security.MessageDigest
@@ -17,8 +17,7 @@ internal class NativeEvents(
     private val archive: MessageHistory = MemoryMessageHistory(),
     private val onMessage: (JsonNode) -> Unit,
     private val onNotice: (JsonNode) -> Unit
-) {
-    private val log = LoggerFactory.getLogger(javaClass)
+) : Log {
     private val history = linkedMapOf<String, JsonNode>()
     private val notices = linkedSetOf<String>()
     private val notifications =
@@ -35,6 +34,7 @@ internal class NativeEvents(
             transitions[identity] = origin to time
             if (transitions.size > 8192) transitions.remove(transitions.keys.first())
         }
+        NativeMessageLog.notice(account.s("id"), data)
         val enriched = data.deepCopy() as ObjectNode
         val group = data.s("target").takeIf { data.s("source") == "group" }
         if (group != null && data.s("kind") in listOf("groupEssence", "messageReaction")) {
@@ -78,7 +78,7 @@ internal class NativeEvents(
         block()
     } catch (error: Exception) {
         if (error is CancellationException) throw error
-        log.warn("QQNative {}查询失败，保留通知基本信息", name, error)
+        log().warn("QQNative {}查询失败，保留通知基本信息", name, error)
         null
     }
 
@@ -192,6 +192,7 @@ internal class NativeEvents(
                 3
             ))) || row.list("elements").isEmpty()
         ) return
+        if (!own) NativeMessageLog.received(account.s("id"), row)
         val data = messages.decode(row)
         if (data.list("parts").isNotEmpty() && data.s("target").isNotBlank() && data.s("sender").isNotBlank()) {
             history[key] = data
@@ -200,7 +201,7 @@ internal class NativeEvents(
                 archive.put(storageKey, j(obj("raw" to row, "decoded" to data)))
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                log.error("QQNative 解析结果写入失败，保留此前保存的原始回调和当前内存记录", error)
+                log().error("QQNative 解析结果写入失败，保留此前保存的原始回调和当前内存记录", error)
             }
             if (!own) onMessage(data)
         }
@@ -216,7 +217,7 @@ internal class NativeEvents(
         }
     } catch (error: Exception) {
         if (error is CancellationException) throw error
-        log.error("QQNative 消息记录读取失败", error)
+        log().error("QQNative 消息记录读取失败", error)
         null
     }
 

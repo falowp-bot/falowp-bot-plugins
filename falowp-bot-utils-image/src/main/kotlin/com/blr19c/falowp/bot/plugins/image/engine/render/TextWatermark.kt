@@ -34,7 +34,8 @@ internal object TextWatermark {
                 baseline += ceil(layout.ascent + layout.descent + layout.leading).toInt()
             }
         }
-        val image = BufferedImage(bounds.width.coerceAtLeast(1), bounds.height.coerceAtLeast(1), BufferedImage.TYPE_INT_ARGB)
+        val image =
+            BufferedImage(bounds.width.coerceAtLeast(1), bounds.height.coerceAtLeast(1), BufferedImage.TYPE_INT_ARGB)
         val graphics = image.createGraphics()
         try {
             graphics.color = color

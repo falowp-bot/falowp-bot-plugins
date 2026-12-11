@@ -1,0 +1,28 @@
+bot:
+  system:
+    pluginPackage:
+      - "com.blr19c.falowp.bot.plugins"
+  plugin:
+    s3:
+      # 默认存储桶，使用时必须配置
+      bucket: ""
+      # AWS可留空，使用默认区域提供链
+      region: ""
+      # AWS可留空，兼容服务填写实际服务地址
+      endpoint: ""
+      # 留空时使用AWS默认凭证提供链
+      accessKey: ""
+      secretKey: ""
+      sessionToken: ""
+      # 是否使用endpoint/bucket/key形式寻址
+      pathStyle: false
+      # 默认桶的公开根地址，包含桶映射；留空返回预签名URL
+      publicUrl: ""
+      # 预签名URL有效期，单位秒
+      presignExpiresSeconds: 3600
+      # 临时对象前缀
+      temporaryPrefix: "temporary/"
+      # 临时对象保留天数，例如1；留空不修改桶生命周期，配置后需要生命周期读写权限
+      temporaryRetentionDays: ""
+      # 是否注册ImageUrl转URL方法
+      registerImageUrl: false

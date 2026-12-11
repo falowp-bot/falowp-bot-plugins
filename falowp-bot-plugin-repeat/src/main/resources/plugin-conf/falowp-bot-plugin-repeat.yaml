@@ -2,3 +2,19 @@ bot:
   system:
     pluginPackage:
       - "com.blr19c.falowp.bot.plugins"
+  plugin:
+    repeat:
+      # 连续相同内容的触发次数，2到10；每轮只复读一次
+      threshold: 2
+      # 开启后按不同发送者人数计数
+      distinctUsers: false
+      # 是否在私聊中复读
+      privateEnabled: true
+      # 是否复读戳一戳
+      nudgeEnabled: true
+      # 相邻消息超过此秒数后重新计数，1到3600
+      expirySeconds: 120
+      # 最多保留的会话数，16到10000
+      historyCapacity: 2000
+      # 正在处理及等待处理的事件总数上限，16到1000
+      pendingCapacity: 128

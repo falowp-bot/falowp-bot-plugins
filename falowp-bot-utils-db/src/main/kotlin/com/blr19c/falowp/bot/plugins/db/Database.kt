@@ -1,63 +1,102 @@
+@file:Suppress("UNUSED")
+
 package com.blr19c.falowp.bot.plugins.db
 
 import com.blr19c.falowp.bot.system.Log
+import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 import com.blr19c.falowp.bot.system.plugin.PluginUtils
 import com.blr19c.falowp.bot.system.pluginConfigList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.exposed.v1.core.Transaction
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import org.jetbrains.exposed.v1.jdbc.Database as ExposedDatabase
 
+/**
+ * 数据源管理器
+ */
 @PluginUtils
-object Database : Log {
+object Database : PluginLifecycle, Log {
+
+    private val lock = Any()
+    private var registry: DatabaseRegistry? = null
 
     init {
-        log().info("初始化Database")
-        pluginConfigList("").forEach { config ->
-            config.toMap().forEach { [name, dbConfig] ->
-                dbConfig as Map<*, *>
-                val db = org.jetbrains.exposed.v1.jdbc.Database.connect(
-                    url = dbConfig["url"].toString(),
-                    user = dbConfig["username"].toString(),
-                    password = dbConfig["password"].toString(),
-                    driver = dbConfig["driver"].toString()
-                )
-                factory[name] = db
-                if (dbConfig["primary"].toString().toBoolean()) {
-                    primary = db
-                }
-            }
+        configure()
+    }
+
+    /**
+     * 初始化数据源，配置和连接池全部成功后才发布注册表
+     */
+    private fun configure() {
+        synchronized(lock) {
+            check(registry == null) { "数据库插件已经初始化" }
+            log().info("初始化Database")
+            val configs = DatabaseConfig.parse(pluginConfigList("").map { it.toMap() })
+            val initialized = DatabaseRegistry(configs)
+            registry = initialized
+            log().info("已加载的数据源:${configs.map { it.name }},主要数据源:${initialized.primaryName}")
+            log().info("初始化Database完成")
         }
-        if (!::primary.isInitialized && factory.size == 1) {
-            factory.firstNotNullOf { primary = it.value }
+    }
+
+    /**
+     * 获取当前注册表
+     */
+    internal fun registry(): DatabaseRegistry {
+        return synchronized(lock) {
+            registry ?: throw IllegalStateException("数据库插件未启用")
         }
-        if (!::primary.isInitialized) {
-            throw IllegalStateException("需要指定一个数据源或者主要数据源")
-        }
-        log().info("已加载的数据源:${factory.keys},主要数据源:${factory.filter { it.value == primary }.keys}")
-        log().info("初始化Database完成")
+    }
+
+    /**
+     * 重新启用时读取配置并创建连接池
+     */
+    override suspend fun onEnable() {
+        withContext(Dispatchers.IO) { configure() }
+    }
+
+    /**
+     * 停用时等待插件事务结束并释放连接池
+     */
+    override suspend fun onDisable() {
+        val previous = synchronized(lock) { registry } ?: return
+        previous.close()
+        synchronized(lock) { registry = null }
     }
 }
 
-private lateinit var primary: org.jetbrains.exposed.v1.jdbc.Database
-
-private val factory: MutableMap<String, org.jetbrains.exposed.v1.jdbc.Database> = mutableMapOf()
-
 /**
- * 多数据源
+ * 在指定数据源执行同步事务，未指定名称时使用主数据源
  */
 fun <T> multiTransaction(name: String? = null, statement: Transaction.() -> T): T {
-    return transaction(name?.let { databaseMap()[it] } ?: primaryDatabase()) { statement() }
+    return Database.registry().transaction(name, statement)
 }
 
 /**
- * 主要数据源
+ * 在IO调度器执行协程事务，挂起后继续使用同一事务上下文
  */
-fun primaryDatabase(): org.jetbrains.exposed.v1.jdbc.Database {
-    return primary
+suspend fun <T> suspendMultiTransaction(name: String? = null, statement: suspend JdbcTransaction.() -> T): T {
+    return Database.registry().suspendTransaction(name, statement)
 }
 
 /**
- * 数据源map
+ * 获取指定数据源，不存在时直接报错
  */
-fun databaseMap(): Map<String, org.jetbrains.exposed.v1.jdbc.Database> {
-    return factory
+fun database(name: String): ExposedDatabase {
+    return Database.registry().database(name)
+}
+
+/**
+ * 获取主数据源
+ */
+fun primaryDatabase(): ExposedDatabase {
+    return Database.registry().database()
+}
+
+/**
+ * 获取数据源快照；直接使用Exposed事务时由调用方协调插件停用
+ */
+fun databaseMap(): Map<String, ExposedDatabase> {
+    return Database.registry().snapshot()
 }

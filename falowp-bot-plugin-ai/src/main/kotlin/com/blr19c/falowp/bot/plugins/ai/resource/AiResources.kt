@@ -3,10 +3,10 @@ package com.blr19c.falowp.bot.plugins.ai.resource
 import com.blr19c.falowp.bot.plugins.ai.AiRuntime
 import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * 将消息中的媒体内容转换为可下载附件或未传输提示
@@ -14,9 +14,10 @@ import kotlinx.coroutines.sync.withPermit
 internal object AiResources {
     private val transfers = Semaphore(8)
 
-    fun hasAttachments(message: ReceiveMessage): Boolean = message.content.let { (val image, val voice, val video, val file) ->
-        image.isNotEmpty() || voice != null || video != null || file.isNotEmpty()
-    }
+    fun hasAttachments(message: ReceiveMessage): Boolean =
+        message.content.let { (val image, val voice, val video, val file) ->
+            image.isNotEmpty() || voice != null || video != null || file.isNotEmpty()
+        }
 
     suspend fun prepare(message: ReceiveMessage): AiResourceMessage = coroutineScope {
         AiRuntime.configure()

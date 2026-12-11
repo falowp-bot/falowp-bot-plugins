@@ -22,7 +22,8 @@ internal class ImageCore(
     feature: ColorFeature,
     similarity: ColorSimilarity,
     png: PngEncoder
-) : RasterRenderer by renderer, ColorFeature by feature, ColorSimilarity by similarity, PngEncoder by png, PreviewDecoder, JpegEncoder {
+) : RasterRenderer by renderer, ColorFeature by feature, ColorSimilarity by similarity, PngEncoder by png,
+    PreviewDecoder, JpegEncoder {
 
     private val logger = System.getLogger(ImageCore::class.java.name)
     private val preview by lazy { select(loadPreview) { fallbackPreview } }

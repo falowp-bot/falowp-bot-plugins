@@ -1,16 +1,15 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
+import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 合并同一会话的已读回执，独立处理失败与重试
  */
-internal class NativeReadReceipts(private val bridge: NativeBridge, scope: CoroutineScope) {
-    private val log = LoggerFactory.getLogger(javaClass)
+internal class NativeReadReceipts(private val bridge: NativeBridge, scope: CoroutineScope) : Log {
     private val pending = linkedSetOf<Peer>()
     private val signal = Channel<Unit>(Channel.CONFLATED)
     private val processing = scope.launch(start = CoroutineStart.LAZY) {
@@ -43,7 +42,7 @@ internal class NativeReadReceipts(private val bridge: NativeBridge, scope: Corou
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
                 if (attempt == 2) {
-                    log.warn("QQNative 自动已读失败，会话 {}：{}", peer.peerUid, error.message)
+                    log().warn("QQNative 自动已读失败，会话 {}：{}", peer.peerUid, error.message)
                 } else {
                     delay(((attempt + 1) * 1000).milliseconds)
                 }

@@ -2,13 +2,12 @@ package com.blr19c.falowp.bot.adapter.qqnative.adapter.capability
 
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeCardMessage
-import com.fasterxml.jackson.annotation.JsonProperty
 import com.blr19c.falowp.bot.system.api.SendMessageChain
 import com.blr19c.falowp.bot.system.json.Json
+import com.fasterxml.jackson.annotation.JsonProperty
+import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.nio.file.Path
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
 import kotlin.reflect.KType
@@ -17,7 +16,8 @@ import kotlin.reflect.full.primaryConstructor
 import kotlin.reflect.full.valueParameters
 import kotlin.reflect.jvm.javaField
 import kotlin.reflect.jvm.javaType
-import tools.jackson.databind.JsonNode
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * 将 Kotlin 参数类型转换为 system 支持的 JSON Schema

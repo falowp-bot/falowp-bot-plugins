@@ -2,12 +2,14 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
+import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
-import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
-import java.nio.file.*
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
-import java.util.UUID
+import java.util.*
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -20,8 +22,7 @@ internal class NativeSession(
     private val onReady: (JsonNode) -> Unit,
     private val beforeOnline: suspend () -> Unit = {},
     private val stop: () -> Unit
-) : AutoCloseable {
-    private val log = LoggerFactory.getLogger(javaClass)
+) : AutoCloseable, Log {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val version = host.s("version")
     private val appid = nativeAppId(version, host.s("arch"))
@@ -39,7 +40,7 @@ internal class NativeSession(
             block()
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            log.error("QQNative 会话失败", error)
+            log().error("QQNative 会话失败", error)
             onStatus(QQNativeStatus(QQNativeSessionPhase.ERROR, "NTQQ 会话失败：${error.message}"))
             stop()
         }
@@ -81,7 +82,7 @@ internal class NativeSession(
                     )
                 ).also { save(it) }
             }
-        log.info(
+        log().info(
             "QQNative 设备记录：{}，原生 GUID 与已保存 GUID 一致={}，宿主名称一致={}",
             if (existingDevice) "复用" else "首次创建",
             nativeGuid == device.s("guid"),
@@ -127,12 +128,12 @@ internal class NativeSession(
             delay(delayMs.milliseconds)
             while (account == null) {
                 try {
-                    log.info("QQNative 显示登录二维码：{}", reason)
+                    log().info("QQNative 显示登录二维码：{}", reason)
                     bridge.invoke("login", "getQRCodePicture")
                     return@launch
                 } catch (error: Exception) {
                     currentCoroutineContext().ensureActive()
-                    log.warn("QQNative 二维码获取失败，稍后重试：{}", error.javaClass.simpleName)
+                    log().warn("QQNative 二维码获取失败，稍后重试：{}", error.javaClass.simpleName)
                     delay(5000.milliseconds)
                 }
             }
@@ -146,7 +147,7 @@ internal class NativeSession(
             val rows = list.list("LocalLoginInfoList").ifEmpty { list.list("localLoginInfoList") }
             val last = device.s("lastAccount")
             val row = if (last.isNotBlank()) rows.firstOrNull { it.s("uin") == last } else rows.singleOrNull()
-            log.info(
+            log().info(
                 "QQNative 登录恢复：列表结果={}，账号记录数={}，目标记录存在={}，允许快速登录={}",
                 list.i("result"), rows.size, row != null, row?.path("isQuickLogin")?.asBoolean(true)
             )
@@ -156,7 +157,7 @@ internal class NativeSession(
                 onStatus(QQNativeStatus(QQNativeSessionPhase.CONNECTING, "正在恢复上次登录的 QQ"))
                 val reply = bridge.invoke("login", "quickLoginWithUin", row.s("uin"))
                 if (reply.i("result") == 0 && reply.path("loginErrorInfo").s("errMsg").isBlank()) return
-                log.warn(
+                log().warn(
                     "QQNative 快速登录失败：result={}，step={}，说明={}",
                     reply.s("result"),
                     reply.path("loginErrorInfo").i("step"),
@@ -165,7 +166,7 @@ internal class NativeSession(
             }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            log.warn("QQNative 自动登录调用异常：{}", error.javaClass.simpleName)
+            log().warn("QQNative 自动登录调用异常：{}", error.javaClass.simpleName)
         }
         requestQr(reason = "自动登录不可用，详见前面的登录恢复诊断")
     }
@@ -183,7 +184,7 @@ internal class NativeSession(
             }
 
             "onLoginFailed" -> if (account == null) {
-                log.warn(
+                log().warn(
                     "QQNative 收到登录失败回调：result={}，step={}",
                     data.s("result"),
                     data.path("loginErrorInfo").i("step")
@@ -304,7 +305,7 @@ internal class NativeSession(
                 break
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
-                log.warn("QQNative 联系人初始化失败，稍后重试：{}", error.javaClass.simpleName)
+                log().warn("QQNative 联系人初始化失败，稍后重试：{}", error.javaClass.simpleName)
                 delay(5000.milliseconds)
             }
         }

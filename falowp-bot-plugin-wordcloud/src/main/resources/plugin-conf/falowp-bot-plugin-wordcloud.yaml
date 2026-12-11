@@ -4,4 +4,16 @@ bot:
       - "com.blr19c.falowp.bot.plugins"
   plugin:
     wordcloud:
+      # 只统计收到的用户消息，不记录机器人发言
       blockWords: |
+      # 待写入队列上限，队列满时丢弃新记录并输出告警
+      queueCapacity: 2000
+      # 保留天数，包含今天；旧版表不自动清理
+      retentionDays: 7
+      # 单条消息最多记录的字符数
+      maxMessageChars: 4000
+      # 单会话单次生成按接收顺序统计的消息和字符上限
+      maxMessages: 20000
+      maxTotalChars: 2000000
+      # 不同词语达到上限后，只继续累计已收录词语
+      maxVocabulary: 20000

@@ -16,7 +16,7 @@ internal fun JsonNode.hasValue(key: String) = has(key) && !path(key).isNull
 internal fun obj(vararg pairs: Pair<String, Any?>) = linkedMapOf(*pairs)
 internal fun binary(bytes: ByteArray) = obj($$"$buffer" to Base64.getEncoder().encodeToString(bytes))
 internal fun JsonNode.binary(): ByteArray = Base64.getDecoder().decode(s($$"$buffer"))
-internal fun nativeMap(vararg pairs: Pair<Any, Any?>) = obj($$"$map" to pairs.map { listOf(it.first, it.second) })
+internal fun nativeMap(vararg pairs: Pair<Any, Any?>) = obj($$"$map" to pairs.map { [key, value] -> listOf(key, value) })
 internal fun JsonNode.mapEntries() = list($$"$map").map { it[0].asString() to it[1] }
 internal fun cat(vararg parts: ByteArray): ByteArray =
     ByteArrayOutputStream().apply { parts.forEach { write(it) } }.toByteArray()

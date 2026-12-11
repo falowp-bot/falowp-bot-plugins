@@ -5,7 +5,7 @@ bot:
   plugin:
     ai:
       #all处理全部消息,mention处理群聊@和私聊
-      #mention_followup群聊和私聊均需真实@,群聊同一用户可在窗口内续聊
+      #mention_followup处理全部私聊,群聊@后同一用户可在窗口内续聊
       messageMode: mention
       #群聊续聊窗口,每次实际交给AI的发言续期,单位秒
       followUpSeconds: 120
@@ -14,7 +14,9 @@ bot:
         enabled: true
         #按模型能力选择输入类型;语音支持WAV/MP3,文件支持PDF和文本
         #视频及其他格式保留附件ID,由外部harness下载处理
-        attachmentTypes: [image, voice, file]
+        #默认由代码提供,避免system合并YAML数组时无法缩小范围
+        #attachmentTypes: [image, voice, file]
+        #配置[]可关闭附件内容输入,仍保留附件描述
       # 在应用配置中填写模型和人设
       # apiKey: 模型服务凭据
       # baseUrl: https://api.openai.com
@@ -30,8 +32,8 @@ bot:
         maxBytes: 5242880
         #从消息登记开始计算,到期不可下载,系统清理任务每秒删除过期副本
         cacheSeconds: 7200
-        #独立下载接口GET /ai/resources/{id},使用接入客户端的Bearer凭据
-        #HTTP或MCP开启即可下载,ID仅在当前进程及缓存有效期内使用
+        #独立下载接口GET /ai/resources/{id},同时提供用户客户端Bearer凭据和X-AI-Invocation
+        #仅允许下载本次消息的附件,调用凭据和附件缓存均须有效
       # capabilities不配置时按消息发送人的真实权限选择能力,空数组表示不使用工具
       access:
         #参与消息插件排序,数值越小越先执行,修改后重启生效
@@ -43,18 +45,46 @@ bot:
         # 仅填写允许的浏览器Origin,无Origin的服务端请求不受此项限制
         allowedOrigins: [ ]
         clients: [ ]
-        # 客户端示例,token使用至少32字符的随机值,与模型apiKey分开配置
-        # - id: local-harness
+        #用户消息调用凭据有效期,单位秒,最长3600秒
+        invocationSeconds: 600
+        #短期保留原始消息上下文,供插件读取附件和引用,不主动下载附件
+        #到期或停用时释放,达到上限后拒绝接纳新凭据
+        maxInvocations: 256
+        #用户客户端示例,token使用至少32字符的独立随机值
+        # - id: chat-harness
+        #   type: USER
         #   token: 替换为独立随机凭据
         #   auth: ADMINISTRATOR
-        #   fullAccess: true
+        #   observeMessages: true
+        #   observeTargets:
+        #     - adapterId: 适配器运行标识
+        #       botId: 机器人账号
+        #       sourceId: 接收群号或用户账号
+        #USER的auth是上限,实际权限取消息发送人权限与该上限的较小值
+        #USER只允许操作触发消息所在会话,不能从请求参数指定用户或切换目标
+        #SSE消息提供invocationId,HTTP和MCP后续请求使用X-AI-Invocation请求头传入
+        #回复使用system.bot.sendReply,支持文字、图片、语音等消息链,配置能力白名单时须包含此能力
+        #input示例:{messages: [[{type: TEXT, value: 回复内容}]]},成功返回{completed: true}
+        #sendReply成功后本轮已回复,harness无需再次生成回复
+        #消息插件注册后自动成为工具,按插件原有权限调用,AI自身的消息入口不会开放
+        #消息插件返回replyByPlugin=true时由插件负责回复,harness应结束本轮,避免重复回复
+        #工具ID跟随系统注册生命周期,重启后重新获取工具目录,不要缓存旧ID
+        #用户客户端订阅SSE时不要携带X-AI-Invocation,每条消息使用自己的凭据
+        #MCP客户端须支持按工具请求设置该请求头,否则请使用HTTP接入
+        #消息订阅通过HTTP的/ai/events提供,使用MCP处理用户消息时也要开启http.enabled
+        #服务客户端示例,仅交给受信任的自主控制端,不要与用户聊天harness共用
+        # - id: autonomous-agent
+        #   type: SERVICE
+        #   token: 替换为另一份独立随机凭据
+        #   auth: ADMINISTRATOR
         #   observeSystem: true
-        #   observeMessages: false
-        #   observeTargets: []
-        #   defaultTarget:
-        #     adapterId: 适配器运行标识
-        #     botId: 机器人账号
-        #     sourceId: 接收人或群号
-        # fullAccess为false时只开放capabilities列表内且符合auth权限的能力
-        # HTTP: /ai/capabilities、/ai/executions、/ai/events
-        # MCP: /ai/mcp,使用Streamable HTTP和Bearer凭据
+        #SERVICE不订阅用户消息,不接受X-AI-Invocation
+        #capabilities不配置或null表示按权限开放能力,[]表示不开放能力
+        #allowedTargets不配置或null表示不增加目标限制,[]表示不允许操作机器人目标
+        #SERVICE可配置defaultTarget,也可在请求中传target,两者均受allowedTargets限制
+        #USER还须满足observeTargets及触发消息目标限制,observeTargets不能省略或为空
+        #客户端配置通过system配置能力管理,不再提供ai.access.client.*能力
+        #HTTP: /ai/access、/ai/capabilities、/ai/executions、/ai/events
+        #MCP: /ai/mcp,使用Streamable HTTP和Bearer凭据
+        #2025-06-18及后续协议提供outputSchema,能力结果位于structuredContent.result
+        #content同时返回相同结构的JSON文本,失败时isError=true

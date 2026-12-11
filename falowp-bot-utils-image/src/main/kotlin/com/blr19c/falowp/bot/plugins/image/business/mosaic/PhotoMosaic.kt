@@ -100,6 +100,7 @@ internal class PhotoMosaic(private val core: ImageCore) {
         fun render(size: Int): MosaicFrame {
             fun dimension(length: Int, cells: Int) =
                 maxOf(cells, ((length.toLong() * maxOf(rows, cols) * size + longest / 2) / longest).toInt())
+
             val w = dimension(target.width, cols)
             val h = dimension(target.height, rows)
             val result = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
@@ -131,7 +132,13 @@ internal class PhotoMosaic(private val core: ImageCore) {
                         val small = cache.getOrPut(i) {
                             when (original) {
                                 is MosaicOriginal.Image -> core.coverSquare(original.image, size)
-                                is MosaicOriginal.File -> requireNotNull(core.readPreview(original.path, size, square = true)?.image)
+                                is MosaicOriginal.File -> requireNotNull(
+                                    core.readPreview(
+                                        original.path,
+                                        size,
+                                        square = true
+                                    )?.image
+                                )
                             }
                         }
                         if (archive) {

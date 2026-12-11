@@ -1,12 +1,12 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeOutgoingPart
+import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.nio.file.*
@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * 准备发送媒体并解析接收媒体，负责缓存、下载和视频缩略图回退
  */
-internal class NativeMedia(private val bridge: NativeBridge, private val configuration: JsonNode) {
+internal class NativeMedia(private val bridge: NativeBridge, private val configuration: JsonNode) : Log {
     private val toolLock = Mutex()
     private var installed = false
     private val downloads = ConcurrentHashMap<String, CompletableDeferred<JsonNode>>()
@@ -308,7 +308,7 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
         }
     } catch (error: Exception) {
         if (error is CancellationException) throw error
-        LoggerFactory.getLogger(javaClass).warn("QQ 视频缩略图不可用，保留视频正文：{}", error.javaClass.simpleName)
+        log().warn("QQ 视频缩略图不可用，保留视频正文：{}", error.javaClass.simpleName)
         null
     }
 
