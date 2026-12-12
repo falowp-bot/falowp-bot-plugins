@@ -33,7 +33,7 @@ internal class NativeQzoneWeb(private val web: ExtensionWeb) {
                 "https://h5.qzone.qq.com/http2rpc/gotrpc/v1/trpc.qzone.${route.service}/${route.method}?g_tk=$gtk"
             )
         ).timeout(Duration.ofSeconds(30))
-            .header("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
+            .header("Cookie", cookies.entries.joinToString("; ") { [key, value] -> "$key=$value" })
             .header("Content-Type", "application/json")
             .header("Accept", "application/json")
             .header("Origin", "https://h5.qzone.qq.com")
@@ -79,11 +79,12 @@ internal class NativeQzoneWeb(private val web: ExtensionWeb) {
             values["p_skey"] = cookies["p_skey"].orEmpty()
             values["url"] = route.url + "?g_tk=$gtk"
         }
-        val form =
-            values.entries.joinToString("&") { "${ExtensionWeb.encode(it.key)}=${ExtensionWeb.encode(it.value)}" }
+        val form = values.entries.joinToString("&") { [key, value] ->
+            "${ExtensionWeb.encode(key)}=${ExtensionWeb.encode(value)}"
+        }
         val url = route.url + "?g_tk=$gtk" + if (route.write) "" else "&$form"
         val builder = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(30))
-            .header("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
+            .header("Cookie", cookies.entries.joinToString("; ") { [key, value] -> "$key=$value" })
             .header("Origin", "https://user.qzone.qq.com")
             .header("Referer", parameters["qzreferrer"] ?: "https://user.qzone.qq.com/")
         if (route.write) builder.header("Content-Type", "application/x-www-form-urlencoded")

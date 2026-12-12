@@ -80,7 +80,7 @@ class KtorCioAsyncHttpClient private constructor(defaults: AttributeMap) : SdkAs
                     SdkHttpResponse.builder()
                         .statusCode(response.status.value)
                         .statusText(response.status.description)
-                        .headers(response.headers.entries().associate { it.key to it.value })
+                        .headers(response.headers.entries().associate { [key, value] -> key to value })
                         .build()
                 )
                 val length = if (http.method().name == "HEAD" || response.status.value in setOf(204, 304)) null

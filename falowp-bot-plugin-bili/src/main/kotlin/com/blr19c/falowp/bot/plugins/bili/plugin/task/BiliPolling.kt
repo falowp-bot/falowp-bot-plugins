@@ -68,8 +68,13 @@ internal class BiliPolling(
         var offset = ""
         repeat(config.maxPages) {
             val [items, next, more] = client.dynamic.page(DynamicPageRequest(author.uid, offset))
-            fresh.addAll(items.filter { it.id !in author.seen && it.publishedAt >= author.dynamicSince })
-            if (!more || items.any { !it.pinned && (it.id in author.seen || it.publishedAt in 1 until author.dynamicSince) }) {
+            items.filterTo(fresh) { (val id, val publishedAt) ->
+                id !in author.seen && publishedAt >= author.dynamicSince
+            }
+            val reachedBaseline = items.any { (val id, val publishedAt, val pinned) ->
+                !pinned && (id in author.seen || publishedAt in 1 until author.dynamicSince)
+            }
+            if (!more || reachedBaseline) {
                 return fresh.distinctBy { it.id }.sortedBy { it.publishedAt }
             }
             check(next.isNotBlank() && next != offset) { "B站动态分页游标无效" }
@@ -84,8 +89,9 @@ internal class BiliPolling(
         val notify = items.filterNot { it.type.startsWith("DYNAMIC_TYPE_LIVE") }
         val deliveries = notify.flatMap { item ->
             val card = BiliCards.dynamic(item)
-            author.subscriptions.filter { it.dynamic && it.dynamicSince <= item.publishedAt }.map {
-                BiliDelivery(author.uid, it.target, DeliveryType.DYNAMIC, card)
+            author.subscriptions.mapNotNull { (val target, val dynamic, val dynamicSince) ->
+                if (!dynamic || dynamicSince > item.publishedAt) return@mapNotNull null
+                BiliDelivery(author.uid, target, DeliveryType.DYNAMIC, card)
             }
         }
         val next = author.copy(

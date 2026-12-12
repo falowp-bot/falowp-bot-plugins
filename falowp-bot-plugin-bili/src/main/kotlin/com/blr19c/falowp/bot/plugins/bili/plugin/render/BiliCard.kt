@@ -43,7 +43,9 @@ internal object BiliCards {
             is DynamicContent.Live -> listOf(content.cover)
             else -> emptyList()
         }
-        val original = item.original?.let { "@${it.author?.name ?: "原作者"}  ${text(it.content).take(240)}" }
+        val original = item.original?.let { (val author, val originalContent = content) ->
+            "@${author?.name ?: "原作者"}  ${text(originalContent).take(240)}"
+        }
         return BiliCard(
             "动态更新", item.author?.name.orEmpty(), title, text(content).take(1800), item.url,
             item.publishedAt.takeIf { it > 0 } ?: (System.currentTimeMillis() / 1000),

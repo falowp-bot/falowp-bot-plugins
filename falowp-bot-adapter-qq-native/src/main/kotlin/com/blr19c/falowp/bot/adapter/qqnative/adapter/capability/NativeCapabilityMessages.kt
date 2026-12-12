@@ -34,7 +34,7 @@ internal object NativeCapabilityMessages {
             .associateWith { mapOf<String, Any>("type" to "string") }.toMutableMap()
         fields["type"] = mapOf(
             "type" to "string", "enum" to descriptions.keys.toList(),
-            "description" to descriptions.entries.joinToString("；") { "${it.key}：${it.value}" })
+            "description" to descriptions.entries.joinToString("；") { [key, value] -> "$key：$value" })
         fields["packageId"] = mapOf("type" to "integer")
         fields["result"] = mapOf("type" to "integer")
         fields["json"] = mapOf("type" to "object")

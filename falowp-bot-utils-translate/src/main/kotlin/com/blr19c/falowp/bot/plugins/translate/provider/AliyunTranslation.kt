@@ -39,7 +39,9 @@ internal class AliyunTranslation(private val config: TranslationSourceConfig, pr
         )
         if (config.securityToken.isNotBlank()) headers["x-acs-security-token"] = config.securityToken
         val signedHeaders = headers.keys.joinToString(";")
-        val canonicalHeaders = headers.entries.joinToString("") { "${it.key}:${it.value.trim()}\n" }
+        val canonicalHeaders = headers.entries.joinToString("") { [key, value] ->
+            "$key:${value.trim()}\n"
+        }
         val canonicalRequest = "POST\n${uri.rawPath.ifEmpty { "/" }}\n\n$canonicalHeaders\n$signedHeaders\n$payloadHash"
         val mac = Mac.getInstance("HmacSHA256")
             .apply { init(SecretKeySpec(config.secret.toByteArray(Charsets.UTF_8), "HmacSHA256")) }

@@ -41,9 +41,9 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
     message(Regex("^查看[bB]站订阅$")) {
         handle {
             val selected = target()
-            val entries = service.store.authors().mapNotNull { author ->
-                val subscription = author.subscriptions.find { it.target == selected } ?: return@mapNotNull null
-                "${author.name} · ${author.uid} · ${label(subscription.dynamic, subscription.live)}"
+            val entries = service.store.authors().mapNotNull { (val uid, val name, val subscriptions) ->
+                (val dynamic, val live) = subscriptions.find { it.target == selected } ?: return@mapNotNull null
+                "$name · $uid · ${label(dynamic, live)}"
             }
             if (entries.isEmpty()) sendReply("当前没有B站订阅\n发送「B站订阅 UID」添加")
             else sendReply(entries.joinToString("\n", prefix = "当前B站订阅 · ${entries.size}\n"))

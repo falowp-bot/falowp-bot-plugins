@@ -62,13 +62,13 @@ internal class BiliStore(private val databaseName: String?) {
             if (!save(previous, author)) return@transaction false
             if (deliveries.isNotEmpty()) {
                 check(Deliveries.selectAll().count() + deliveries.size <= limit) { "B站待投递队列已满" }
-                Deliveries.batchInsert(deliveries) { delivery ->
-                    this[Deliveries.id] = delivery.id
-                    this[Deliveries.uid] = delivery.uid
-                    this[Deliveries.recipient] = Json.toJsonString(delivery.target)
-                    this[Deliveries.kind] = delivery.type
-                    this[Deliveries.card] = Json.toJsonString(delivery.card)
-                    this[Deliveries.created] = delivery.createdAt
+                Deliveries.batchInsert(deliveries) { (val uid, val target, val type, val card, val id, val createdAt) ->
+                    this[Deliveries.id] = id
+                    this[Deliveries.uid] = uid
+                    this[Deliveries.recipient] = Json.toJsonString(target)
+                    this[Deliveries.kind] = type
+                    this[Deliveries.card] = Json.toJsonString(card)
+                    this[Deliveries.created] = createdAt
                 }
             }
             true

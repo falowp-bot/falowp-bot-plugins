@@ -280,7 +280,7 @@ internal class NativeExtensions(
                 val cookies = web.cookies(args.s("domain"))
                 j(
                     obj(
-                        "cookies" to cookies.entries.joinToString("; ") { "${it.key}=${it.value}" },
+                        "cookies" to cookies.entries.joinToString("; ") { [key, value] -> "$key=$value" },
                         "bkn" to ExtensionWeb.csrf(args.s("domain"), cookies).toString()
                     )
                 )

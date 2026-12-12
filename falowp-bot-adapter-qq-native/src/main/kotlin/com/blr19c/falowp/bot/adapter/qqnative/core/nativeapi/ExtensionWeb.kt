@@ -56,7 +56,7 @@ internal class ExtensionWeb(private val bridge: NativeBridge, private val self: 
         cookies: Map<String, String>
     ): JsonNode = withContext(Dispatchers.IO) {
         val builder = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(60))
-            .header("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
+            .header("Cookie", cookies.entries.joinToString("; ") { [key, value] -> "$key=$value" })
         if (body == null) builder.GET() else builder.header("Content-Type", contentType)
             .POST(HttpRequest.BodyPublishers.ofByteArray(body))
         val result = http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray())
