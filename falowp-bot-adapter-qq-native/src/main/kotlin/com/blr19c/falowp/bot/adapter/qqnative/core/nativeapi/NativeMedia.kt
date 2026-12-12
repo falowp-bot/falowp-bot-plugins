@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import tools.jackson.databind.JsonNode
+import java.io.IOException
 import java.net.URI
 import java.nio.file.*
 import java.util.UUID
@@ -60,6 +61,30 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
             "-protocol_whitelist",
             "file,pipe",
             *args
+        )
+    }
+
+    private suspend fun prepareVoice(source: Path, file: Path): Int {
+        SilkVoice.copy(source, file)?.let { return it }
+
+        val pcm = file.resolveSibling("voice.pcm")
+        ffmpeg(
+            "-i", source.toString(), "-vn", "-ac", "1", "-ar", SilkVoice.SAMPLE_RATE.toString(),
+            "-f", "s16le", pcm.toString()
+        )
+        try {
+            return SilkVoice.encode(pcm, file)
+        } catch (error: LinkageError) {
+            log().warn("QQNative 无法加载 SILK 编码器，回退到 AMR", error)
+        } catch (error: IOException) {
+            log().warn("QQNative SILK 编码失败，回退到 AMR", error)
+        }
+
+        return duration(
+            ffmpeg(
+                "-y", "-i", source.toString(), "-vn", "-ac", "1", "-ar", "8000",
+                "-c:a", "libopencore_amrnb", "-b:a", "12.2k", file.toString()
+            )
         )
     }
 
@@ -138,27 +163,15 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
         try {
             if (part is QQNativeOutgoingPart.Voice) {
                 val file = temp.resolve("voice.amr")
-                val output = ffmpeg(
-                    "-i",
-                    path.toString(),
-                    "-vn",
-                    "-ac",
-                    "1",
-                    "-ar",
-                    "8000",
-                    "-c:a",
-                    "libopencore_amrnb",
-                    "-b:a",
-                    "12.2k",
-                    file.toString()
-                )
+                val seconds = prepareVoice(path, file)
+                // NTQQ 的语音缓存沿用 .amr 文件名，SILK 由文件头识别
                 val meta = store(file, 4, ".amr")
                 return@withContext j(
                     obj(
                         "elementType" to 4,
                         "elementId" to "",
                         "pttElement" to (mapper.convertValue(meta, Map::class.java) + obj(
-                            "duration" to duration(output),
+                            "duration" to seconds,
                             "formatType" to 1,
                             "voiceType" to 1,
                             "voiceChangeType" to 0,
