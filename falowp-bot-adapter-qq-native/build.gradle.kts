@@ -9,6 +9,8 @@ dependencies {
     compileOnly(project(":falowp-bot-utils-db"))
     implementation("org.jetbrains.exposed:exposed-jdbc:1.6.1")
     implementation("org.xerial:sqlite-jdbc:3.54.1.0")
+    implementation("io.github.kasukusakura:silk-codec:0.0.5")
+    testImplementation(kotlin("test-junit"))
 }
 
 val ui = layout.projectDirectory.dir("ui")
