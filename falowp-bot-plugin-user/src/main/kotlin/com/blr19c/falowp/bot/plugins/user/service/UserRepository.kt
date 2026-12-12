@@ -1,52 +1,19 @@
 package com.blr19c.falowp.bot.plugins.user.service
 
-import com.blr19c.falowp.bot.plugins.db.suspendMultiTransaction
 import com.blr19c.falowp.bot.plugins.user.database.ConversationUserTable
+import com.blr19c.falowp.bot.plugins.user.database.UserDatabase.transaction
 import com.blr19c.falowp.bot.plugins.user.database.UserTable
 import com.blr19c.falowp.bot.plugins.user.model.*
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import java.util.*
 
 /**
- * 用户资料持久化，业务写入与首次建表使用独立事务
+ * 用户基础资料及会话成员的查询和维护
  */
-internal class UserRepository {
-
-    private val initialization = Mutex()
-    private var initialized = false
-
-    /**
-     * 首次使用时初始化用户表和会话用户表
-     */
-    private suspend fun initialize() {
-        initialization.withLock {
-            if (initialized) return
-            rawTransaction {
-                SchemaUtils.create(UserTable, ConversationUserTable)
-            }
-            initialized = true
-        }
-    }
-
-    /**
-     * 使用插件管理的数据源执行协程事务
-     */
-    private suspend fun <T> rawTransaction(block: suspend JdbcTransaction.() -> T): T {
-        return suspendMultiTransaction(statement = block)
-    }
-
-    /**
-     * 在表初始化完成后执行数据库操作
-     */
-    private suspend fun <T> transaction(block: suspend JdbcTransaction.() -> T): T {
-        initialize()
-        return rawTransaction(block)
-    }
+internal object UserRepository {
 
     /**
      * 根据平台身份查询用户
@@ -131,17 +98,18 @@ internal class UserRepository {
     /**
      * 原子保存用户及会话用户快照，空资料不覆盖已有值，较旧消息不回退最近资料
      */
-    suspend fun observe(observation: UserObservation): ConversationUser = transaction {
+    suspend fun observe(observation: UserObservation): Unit = transaction {
         maxAttempts = 3
-        val time = observation.time
-        val identity = observation.identity
-        val current = UserTable.selectAll().where { UserTable.identityKey eq identity.key() }
+        (val identity, val conversation, val time) = observation
+        val identityKey = identity.key()
+        val conversationKey = conversation.key()
+        val current = UserTable.select(UserTable.id, UserTable.lastActive).where { UserTable.identityKey eq identityKey }
             .forUpdate().singleOrNull()
         val id = current?.get(UserTable.id) ?: UUID.randomUUID().toString()
         if (current == null) {
             UserTable.insert {
                 it[UserTable.id] = id
-                it[identityKey] = identity.key()
+                it[UserTable.identityKey] = identityKey
                 it[adapterId] = identity.adapterId
                 it[platformUserId] = identity.platformUserId
                 it[nickname] = observation.nickname
@@ -156,13 +124,12 @@ internal class UserRepository {
                 it[lastActive] = time
             }
         }
-        val conversation = observation.conversation
-        val previous = ConversationUserTable.selectAll().where {
-            (ConversationUserTable.conversationKey eq conversation.key()) and (ConversationUserTable.userId eq id)
-        }.forUpdate().singleOrNull()
+        val member = (ConversationUserTable.conversationKey eq conversationKey) and (ConversationUserTable.userId eq id)
+        val previous = ConversationUserTable.select(ConversationUserTable.lastActive).where { member }
+            .forUpdate().singleOrNull()
         if (previous == null) {
             ConversationUserTable.insert {
-                it[conversationKey] = conversation.key()
+                it[ConversationUserTable.conversationKey] = conversationKey
                 it[userId] = id
                 it[adapterId] = conversation.adapterId
                 it[botId] = conversation.botId
@@ -174,15 +141,12 @@ internal class UserRepository {
                 it[lastActive] = time
             }
         } else if (time >= previous[ConversationUserTable.lastActive]) {
-            ConversationUserTable.update({ (ConversationUserTable.conversationKey eq conversation.key()) and (ConversationUserTable.userId eq id) }) {
+            ConversationUserTable.update({ member }) {
                 if (observation.nickname.isNotBlank()) it[nickname] = observation.nickname
                 it[observedRole] = observation.role.name
                 it[lastActive] = time
             }
         }
-        (ConversationUserTable innerJoin UserTable).selectAll().where {
-            (ConversationUserTable.conversationKey eq conversation.key()) and (ConversationUserTable.userId eq id)
-        }.single().let(::conversationUser)
     }
 
     /**

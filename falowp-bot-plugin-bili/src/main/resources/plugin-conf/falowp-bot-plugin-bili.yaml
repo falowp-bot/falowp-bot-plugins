@@ -2,3 +2,23 @@ bot:
   system:
     pluginPackage:
       - "com.blr19c.falowp.bot.plugins"
+  plugin:
+    bili:
+      # false为仅API模式,不注册消息/定时任务,不访问插件数据表
+      enabled: true
+      # 默认使用主数据源,可指定bot.plugin.db中的名称
+      # databaseName: "main"
+      # 登录会话与独立API的default会话隔离
+      sessionId: "plugin"
+      dynamicEnabled: true
+      liveEnabled: true
+      summaryEnabled: true
+      # 本地数据卡片,关闭或生成失败时使用文字
+      cardEnabled: true
+      pollSeconds: 60
+      deliverySeconds: 15
+      # 每个UP每轮最多读取的动态页数,超过上限不会提前提交进度
+      maxPages: 5
+      maxAttempts: 5
+      maxPending: 10000
+      retentionDays: 30

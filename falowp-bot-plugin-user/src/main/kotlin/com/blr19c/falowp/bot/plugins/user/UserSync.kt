@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.plugins.user
 
 import com.blr19c.falowp.bot.plugins.user.service.UserObservation
+import com.blr19c.falowp.bot.plugins.user.service.UserRepository
 import com.blr19c.falowp.bot.plugins.user.service.UserSynchronizer
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.listener.hooks.ReceiveMessageHook
@@ -15,6 +16,7 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * 根据消息发送者同步用户资料及会话活跃时间
  */
+@Suppress("unused")
 @Plugin(name = "用户资料", hidden = true)
 class UserSync : PluginLifecycle, Log {
 
@@ -56,7 +58,7 @@ class UserSync : PluginLifecycle, Log {
         val capacity = pluginConfigProperty("syncCacheCapacity") { "10000" }.toInt()
         require(seconds in 1..3600 && capacity in 100..100000) { "用户同步配置超出允许范围" }
         return UserSynchronizer(
-            save = { Users.repository.observe(it) },
+            save = UserRepository::observe,
             intervalNanos = seconds * 1_000_000_000,
             capacity = capacity
         )

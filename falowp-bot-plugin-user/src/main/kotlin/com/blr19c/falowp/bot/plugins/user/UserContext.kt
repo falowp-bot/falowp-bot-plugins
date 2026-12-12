@@ -20,6 +20,7 @@ suspend fun BotApi.user(): User? {
 /**
  * 查询当前发送者在当前会话中的已保存资料
  */
+@Suppress("unused")
 suspend fun BotApi.conversationUser(): ConversationUser? {
     val identity = receiveMessage.userIdentityOrNull() ?: return null
     val conversation = receiveMessage.userConversationOrNull() ?: return null

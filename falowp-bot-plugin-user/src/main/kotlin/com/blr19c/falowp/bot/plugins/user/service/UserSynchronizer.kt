@@ -32,11 +32,10 @@ internal class UserSynchronizer(
         lock.withLock {
             val now = System.nanoTime()
             val previous = synchronized(cache) { cache[key] }
-            if (previous != null && now - previous.savedAt < intervalNanos && unchanged(
-                    previous.observation,
-                    observation
-                )
-            ) return
+            if (previous != null) {
+                if (observation.time < previous.observation.time) return
+                if (now - previous.savedAt < intervalNanos && unchanged(previous.observation, observation)) return
+            }
             save(observation)
             val merged = observation.copy(
                 nickname = observation.nickname.ifBlank { previous?.observation?.nickname.orEmpty() },

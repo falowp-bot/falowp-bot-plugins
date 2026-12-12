@@ -219,8 +219,10 @@ internal class NativeQzoneAlbums(
         }
 
         "qzone_post_delete" -> {
-            (val userId, val id) = postRef(args); owner(userId)
-            request(QzoneCgiRoute.DELETE, base() + mapOf("tid" to id, "code_version" to "1")); j(null)
+            (val userId, val id) = postRef(args)
+            owner(userId)
+            val _ = request(QzoneCgiRoute.DELETE, base() + mapOf("tid" to id, "code_version" to "1"))
+            j(null)
         }
 
         "qzone_albums" -> {
@@ -335,17 +337,23 @@ internal class NativeQzoneAlbums(
         }
 
         "qzone_album_delete" -> {
-            (val userId, val id) = albumRef(args); owner(userId)
-            request(QzoneCgiRoute.DELETE_ALBUM, base() + mapOf("hostUin" to self, "topicId" to id)); j(null)
+            (val userId, val id) = albumRef(args)
+            owner(userId)
+            val _ = request(QzoneCgiRoute.DELETE_ALBUM, base() + mapOf("hostUin" to self, "topicId" to id))
+            j(null)
         }
 
         "qzone_photo_delete" -> {
             (val album, val id) = Json.convertValue<QQNativeQzonePhotoReference>(args.path("photo"))
-            account(album.accountId); owner(album.userId); identity(album.id); identity(id)
-            request(
+            account(album.accountId)
+            owner(album.userId)
+            identity(album.id)
+            identity(id)
+            val _ = request(
                 QzoneCgiRoute.DELETE_PHOTO,
                 base() + mapOf("hostUin" to self, "topicId" to album.id, "lloc" to id)
-            ); j(null)
+            )
+            j(null)
         }
 
         else -> error("未知空间相册或说说操作")

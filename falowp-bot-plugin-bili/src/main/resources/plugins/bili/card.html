@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https://*.hdslb.com">
+    <title>B站订阅消息</title>
+    <style>
+        * { box-sizing: border-box }
+        body {
+            margin: 0;
+            background: #f7f8fc;
+            color: #202639;
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            overflow-wrap: anywhere;
+        }
+        #card {
+            width: 720px;
+            padding: 32px;
+            background: linear-gradient(145deg, #fff2f6, #f5f7fc 32%, #f2f6fe);
+        }
+        header, footer, .author { display: flex; align-items: center; gap: 14px }
+        header, footer { justify-content: space-between }
+        #label {
+            color: #b12f5e;
+            background: #ffe1eb;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 30px;
+            padding: 8px 16px;
+        }
+        #avatar {
+            width: 54px;
+            height: 54px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: #fff;
+            color: #d74375;
+            font-size: 25px;
+            font-weight: 700;
+            display: grid;
+            place-items: center;
+        }
+        #author { font-size: 21px; font-weight: 650; max-width: 400px }
+        #time { color: #757f94; font-size: 14px; margin-top: 4px }
+        section {
+            margin: 23px 0;
+            padding: 26px;
+            border-radius: 20px;
+            border: 1px solid #e6e9f1;
+            background: white;
+        }
+        #title { font-size: 27px; line-height: 1.45; margin: 0 }
+        #body { margin-top: 14px; font-size: 19px; line-height: 1.75; white-space: pre-wrap; color: #485268 }
+        #pictures { display: flex; gap: 8px; margin-top: 18px }
+        #pictures img { min-width: 0; flex: 1; aspect-ratio: 1; object-fit: cover; border-radius: 12px }
+        #pictures img:only-child { aspect-ratio: auto; max-height: 375px; object-fit: contain }
+        #details { margin-top: 18px; display: grid; gap: 8px }
+        #details > div {
+            padding: 12px 14px;
+            background: #f5f7fc;
+            border-radius: 9px;
+            color: #475876;
+            font-size: 16px;
+            line-height: 1.6;
+            font-variant-numeric: tabular-nums;
+        }
+        #body:empty, #pictures:empty, #details:empty { display: none }
+        footer { font-size: 14px; color: #727e94 }
+        footer strong { color: #c33f6f; letter-spacing: 2px }
+    </style>
+</head>
+<body>
+<article id="card">
+    <header>
+        <div class="author">
+            <div id="avatar"></div>
+            <div>
+                <div id="author"></div>
+                <div id="time"></div>
+            </div>
+        </div>
+        <div id="label"></div>
+    </header>
+    <section>
+        <h1 id="title"></h1>
+        <div id="body"></div>
+        <div id="pictures"></div>
+        <div id="details"></div>
+    </section>
+    <footer><strong>BILIBILI</strong><span id="url"></span></footer>
+</article>
+</body>
+</html>
