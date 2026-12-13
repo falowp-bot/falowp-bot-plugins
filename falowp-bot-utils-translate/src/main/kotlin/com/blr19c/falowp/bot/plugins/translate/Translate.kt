@@ -2,6 +2,7 @@
 
 package com.blr19c.falowp.bot.plugins.translate
 
+import com.blr19c.falowp.bot.plugins.translate.capability.TranslateCapabilities
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 import com.blr19c.falowp.bot.system.plugin.PluginUtils
 
@@ -10,7 +11,7 @@ import com.blr19c.falowp.bot.system.plugin.PluginUtils
  * 配置路径:bot.plugin.translate
  */
 @PluginUtils
-object Translate : PluginLifecycle {
+object Translate : TranslateCapabilities(), PluginLifecycle {
     private val lock = Any()
     private var enabled = true
     private var client: TranslationClient? = null

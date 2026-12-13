@@ -4,6 +4,7 @@ import com.blr19c.falowp.bot.plugins.user.model.ConversationUser
 import com.blr19c.falowp.bot.plugins.user.model.User
 import com.blr19c.falowp.bot.plugins.user.model.UserConversation
 import com.blr19c.falowp.bot.plugins.user.model.UserIdentity
+import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
@@ -20,7 +21,6 @@ suspend fun BotApi.user(): User? {
 /**
  * 查询当前发送者在当前会话中的已保存资料
  */
-@Suppress("unused")
 suspend fun BotApi.conversationUser(): ConversationUser? {
     val identity = receiveMessage.userIdentityOrNull() ?: return null
     val conversation = receiveMessage.userConversationOrNull() ?: return null
@@ -42,4 +42,14 @@ internal fun ReceiveMessage.userConversationOrNull(): UserConversation? {
     if (source.type != SourceTypeEnum.GROUP && source.type != SourceTypeEnum.PRIVATE) return null
     if (listOf(adapter.id, self.id, source.id).any { it.isBlank() || it.length > 128 }) return null
     return UserConversation(adapter.id, self.id, source.type, source.id)
+}
+
+/**
+ * 消息分发、事件和能力执行使用同一份会话禁用记录
+ */
+internal suspend fun ReceiveMessage.isBanned(): Boolean {
+    if (sender.id == self.id || sender.auth == ApiAuth.ADMINISTRATOR) return false
+    val identity = userIdentityOrNull() ?: return false
+    val conversation = userConversationOrNull() ?: return false
+    return Users.isBanned(identity, conversation)
 }

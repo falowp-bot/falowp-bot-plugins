@@ -1,9 +1,28 @@
 package com.blr19c.falowp.bot.plugins.bili.plugin.subscription
 
 import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCard
+import com.blr19c.falowp.bot.system.adapter.AdapterApplication
+import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.BotTarget
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
 import java.util.UUID
+
+/**
+ * 从当前会话定位唯一机器人账号,不猜测跨适配器目标
+ */
+internal fun BotApi.target(): SubscriptionTarget {
+    (val source, val self, val adapter) = receiveMessage
+    val candidates = AdapterApplication.botInfos().filter {
+        it["botId"] == self.id && adapter.id in setOf(it["adapterId"], it["messageAdapterId"])
+    }
+    require(candidates.size == 1) { "无法确定机器人账号" }
+    return SubscriptionTarget(
+        candidates.single().getValue("adapterId"),
+        self.id,
+        source.id,
+        source.type
+    )
+}
 
 /**
  * 订阅目标,同时区分适配器、账号、会话类型和会话ID

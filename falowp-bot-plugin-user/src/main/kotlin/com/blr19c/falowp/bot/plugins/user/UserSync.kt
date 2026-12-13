@@ -16,7 +16,6 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * 根据消息发送者同步用户资料及会话活跃时间
  */
-@Suppress("unused")
 @Plugin(name = "用户资料", hidden = true)
 class UserSync : PluginLifecycle, Log {
 

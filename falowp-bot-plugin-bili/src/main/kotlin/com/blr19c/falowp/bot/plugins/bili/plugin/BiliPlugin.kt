@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.plugins.bili.plugin
 
+import com.blr19c.falowp.bot.plugins.bili.capability.biliCapabilities
 import com.blr19c.falowp.bot.plugins.bili.plugin.message.biliMessages
 import com.blr19c.falowp.bot.plugins.bili.plugin.task.biliTasks
 import com.blr19c.falowp.bot.system.plugin.Plugin
@@ -31,7 +32,7 @@ class BiliPlugin : PluginLifecycle {
         val created = BiliRuntime(config)
         try {
             runtime = created
-            registrations = biliMessages(created) + biliTasks(created)
+            registrations = biliMessages(created) + biliTasks(created) + biliCapabilities(created)
             registrations.forEach { it.register() }
         } catch (ex: Throwable) {
             registrations.forEach { registration ->

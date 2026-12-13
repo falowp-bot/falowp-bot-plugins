@@ -33,6 +33,8 @@ import java.util.concurrent.Executors
  */
 class S3Client(private val config: S3Config) : S3Storage, Closeable {
 
+    internal val temporaryPrefix = config.temporaryPrefix.trimEnd('/') + "/"
+
     override val defaultBucket: String
         get() = config.bucket
 
@@ -297,7 +299,7 @@ class S3Client(private val config: S3Config) : S3Storage, Closeable {
     override suspend fun configureTemporaryCleanup(retentionDays: Int) {
         checkOpen()
         require(retentionDays > 0) { "临时对象保留天数必须大于0" }
-        val prefix = config.temporaryPrefix.trimEnd('/') + "/"
+        val prefix = temporaryPrefix
         val ruleId = "falowp-bot-temporary-" + UUID.nameUUIDFromBytes(prefix.toByteArray(Charsets.UTF_8))
         val rule = LifecycleRule.builder()
             .id(ruleId)
@@ -328,7 +330,7 @@ class S3Client(private val config: S3Config) : S3Storage, Closeable {
     override fun temporaryKey(suffix: String): String {
         checkOpen()
         require(!suffix.contains('/') && !suffix.contains('\\')) { "临时对象后缀不能包含路径" }
-        return config.temporaryPrefix.trimEnd('/') + "/" + UUID.randomUUID() + suffix
+        return temporaryPrefix + UUID.randomUUID() + suffix
     }
 
     /**

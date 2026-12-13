@@ -168,7 +168,7 @@ class SubmissionDraft internal constructor(
 
     suspend fun submit(): SubmissionResult = api.withAccount(account) { api.submit(preview()) }
 
-    private fun snapshot() = SubmissionRequest(
+    internal fun snapshot() = SubmissionRequest(
         title = title, tid = tid, tags = tags.toList(), videos = videos.toList(), description = description,
         cover = cover, cover43 = cover43, copyright = copyright, source = source, humanTypeId = humanTypeId,
         publishAt = publishAt, onlySelf = onlySelf, dynamic = dynamic, topicId = topicId, missionId = missionId,

@@ -4,6 +4,16 @@ import com.blr19c.falowp.bot.plugins.bili.api.client.BiliApiException
 import com.blr19c.falowp.bot.plugins.bili.api.client.BiliErrorKind
 import io.ktor.http.*
 import io.ktor.util.date.GMTDate
+import kotlinx.coroutines.currentCoroutineContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * 公开查询只使用设备标识,并发请求不会切换或覆盖登录会话
+ */
+internal class GuestRequest : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<GuestRequest>
+}
 
 /**
  * 按域名、路径和过期时间管理Cookie
@@ -12,7 +22,13 @@ internal class BiliCookies(private val store: BiliSessionStore) {
 
     private val credentials = setOf("SESSDATA", "bili_jct", "DedeUserID", "DedeUserID__ckMd5", "sid")
 
-    suspend fun snapshot(): BiliSession = store.load()
+    private val deviceCookies = setOf("buvid3", "buvid4")
+
+    suspend fun snapshot(): BiliSession {
+        val session = store.load()
+        if (currentCoroutineContext()[GuestRequest] == null) return session
+        return BiliSession(session.cookies.filter { it.name in deviceCookies })
+    }
 
     suspend fun tokens(refresh: String, pending: String = "") {
         store.update { BiliSession(it.cookies, refresh, pending) }
@@ -30,7 +46,10 @@ internal class BiliCookies(private val store: BiliSessionStore) {
     suspend fun save(url: Url, cookies: List<Cookie>, refresh: String? = null, pending: String = "") {
         if (cookies.isEmpty() && refresh == null) return
         val now = System.currentTimeMillis()
-        val received = cookies.mapNotNull { parse(url, it, now) }
+        val guest = currentCoroutineContext()[GuestRequest] != null
+        check(!guest || refresh == null) { "访客请求不能更新登录状态" }
+        val received = cookies.filter { !guest || it.name in deviceCookies }.mapNotNull { parse(url, it, now) }
+        if (received.isEmpty() && refresh == null) return
         if (refresh != null) {
             for (name in listOf("SESSDATA", "bili_jct")) {
                 if (received.none {
@@ -80,7 +99,7 @@ internal class BiliCookies(private val store: BiliSessionStore) {
         val now = System.currentTimeMillis()
         val host = requestUrl.host.lowercase()
         val requestPath = requestUrl.encodedPath.ifEmpty { "/" }
-        store.load().cookies.filter {
+        snapshot().cookies.filter {
             (host == it.domain || !it.hostOnly && host.endsWith(".${it.domain}")) &&
                     (requestPath == it.path || requestPath.startsWith(it.path.trimEnd('/') + "/")) &&
                     (!it.secure || requestUrl.protocol == URLProtocol.HTTPS || requestUrl.protocol == URLProtocol.WSS) &&

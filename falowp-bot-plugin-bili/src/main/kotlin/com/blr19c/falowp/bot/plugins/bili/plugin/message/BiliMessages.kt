@@ -6,8 +6,7 @@ import com.blr19c.falowp.bot.plugins.bili.api.client.BiliErrorKind
 import com.blr19c.falowp.bot.plugins.bili.api.video.SummaryState
 import com.blr19c.falowp.bot.plugins.bili.plugin.BiliRuntime
 import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCards
-import com.blr19c.falowp.bot.plugins.bili.plugin.subscription.SubscriptionTarget
-import com.blr19c.falowp.bot.system.adapter.AdapterApplication
+import com.blr19c.falowp.bot.plugins.bili.plugin.subscription.target
 import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.expand.encodeToBase64String
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
@@ -136,23 +135,6 @@ private fun summary(service: BiliRuntime): PluginRegister {
             }
         }
     }
-}
-
-/**
- * 从当前会话定位唯一机器人账号,不猜测跨适配器目标
- */
-private fun BotApi.target(): SubscriptionTarget {
-    (val source, val self, val adapter) = receiveMessage
-    val candidates = AdapterApplication.botInfos().filter {
-        it["botId"] == self.id && adapter.id in setOf(it["adapterId"], it["messageAdapterId"])
-    }
-    require(candidates.size == 1) { "无法确定机器人账号" }
-    return SubscriptionTarget(
-        candidates.single().getValue("adapterId"),
-        self.id,
-        source.id,
-        source.type
-    )
 }
 
 /**

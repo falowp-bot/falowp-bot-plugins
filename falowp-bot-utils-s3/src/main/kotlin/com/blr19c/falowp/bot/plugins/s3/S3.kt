@@ -2,6 +2,7 @@
 
 package com.blr19c.falowp.bot.plugins.s3
 
+import com.blr19c.falowp.bot.plugins.s3.capability.S3Capabilities
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.expand.ImageUrl
 import com.blr19c.falowp.bot.system.expand.registerImageUrlToUrlFun
@@ -15,7 +16,7 @@ import kotlinx.coroutines.sync.withLock
  * 对象存储管理器
  */
 @PluginUtils
-internal object S3 : PluginLifecycle, Log {
+internal object S3 : S3Capabilities(), PluginLifecycle, Log {
 
     private val lock = Any()
     private val lifecycle = Mutex()

@@ -22,3 +22,5 @@ bot:
       maxAttempts: 5
       maxPending: 10000
       retentionDays: 30
+      # 可选的投稿素材专用目录,仅超级管理员可按文件名上传,未配置时不注册本地视频上传能力
+      # uploadDirectory: "/data/bili/videos"

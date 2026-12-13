@@ -1,6 +1,6 @@
 package com.blr19c.falowp.bot.plugins.s3
 
-import com.blr19c.falowp.bot.system.pluginConfigProperty
+import com.blr19c.falowp.bot.system.configProperty
 import java.net.URI
 import java.time.Duration
 
@@ -79,21 +79,21 @@ class S3Config(
          */
         internal fun load(): S3Config {
             fun optional(key: String): String? {
-                return pluginConfigProperty(key) { "" }.takeIf { it.isNotBlank() }
+                return configProperty("bot.plugin.s3.$key") { "" }.takeIf { it.isNotBlank() }
             }
             return S3Config(
-                bucket = pluginConfigProperty("bucket"),
+                bucket = configProperty("bot.plugin.s3.bucket"),
                 region = optional("region"),
                 endpoint = optional("endpoint"),
                 accessKey = optional("accessKey"),
                 secretKey = optional("secretKey"),
                 sessionToken = optional("sessionToken"),
-                pathStyle = pluginConfigProperty("pathStyle") { "false" }.toBooleanStrict(),
+                pathStyle = configProperty("bot.plugin.s3.pathStyle") { "false" }.toBooleanStrict(),
                 publicUrl = optional("publicUrl"),
-                presignDuration = Duration.ofSeconds(pluginConfigProperty("presignExpiresSeconds") { "3600" }.toLong()),
-                temporaryPrefix = pluginConfigProperty("temporaryPrefix") { "temporary/" },
+                presignDuration = Duration.ofSeconds(configProperty("bot.plugin.s3.presignExpiresSeconds") { "3600" }.toLong()),
+                temporaryPrefix = configProperty("bot.plugin.s3.temporaryPrefix") { "temporary/" },
                 temporaryRetentionDays = optional("temporaryRetentionDays")?.toInt(),
-                registerImageUrl = pluginConfigProperty("registerImageUrl") { "false" }.toBooleanStrict(),
+                registerImageUrl = configProperty("bot.plugin.s3.registerImageUrl") { "false" }.toBooleanStrict(),
             )
         }
 

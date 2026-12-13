@@ -1,11 +1,11 @@
 package com.blr19c.falowp.bot.plugins.user
 
+import com.blr19c.falowp.bot.plugins.user.capability.*
 import com.blr19c.falowp.bot.plugins.user.hook.NoAuthorizationHook
 import com.blr19c.falowp.bot.plugins.user.model.UserIdentity
 import com.blr19c.falowp.bot.plugins.user.service.UserBanRepository
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotApi
-import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.listener.hooks.EventPluginExecutionHook
 import com.blr19c.falowp.bot.system.listener.hooks.MessagePluginExecutionHook
 import com.blr19c.falowp.bot.system.listener.hooks.ReceiveMessageHook
@@ -17,7 +17,6 @@ import com.blr19c.falowp.bot.system.plugin.message.message
 /**
  * 会话用户管理，权限以适配器当前提供的角色为准
  */
-@Suppress("unused")
 @Plugin(
     name = "用户管理",
     tag = "权限",
@@ -27,7 +26,7 @@ import com.blr19c.falowp.bot.system.plugin.message.message
         <p>仅限机器人超级管理员，可同时指定多个用户</p>
     """
 )
-class UserAccess {
+class UserAccess : UserCapabilities() {
 
     /**
      * 在用户同步和消息分发前检查禁用状态
@@ -67,16 +66,6 @@ class UserAccess {
     }
 
     /**
-     * 跳过系统来源、机器人自身和超级管理员
-     */
-    private suspend fun ReceiveMessage.isBanned(): Boolean {
-        if (sender.id == self.id || sender.auth == ApiAuth.ADMINISTRATOR) return false
-        val identity = userIdentityOrNull() ?: return false
-        val conversation = userConversationOrNull() ?: return false
-        return Users.isBanned(identity, conversation)
-    }
-
-    /**
      * 只反馈实际变更的用户，重复操作不会覆盖原禁用记录
      */
     private suspend fun BotApi.updateBans(banned: Boolean) {
@@ -101,5 +90,6 @@ class UserAccess {
         permission.register()
         ban.register()
         unban.register()
+        UserAuthorization.register()
     }
 }

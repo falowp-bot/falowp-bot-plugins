@@ -1,6 +1,6 @@
 package com.blr19c.falowp.bot.plugins.translate
 
-import com.blr19c.falowp.bot.system.pluginConfig
+import com.blr19c.falowp.bot.system.config
 import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.util.*
@@ -101,7 +101,7 @@ class TranslateConfig(
         /**
          * 读取翻译插件配置
          */
-        internal fun load(): TranslateConfig = parse(pluginConfig("").toJsonNode())
+        internal fun load(): TranslateConfig = parse(config("bot.plugin.translate").toJsonNode())
 
         /**
          * 解析并校验配置,跳过禁用来源

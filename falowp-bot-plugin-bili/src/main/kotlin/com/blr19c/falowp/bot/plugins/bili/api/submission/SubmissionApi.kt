@@ -123,6 +123,17 @@ class SubmissionApi internal constructor(
     suspend fun newDraft(title: String = "") = SubmissionDraft(this, request.memberId(), title)
 
     /**
+     * 从稿件快照创建草稿,更新本地草稿时保留读取时的版本
+     */
+    internal suspend fun fromRequest(
+        options: SubmissionRequest, id: String? = null, revision: String? = null
+    ): SubmissionDraft {
+        val account = request.memberId()
+        options.checkAccount(account)
+        return SubmissionDraft(this, account, options.title, options, id, revision)
+    }
+
+    /**
      * 按最近修改时间查询当前账号的本地草稿
      */
     suspend fun drafts(page: PageRequest = PageRequest()): PageResult<SubmissionIndex> =

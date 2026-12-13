@@ -51,7 +51,6 @@ data class SearchLiveRoom(
 /**
  * 综合搜索的首屏结果,其他分类可通过groups自行解析
  */
-@Suppress("unused")
 data class SearchOverview(
     @field:JsonProperty("result") @field:JsonSetter(nulls = Nulls.AS_EMPTY) val groups: List<SearchGroup>,
     @field:JsonProperty("top_tlist") val counts: Map<String, Long> = emptyMap(),

@@ -19,6 +19,7 @@ internal class BiliPluginConfig(
     val maxAttempts: Int,
     val maxPending: Int,
     val retentionDays: Long,
+    val uploadDirectory: String?,
 ) {
     companion object {
         fun load(): BiliPluginConfig {
@@ -54,7 +55,8 @@ internal class BiliPluginConfig(
                 number("maxPages", 5, 1L..100).toInt(),
                 number("maxAttempts", 5, 1L..20).toInt(),
                 number("maxPending", 10000, 1L..100000).toInt(),
-                number("retentionDays", 30, 1L..365)
+                number("retentionDays", 30, 1L..365),
+                name("uploadDirectory")
             )
         }
     }
