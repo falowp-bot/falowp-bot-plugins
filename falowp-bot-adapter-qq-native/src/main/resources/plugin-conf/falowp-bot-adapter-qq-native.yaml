@@ -6,6 +6,12 @@ bot:
     qqNative:
       # 可播放音乐卡片的签名服务地址
       musicSignUrl: ""
+      # 管理台使用 bot.system.web.auth 登录，远程访问需通过 HTTPS 反向代理并保留 Host
+      # 不配置 capabilities 时开放管理员可用的全部能力，实际可调用范围仍受登录权限限制
+      # 写操作和读取配置需复核身份，所有者可用管理密码或已授权的通行密钥，验证后 5 分钟内有效
+      # 如需限制，取消以下两行注释并列出允许的完整 ID。空列表禁止调用
+      # ui:
+      #   capabilities: ["system.status", "system.plugin.list"]
       history:
         enabled: true
         backend: auto

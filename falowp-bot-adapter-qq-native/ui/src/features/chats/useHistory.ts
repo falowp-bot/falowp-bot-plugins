@@ -1,0 +1,109 @@
+import {useCallback, useEffect, useRef, useState} from 'react'
+import {reason, request} from '../../shared/api'
+import {type Kind} from '../../shared/contacts'
+
+export type MediaType = 'image' | 'file' | 'video' | 'voice'
+export type Media = {
+    type: MediaType, index: number, name: string, size: number, duration: number, width: number, height: number
+}
+export type Message = {
+    id: string, time: number, sender: string, name: string, text?: string, own: boolean,
+    parts?: (Media | {type: 'text', text: string})[]
+}
+
+// 新页覆盖同 ID 的旧内容，避免发送回执和随后同步的原生消息重复
+function merge(previous: Message[], incoming: Message[]) {
+    const messages = new Map(previous.map(item => [item.id, item]))
+    for (const item of incoming) messages.set(item.id, item)
+    return Array.from(messages.values()).sort((a, b) => a.time - b.time)
+}
+
+/**
+ * 组件按账号、会话类型和号码重新挂载，切换时停止上一会话的请求
+ */
+export function useHistory(accountId: string, kind: Kind, id: string, active: boolean, receipt?: Message) {
+    const [items, setItems] = useState<Message[]>()
+    const [error, setError] = useState('')
+    const [olderError, setOlderError] = useState('')
+    const [more, setMore] = useState(false)
+    const exhausted = useRef(false)
+    const lastPage = useRef<Message[]>([])
+    const [loading, setLoading] = useState(false)
+    const [revision, setRevision] = useState(0)
+    const refresh = useCallback(() => setRevision(n => n + 1), [])
+    const [controller] = useState(() => new AbortController())
+    useEffect(() => () => controller.abort(), [controller])
+
+    useEffect(() => {
+        if (!active) return
+        if (receipt && !lastPage.current.some(item => item.id === receipt.id)) {
+            setItems(current => merge(current ?? [], [receipt]))
+        }
+        const poll = new AbortController()
+        let timer: number
+        async function load() {
+            try {
+                const page = await request<Message[]>('api/chats/messages', {kind, id}, poll.signal, accountId)
+                if (poll.signal.aborted) return
+                // 后台停留过久时两次快照可能不相交，重新从最新一页向前翻，避免拼接出缺失的记录
+                const ids = new Set(page.map(item => item.id))
+                const gap = lastPage.current.length > 0 && !lastPage.current.some(item => ids.has(item.id))
+                if (gap) exhausted.current = false
+                lastPage.current = page
+                setItems(current => {
+                    const previous = current ?? []
+                    const start = previous.findIndex(item => ids.has(item.id))
+                    const history = gap || start < 0 ? [] : previous.slice(0, start)
+                    const pending = receipt && !ids.has(receipt.id) && receipt.time >= (page.at(-1)?.time ?? 0)
+                    return merge(history, pending ? [...page, receipt] : page)
+                })
+                setMore(!exhausted.current && page.length === 30)
+                setError('')
+            } catch (cause) {
+                if (!poll.signal.aborted) setError(reason(cause))
+            } finally {
+                if (!poll.signal.aborted && !document.hidden) timer = window.setTimeout(load, 4000)
+            }
+        }
+        function visibility() {
+            clearTimeout(timer)
+            if (!document.hidden) refresh()
+        }
+        document.addEventListener('visibilitychange', visibility)
+        void load()
+        return () => {
+            document.removeEventListener('visibilitychange', visibility)
+            clearTimeout(timer)
+            poll.abort()
+        }
+    }, [accountId, kind, id, active, revision, receipt, refresh])
+
+    async function older(beforeInsert: () => void, until?: number) {
+        const before = items?.[0]?.id
+        if (loading || !before) return
+        setLoading(true)
+        try {
+            // 按日期向前查找，每次最多读取十页，不在后台持续翻阅聊天记录
+            let cursor = before
+            let batch: Message[] = []
+            for (let i = 0; i < 10; i++) {
+                const page = await request<Message[]>('api/chats/messages', {kind, id, before: cursor}, controller.signal, accountId)
+                if (controller.signal.aborted) return
+                batch = [...page, ...batch]
+                const first = page[0]
+                exhausted.current = page.length < 30 || first?.id === cursor
+                if (exhausted.current || !until || !first || first.time <= until) break
+                cursor = first.id
+            }
+            beforeInsert()
+            setItems(current => merge(batch, current ?? []))
+            setMore(!exhausted.current)
+            setOlderError('')
+        } catch (cause) {
+            setOlderError(reason(cause))
+        } finally {
+            setLoading(false)
+        }
+    }
+    return {items, error, refresh, older, olderError, more, loading}
+}

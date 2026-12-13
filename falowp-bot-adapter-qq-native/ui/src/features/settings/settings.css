@@ -1,0 +1,84 @@
+.workspace main.security { width: min(1080px, 100%); gap: 18px; padding-bottom: 12px; }
+.security h1 { font-size: 22px; }
+.security h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.security h2 svg, .security a { color: var(--accent); }
+.security a { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
+.security a:hover { text-decoration: underline; }
+.security a svg, .security .button svg { width: 16px; height: 16px; }
+.security-card { padding: 24px; gap: 16px; flex: none; overflow: visible; }
+.security-card p { font-size: 14px; }
+.panel.login-identity { flex-direction: row; align-items: center; gap: 18px; }
+.login-identity p { margin-top: 6px; }
+.login-identity small { margin-left: auto; }
+.login-identity-icon { width: 52px; height: 52px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; color: var(--accent); }
+.login-identity-icon svg { width: 27px; height: 27px; }
+.login-settings { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.oauth-app { grid-area: 1 / 2 / 3 / 3; }
+.security code, .dialog-form code { font-size: 14px; }
+.callback { margin-top: 6px; padding: 6px 8px 6px 14px; border-radius: 10px; background: var(--soft); }
+.callback .button { min-width: 32px; padding: 5px; }
+.security-entry { border-top: 1px solid var(--line); padding-top: 14px; gap: 6px; }
+.security-entry > div { flex: 1; min-width: 0; }
+.security-entry > svg { color: var(--secondary); margin-right: 6px; }
+.security-entry .icon:hover { color: var(--warn); }
+@media (min-width: 781px) and (max-width: 1040px) {
+    .security-card { padding: 17px; }
+}
+@media (max-width: 780px) {
+    .workspace main.security, .login-settings { gap: 12px; }
+    .login-settings { display: flex; flex-direction: column; align-items: stretch; }
+    .security h1 { font-size: 18px; }
+    .security-card { padding: 16px; gap: 12px; }
+    .security h2 { font-size: 16px; }
+    .panel.login-identity { flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+    .login-identity-icon { display: none; }
+    .login-identity small { margin: 0; }
+    .login-identity > div:nth-child(2) { width: 100%; }
+    .security-entry > svg { display: none; }
+}
+.binding-profile { padding: 13px 16px; background: var(--soft); border-radius: 12px; }
+.binding-profile svg { color: var(--accent); }
+.binding-profile div { min-width: 0; }
+.security-heading .switcher { background: var(--line); }
+.login-policy { border: 1px solid var(--line); background: var(--surface); padding: 10px 18px; border-radius: 16px; }
+.login-policy svg { width: 18px; color: var(--secondary); }
+.security .button:not(.switcher .button) { height: 36px; font-size: 14px; border-radius: 10px; gap: 7px; }
+.security .button--outline { border: 1px solid var(--line); background: var(--soft); color: var(--accent); padding-inline: 13px; }
+.security .button--outline:not(:disabled):hover { background: var(--accent-soft); border-color: var(--accent-soft); }
+.security .button.remove:hover { background: var(--orange); color: var(--warn); }
+.security h2 > svg { width: 34px; height: 34px; padding: 7px; border-radius: 11px; background: var(--accent-soft); }
+.security .app-actions { flex-wrap: wrap; gap: 14px; }
+.security-card .spread > .button, .login-policy > .button { flex-shrink: 0; }
+.security-entry strong { overflow-wrap: anywhere; }
+.security-entry .pill { margin-left: 6px; }
+.security .callback code { min-width: 0; overflow-wrap: anywhere; }
+.scope-choices .checkbox { width: 100%; max-width: none; }
+.scope-choices .checkbox[data-selected] { background: var(--accent-soft); }
+@media (max-width: 440px) {
+    .security .button--outline { padding-inline: 9px; }
+    .security .login-policy { padding: 9px 12px; }
+    .security .login-policy svg { display: none; }
+    .security h2 { gap: 6px; }
+    .security h2 > svg { width: 28px; height: 28px; padding: 5px; }
+    .audit-list .choice-field { width: 115px; }
+    .audit-list > .row:not(.security-entry) { flex-wrap: wrap; }
+    .audit-list .search { flex-basis: 100%; }
+    .audit-list .choice-field { flex: 1; }
+}
+.security .login-identity h2 { overflow-wrap: anywhere; }
+.security .login-identity > div { min-width: 0; }
+.scope-choices { max-height: 172px; overflow: auto; scrollbar-width: thin; }
+.scope-choices .checkbox { padding: 7px 10px; cursor: pointer; border-radius: 10px; }
+.scope-choices .checkbox:hover { background: var(--soft); }
+.scope-choices span { min-width: 0; overflow-wrap: anywhere; }
+.audit-list .search { flex: 1; }
+.audit-list .choice-field { width: 132px; }
+.audit-list .security-entry { gap: 16px; font-size: 14px; }
+@media (max-width: 780px) {
+    .security-heading, .audit-list .security-entry { flex-wrap: wrap; }
+    .security-heading .switcher { flex: 1; min-width: 265px; }
+    .security-heading .button { flex: 1; padding-inline: 6px; }
+    .audit-list .security-entry > div { flex-basis: 42%; }
+    .audit-list .security-entry { gap: 6px; justify-content: space-between; }
+    .security .login-policy { margin-block: 0; }
+}

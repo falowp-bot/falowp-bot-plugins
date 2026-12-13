@@ -7,6 +7,7 @@ import com.blr19c.falowp.bot.adapter.qqnative.adapter.qqNative
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
+import com.blr19c.falowp.bot.system.capability.annotation.categoryOf
 import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
 import com.blr19c.falowp.bot.system.capability.core.CapabilityIdentity
 import com.blr19c.falowp.bot.system.capability.core.CapabilityInfo
@@ -33,6 +34,7 @@ internal object NativeCapabilities {
                 create(
                     requireNotNull(method.kotlinFunction),
                     metadata,
+                    metadata.categoryOf(method.declaringClass),
                     requireNotNull(method.getAnnotation(NativeCapabilityPolicy::class.java))
                 )
             }
@@ -61,6 +63,7 @@ internal object NativeCapabilities {
     private fun create(
         function: KFunction<*>,
         metadata: Capability,
+        category: String,
         policy: NativeCapabilityPolicy
     ): CapabilityRegister {
         val descriptions = function.findAnnotations<CapabilityParam>().associate { it.name to it.desc }
@@ -76,7 +79,7 @@ internal object NativeCapabilities {
             else Json.readJsonNode(metadata.inputSchema),
             if (metadata.outputSchema.isBlank()) NativeCapabilitySchema.output(function.returnType)
             else Json.readJsonNode(metadata.outputSchema),
-            metadata.auth, metadata.readOnly
+            metadata.auth, metadata.readOnly, category = category
         )
         return CapabilityRegister(info, { input ->
             val bot = resolveBotApi(QQNativeApplication::class)

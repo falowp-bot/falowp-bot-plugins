@@ -64,7 +64,7 @@ internal class BiliCapabilities {
         val info = CapabilityInfo(
             "bili.$id", "B站$name", desc,
             options?.let { BiliSchema.input(it.type) } ?: BiliSchema.parameters(inputs),
-            BiliSchema.output(method.returnType), auth, readOnly
+            BiliSchema.output(method.returnType), auth, readOnly, category = "哔哩哔哩"
         )
         entries.add(CapabilityRegister(info, { input ->
             val arguments = mutableMapOf<KParameter, Any?>()

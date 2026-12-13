@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.adapter.qqnative.core
 import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeContacts
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessages
+import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeChats
 import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNotice
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
 import com.blr19c.falowp.bot.adapter.qqnative.core.transport.WorkerProcess
@@ -35,5 +36,6 @@ class QQNativeClient(
  */
 class QQNativeAccount internal constructor(
     val id: String, val contacts: QQNativeContacts, val messages: QQNativeMessages, val nickname: String,
+    internal val chats: NativeChats,
     internal val extensionCall: suspend (String, Map<String, Any?>) -> JsonNode
 )

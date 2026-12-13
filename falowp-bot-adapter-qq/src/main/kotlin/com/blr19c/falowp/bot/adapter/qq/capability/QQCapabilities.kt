@@ -61,7 +61,7 @@ internal object QQCapabilities {
             if (metadata.inputSchema.isBlank()) QQCapabilitySchema.input(function, descriptions)
             else Json.readJsonNode(metadata.inputSchema),
             Json.readJsonNode(metadata.outputSchema.also { require(it.isNotBlank()) { "QQ原始响应必须声明输出Schema" } }),
-            metadata.auth, metadata.readOnly
+            metadata.auth, metadata.readOnly, category = metadata.category.ifBlank { "官方 QQ" }
         )
         return CapabilityRegister(info, { input ->
             val bot = resolveBotApi(QQApplication::class)

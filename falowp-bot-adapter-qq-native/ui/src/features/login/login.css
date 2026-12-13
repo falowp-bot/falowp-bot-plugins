@@ -1,0 +1,49 @@
+/* 登录入口 */
+.password { position: relative; }
+.password label { position: absolute;
+    z-index: 1;
+    font-size: 13px;
+    top: -10px;
+    left: 11px;
+    background: var(--surface);
+    padding: 0 6px;
+    color: var(--secondary);
+}
+
+.password input { height: 50px; font-size: 16px; padding-right: 52px; }
+.password .button { position: absolute; top: 5px; right: 5px; }
+
+.password:focus-within label { color: var(--accent); }
+.login-card .error { margin-top: 12px; }
+.login-card .hint { margin-top: 18px; }
+.login-actions { margin-top: 46px; display: flex; align-items: center; justify-content: space-between; margin-left: -12px; }
+.login-actions .button--primary { min-width: 102px; height: 43px; font-size: 15px; }
+.login-wrap footer { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px 0 28px; font-size: 13px; color: var(--secondary); }
+
+/* 管理登录 */
+.welcome { height: 100dvh; padding: 30px; overflow: auto; }
+.login-wrap { width: min(920px, 100%); }
+.login-card { display: grid; grid-template-columns: 1.04fr 1fr; border-radius: 26px; overflow: hidden; box-shadow: 0 14px 64px #25426a10; background: var(--surface); }
+.intro { isolation: isolate; position: relative; min-height: 442px; padding: 34px 36px; color: #152d52; }
+.intro .brand span, .intro p { color: #3e587b; }
+.intro h1 { margin: 20px 0 6px; font-size: 32px; }
+.landscape { position: absolute; inset: 0; height: 75%; top: auto; width: 100%; object-fit: cover; object-position: 82% center; z-index: -2; }
+.intro::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#ecf5ff 25%, #e6f1ffed 34%, transparent 49%); z-index: -1; }
+.login-card form { align-self: center; padding: 46px; }
+.login-actions .button--primary { flex: 1; }
+.login-actions { gap: 12px; }
+@media (max-width: 780px) {
+    .welcome { padding: 18px; }
+    .login-wrap { max-width: 450px; }
+    .login-card { grid-template-columns: 1fr; }
+    .intro { min-height: 198px; padding: 22px; }
+    .landscape { height: 100%; object-position: 71% center; }
+    .intro h1 { margin-top: 20px; font-size: 25px; }
+    .intro p { font-size: 13px; max-width: 61%; }
+    .intro::before { background: linear-gradient(105deg, #ecf5ff 22%, #e6f1ffda 48%, transparent 76%); }
+    .intro .brand span { display: none; }
+    .login-card form { padding: 40px 22px 26px; }
+    .login-actions { margin-top: 24px; }
+}
+.other-logins { display: flex; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 24px; padding-top: 24px; }
+.other-logins .button { flex: 1; padding-inline: 10px; }

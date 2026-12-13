@@ -1,11 +1,13 @@
 // 公共扩展由业务插件调用
 @file:Suppress("unused")
+@file:CapabilityCategory("消息与会话")
 
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityPolicy
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityScope
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeCardMessage
@@ -43,7 +45,7 @@ fun SendMessage.Builder.customCardMessage(json: JsonNode) =
  * @param groupId 群号，默认使用当前消息来源
  */
 @Capability(
-    id = "qqnative.arkShareGroup", name = "获取群分享卡片",
+    id = "qqnative.arkShareGroup", name = "获取群分享卡片", category = "分享卡片",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "groupId", desc = "群号，默认使用当前消息来源")
@@ -57,7 +59,7 @@ suspend fun QQNativeBotApi.arkShareGroup(groupId: String = receiveMessage.source
  * @param userId QQ 号，默认使用当前消息发送者
  */
 @Capability(
-    id = "qqnative.arkSharePeer", name = "获取用户分享卡片",
+    id = "qqnative.arkSharePeer", name = "获取用户分享卡片", category = "分享卡片",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "userId", desc = "QQ 号，默认使用当前消息发送者")
@@ -85,7 +87,7 @@ suspend fun QQNativeBotApi.markAllAsRead() = expandUnit("mark_all_as_read")
  * @param jumpUrl 跳转地址
  */
 @Capability(
-    id = "qqnative.getMiniAppArk", name = "按预设类型生成小程序分享卡片",
+    id = "qqnative.getMiniAppArk", name = "按预设类型生成小程序分享卡片", category = "分享卡片",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "type", desc = "小程序类型")
@@ -120,7 +122,7 @@ suspend fun QQNativeBotApi.getMiniAppArk(
  * @param iconUrl 小程序图标地址
  */
 @Capability(
-    id = "qqnative.getCustomMiniAppArk", name = "生成指定小程序的分享卡片",
+    id = "qqnative.getCustomMiniAppArk", name = "生成指定小程序的分享卡片", category = "分享卡片",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "appId", desc = "小程序应用 ID")

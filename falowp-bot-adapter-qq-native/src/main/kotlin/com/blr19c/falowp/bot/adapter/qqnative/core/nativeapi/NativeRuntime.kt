@@ -13,7 +13,7 @@ import kotlinx.coroutines.channels.Channel
 import tools.jackson.databind.JsonNode
 
 /**
- * 管理单个登录会话的 Kotlin 运行时；Electron 仅负责传递原生调用和回调
+ * 管理单个登录会话的Kotlin运行时；Electron仅负责传递原生调用和回调
  */
 internal class NativeRuntime(
     call: WorkerCall,
@@ -120,7 +120,7 @@ internal class NativeRuntime(
     fun event(event: JsonNode) {
         val name = event.s("name")
         val args = event.list("arguments")
-        // 先持久化完整回调，再完成发送回执或写入内存队列，防止进程退出时丢失原文
+        //先持久化完整回调，再完成发送回执或写入内存队列，防止进程退出时丢失原文
         log().debug("QQNative-原生回调 账号={} 回调={}", account.s("id"), name)
         val entry = if (name in listOf(
                 "onRecvMsg",
@@ -134,7 +134,7 @@ internal class NativeRuntime(
         ) inbox.append(event) else null
         if (name == "onRecvMsg") readReceipts.receive(args.firstOrNull()?.toList().orEmpty())
         extensions.callbacks.event(event)
-        // 优先处理操作完成回调，避免被消息解码或媒体下载阻塞
+        //优先处理操作完成回调，避免被消息解码或媒体下载阻塞
         when (name) {
             "onMsgInfoListUpdate" -> delivery.update(args.firstOrNull()?.toList().orEmpty())
             "onRichMediaDownloadComplete" -> args.firstOrNull()?.let { media.complete(it) }
@@ -152,11 +152,13 @@ internal class NativeRuntime(
      * 绑定当前会话，账号切换或会话关闭后拒绝继续调用
      */
     fun account(nickname: String, checkActive: () -> Unit = {}): QQNativeAccount {
-        val operations = NativeAccount(contacts, messages, delivery, extensions, requests) {
+        val active = {
             check(!closed) { "QQ 会话已关闭" }
             checkActive()
         }
-        return QQNativeAccount(account.s("id"), operations, operations, nickname, operations::expand)
+        val operations = NativeAccount(contacts, messages, delivery, extensions, requests, active)
+        val chats = NativeChats(bridge, contacts, account, media, requests, active)
+        return QQNativeAccount(account.s("id"), operations, operations, nickname, chats, operations::expand)
     }
 
     override fun close() {

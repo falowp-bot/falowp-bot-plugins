@@ -5,5 +5,5 @@ import tailwind from '@tailwindcss/vite'
 export default defineConfig({
     base: '/qq-native/',
     plugins: [react(), tailwind()],
-    server: {proxy: {'/qq-native/status': 'http://127.0.0.1:8041'}},
+    server: {proxy: {'^/qq-native/(api/|status)': 'http://127.0.0.1:8041'}},
 })

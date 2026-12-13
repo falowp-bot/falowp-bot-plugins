@@ -4,6 +4,7 @@ import com.blr19c.falowp.bot.plugins.s3.S3
 import com.blr19c.falowp.bot.plugins.s3.S3Client
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 import software.amazon.awssdk.core.async.AsyncRequestBody
 import java.time.Duration
@@ -13,6 +14,7 @@ import java.util.UUID
 /**
  * 只访问默认桶临时目录下的能力专用对象,不接受存储桶、文件路径和外部地址
  */
+@CapabilityCategory("对象存储")
 internal abstract class S3Capabilities {
     private val S3Client.prefix get() = temporaryPrefix + "capability/"
 

@@ -7,6 +7,7 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeBridge
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeRuntime
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeSession
 import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNotice
+import com.blr19c.falowp.bot.adapter.qqnative.core.session.OnlinePeriod
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
 import com.blr19c.falowp.bot.system.Log
@@ -34,17 +35,23 @@ import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
+
+internal fun qqDataDirectory(): Path = (System.getenv("FALOWP_QQ_DATA_DIR")?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
+    ?: Path.of("data", "qq-native")).toAbsolutePath().normalize()
 
 internal typealias WorkerCall = suspend (String, Map<String, Any>) -> JsonNode
 
 /**
- * 管理 Electron 子进程及请求关联，处理回调、退出和重启
+ * 管理Electron子进程及请求关联，处理回调、退出和重启
  */
 internal class WorkerProcess(
     private val onMessage: (QQNativeMessage, QQNativeAccount) -> Unit,
     private val onNotice: (QQNativeNotice, QQNativeAccount) -> Unit
 ) : Log {
     private val json = JsonMapper.builder().build()
+    private val terminal = setOf(QQNativeSessionPhase.KICKED, QQNativeSessionPhase.ERROR)
 
     @Volatile
     var status = QQNativeStatus(QQNativeSessionPhase.PREPARING, "正在准备 Linux NTQQ")
@@ -60,7 +67,10 @@ internal class WorkerProcess(
     @Volatile
     private var session: NativeSession? = null
     private var stopWorker: (() -> Unit)? = null
+    private var lastKick: TimeSource.Monotonic.ValueTimeMark? = null
+    private lateinit var scanRequired: Path
     private val pending = ConcurrentHashMap<String, CompletableDeferred<JsonNode>>()
+    private lateinit var period: OnlinePeriod
     private lateinit var history: MessageHistory
     private lateinit var eventRoot: Path
     private var persistEvents = false
@@ -79,14 +89,15 @@ internal class WorkerProcess(
 
     private fun supervise() {
         check(System.getProperty("os.name") == "Linux") { "需要 Linux NTQQ 运行环境" }
-        val root = (System.getenv("FALOWP_QQ_DATA_DIR")?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
-            ?: Path.of("data", "qq-native")).toAbsolutePath().normalize()
+        val root = qqDataDirectory()
         Files.createDirectories(
             root,
             PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
         )
         FileChannel.open(root.resolve("runtime.lock"), CREATE, WRITE).use { channel ->
             checkNotNull(channel.tryLock()) { "此目录已被另一个 QQNative 实例使用" }.use {
+                period = OnlinePeriod(root)
+                scanRequired = root.resolve("require-scan")
                 val settings = HistorySettings.configured()
                 history = runBlocking(Dispatchers.IO) { HistoryStores.open(settings, root) }
                 eventRoot = root.resolve("event-inbox")
@@ -110,9 +121,16 @@ internal class WorkerProcess(
                     }
                     while (true) {
                         runCatching { runWorker(root, scripts) }.onFailure { log().warn("QQNative 子进程退出", it) }
-                        status =
-                            QQNativeStatus(QQNativeSessionPhase.RETRYING, "NTQQ 已退出，30 秒后重试。请查看容器日志。")
-                        Thread.sleep(30_000)
+                        if (status.phase == QQNativeSessionPhase.KICKED) {
+                            val requireScan = Files.exists(scanRequired)
+                            val message = if (requireScan) "短时间内多次被强制下线，已暂停自动登录，正在准备二维码"
+                            else "QQ 账号已被强制下线，10 秒后尝试重新登录"
+                            status = QQNativeStatus(QQNativeSessionPhase.KICKED, message)
+                            Thread.sleep(if (requireScan) 2000 else 10_000)
+                        } else {
+                            status = QQNativeStatus(QQNativeSessionPhase.RETRYING, "QQ 连接已断开，30 秒后自动重试")
+                            Thread.sleep(30_000)
+                        }
                     }
                 } finally {
                     scripts.toFile().deleteRecursively()
@@ -141,16 +159,33 @@ internal class WorkerProcess(
         try {
             synchronized(this) {
                 input = process.outputWriter()
-                stopWorker = { process.destroy() }
+                //启动脚本之下还有xvfb-run和Electron。仅停止脚本不会关闭事件连接
+                stopWorker = {
+                    val handles = process.descendants().toList().asReversed() + process.toHandle()
+                    thread(isDaemon = true, name = "qq-native-stop") {
+                        //关闭输入后Electron主动退出，让外层脚本回收子进程并清理临时目录
+                        runCatching { process.outputStream.close() }.onFailure { log().debug("QQNative 输入已关闭", it) }
+                        Thread.sleep(3000)
+                        handles.filter { it.isAlive }.forEach { it.destroyForcibly() }
+                    }
+                }
             }
             events.read(process) { line ->
                 readEvent(line)?.let(::dispatchSafely)
             }
-            check(process.waitFor() == 0) { "退出码 ${process.exitValue()}" }
+            if (process.isAlive && status.phase !in terminal) stopProcess.run()
+            val exit = process.waitFor()
+            check(exit == 0 || status.phase in terminal) { "退出码 $exit" }
         } finally {
             stopProcess.run()
-            val _ = runCatching { Runtime.getRuntime().removeShutdownHook(shutdown) }
+            //JVM退出期间不能移除关闭钩子。此时子进程随宿主停止，保留在线起点
+            val workerExited = try {
+                Runtime.getRuntime().removeShutdownHook(shutdown)
+            } catch (_: IllegalStateException) {
+                false
+            }
             synchronized(this) {
+                if (workerExited && status.phase == QQNativeSessionPhase.ONLINE) period.disconnected()
                 session?.close()
                 session = null
                 runtime?.close()
@@ -200,16 +235,18 @@ internal class WorkerProcess(
         fun field(key: String) = event.path(key).asString("")
         when (field("type")) {
             "hostReady" -> {
-                val raw: WorkerCall = { op, args -> request(op, null, args) }
-                session = NativeSession(NativeBridge(raw), event, { updated ->
-                    status = updated
-                    if (updated.phase == QQNativeSessionPhase.ONLINE) {
-                        runtime?.start()
-                        onReady()
-                    }
-                }, ::openAccount, beforeOnline = {
+                lateinit var active: NativeSession
+                val raw: WorkerCall = { op, args ->
+                    check(session === active && status.phase !in terminal) { "QQ 会话已结束" }
+                    request(op, null, args)
+                }
+                active = NativeSession(NativeBridge(raw), event, { updated ->
+                    updateStatus(active, updated)
+                }, { account -> openAccount(active, account) }, beforeOnline = {
                     checkNotNull(runtime).prepare()
-                }) { stopWorker?.invoke() }.also { it.start() }
+                }, requireScan = Files.exists(scanRequired))
+                session = active
+                active.start()
             }
 
             "nativeEvent" -> {
@@ -217,7 +254,10 @@ internal class WorkerProcess(
                 runtime?.event(event)
             }
 
-            "failed" -> status = QQNativeStatus(QQNativeSessionPhase.ERROR, "NTQQ 初始化失败")
+            "failed" -> synchronized(this) {
+                if (status.phase == QQNativeSessionPhase.ONLINE) period.disconnected()
+                status = QQNativeStatus(QQNativeSessionPhase.ERROR, "NTQQ 初始化失败")
+            }
             "result" -> pending.remove(field("request"))?.let { reply ->
                 if (event.path("ok").asBoolean(false)) reply.complete(event.path("data"))
                 else reply.completeExceptionally(IllegalStateException(field("error")))
@@ -226,11 +266,47 @@ internal class WorkerProcess(
         }
     }
 
-    private fun openAccount(event: JsonNode) {
+    /**
+     * 旧会话的异步回调不能覆盖新会话，补全昵称也不重复触发上线流程
+     */
+    private fun updateStatus(active: NativeSession, updated: QQNativeStatus) {
+        synchronized(this) {
+            if (session !== active || status.phase in terminal) return
+            if (updated.phase in terminal) {
+                status = updated
+                account = null
+                period.disconnected()
+                log().warn("QQNative 会话已中断，阶段={}", updated.phase)
+                stopWorker?.invoke()
+                if (updated.phase == QQNativeSessionPhase.KICKED) {
+                    if (lastKick?.let { it.elapsedNow() < 5.minutes } == true) Files.writeString(scanRequired, "")
+                    lastKick = TimeSource.Monotonic.markNow()
+                }
+                return
+            }
+            if (updated.phase != QQNativeSessionPhase.ONLINE) {
+                if (updated.phase == QQNativeSessionPhase.RECONNECTING) period.disconnected()
+                status = updated
+                return
+            }
+            val id = checkNotNull(updated.accountId)
+            val alreadyOnline = status.phase == QQNativeSessionPhase.ONLINE && status.accountId == id
+            val recovered = status.phase == QQNativeSessionPhase.RECONNECTING
+            if (!alreadyOnline && !recovered) Files.deleteIfExists(scanRequired)
+            status = updated.copy(onlineSince = period.online(id))
+            if (alreadyOnline || recovered) return
+            runtime?.start()
+        }
+        onReady()
+    }
+
+    @Synchronized
+    private fun openAccount(owner: NativeSession, event: JsonNode) {
+        check(session === owner && status.phase !in terminal) { "QQ 会话已结束" }
         val id = event.path("id").asString()
         lateinit var active: NativeRuntime
         val raw: WorkerCall = { op, args ->
-            check(runtime === active) { "QQ 会话已离线或账号已变更" }
+            check(runtime === active && account == id) { "QQ 会话已离线或账号已变更" }
             request(op, id, args)
         }
         account = id

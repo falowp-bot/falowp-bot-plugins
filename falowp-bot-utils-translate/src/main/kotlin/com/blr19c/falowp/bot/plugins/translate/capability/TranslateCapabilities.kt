@@ -5,11 +5,13 @@ import com.blr19c.falowp.bot.plugins.translate.TranslationRequest
 import com.blr19c.falowp.bot.plugins.translate.TranslationResult
 import com.blr19c.falowp.bot.plugins.translate.TranslationSourceStatus
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 
 /**
  * 复用翻译工具的来源选择、限流和重试策略
  */
+@CapabilityCategory("翻译")
 abstract class TranslateCapabilities {
     @Capability(
         id = "translate.text", name = "翻译文本",

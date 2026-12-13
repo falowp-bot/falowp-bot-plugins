@@ -1,11 +1,13 @@
 // 扩展入口供业务插件调用
 @file:Suppress("unused")
+@file:CapabilityCategory("群管理")
 
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityPolicy
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityScope
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.*
@@ -94,7 +96,7 @@ suspend fun QQNativeBotApi.getEssenceMsgList(groupId: String = this.receiveMessa
  * @param groupId 群组ID
  */
 @Capability(
-    id = "qqnative.getGroupDetailInfo", name = "获取群详细信息",
+    id = "qqnative.getGroupDetailInfo", name = "获取群详细信息", category = "群聊与成员",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -133,7 +135,7 @@ suspend fun QQNativeBotApi.getGroupIgnoredNotifies(): QQNativeGroupApiExpand.Gro
  * @param groupId 群组ID
  */
 @Capability(
-    id = "qqnative.getGroupInfo", name = "获取群信息",
+    id = "qqnative.getGroupInfo", name = "获取群信息", category = "群聊与成员",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -148,7 +150,7 @@ suspend fun QQNativeBotApi.getGroupInfo(groupId: String = this.receiveMessage.so
  * @param noCache 是否禁用缓存
  */
 @Capability(
-    id = "qqnative.getGroupList", name = "获取群列表",
+    id = "qqnative.getGroupList", name = "获取群列表", category = "群聊与成员",
     auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
 @CapabilityParam(name = "noCache", desc = "是否禁用缓存")
@@ -165,7 +167,7 @@ suspend fun QQNativeBotApi.getGroupList(noCache: Boolean = true): List<QQNativeG
  * @param noCache 是否禁用缓存
  */
 @Capability(
-    id = "qqnative.getGroupMemberInfo", name = "获取群成员信息",
+    id = "qqnative.getGroupMemberInfo", name = "获取群成员信息", category = "群聊与成员",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -190,7 +192,7 @@ suspend fun QQNativeBotApi.getGroupMemberInfo(
  * @param noCache 是否禁用缓存
  */
 @Capability(
-    id = "qqnative.getGroupMemberList", name = "获取群成员列表",
+    id = "qqnative.getGroupMemberList", name = "获取群成员列表", category = "群聊与成员",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -347,7 +349,7 @@ suspend fun QQNativeBotApi.setGroupBan(
  * @param card 群名片
  */
 @Capability(
-    id = "qqnative.setGroupCard", name = "设置群名片",
+    id = "qqnative.setGroupCard", name = "设置群名片", category = "群聊与成员",
     auth = ApiAuth.MANAGER, readOnly = false
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -447,7 +449,7 @@ suspend fun QQNativeBotApi.setGroupWholeBan(groupId: String = this.receiveMessag
  * @param lloc 媒体位置标识
  */
 @Capability(
-    id = "qqnative.delGroupAlbumMedia", name = "删除群相册媒体",
+    id = "qqnative.delGroupAlbumMedia", name = "删除群相册媒体", category = "群相册",
     auth = ApiAuth.MANAGER, readOnly = false
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -471,7 +473,7 @@ suspend fun QQNativeBotApi.delGroupAlbumMedia(
  * @param content 评论内容
  */
 @Capability(
-    id = "qqnative.doGroupAlbumComment", name = "发表群相册评论",
+    id = "qqnative.doGroupAlbumComment", name = "发表群相册评论", category = "群相册",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = false
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -499,7 +501,7 @@ suspend fun QQNativeBotApi.doGroupAlbumComment(
  * @param attachInfo 附加信息
  */
 @Capability(
-    id = "qqnative.getGroupAlbumMediaList", name = "获取群相册媒体列表",
+    id = "qqnative.getGroupAlbumMediaList", name = "获取群相册媒体列表", category = "群相册",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -527,7 +529,7 @@ suspend fun QQNativeBotApi.getGroupAlbumMediaList(
  * 查询一页群相册媒体及续页请求
  */
 @Capability(
-    id = "qqnative.getGroupAlbumMediaPage", name = "查询一页群相册媒体及续页请求",
+    id = "qqnative.getGroupAlbumMediaPage", name = "查询一页群相册媒体及续页请求", category = "群相册",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @NativeCapabilityPolicy(scope = NativeCapabilityScope.GROUP, defaults = ["groupId=source"])
@@ -546,7 +548,7 @@ suspend fun QQNativeBotApi.getGroupAlbumMediaPage(
  * @param groupId 群组ID
  */
 @Capability(
-    id = "qqnative.getGroupInfoEx", name = "获取群详细信息 (扩展)",
+    id = "qqnative.getGroupInfoEx", name = "获取群详细信息 (扩展)", category = "群聊与成员",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -561,7 +563,7 @@ suspend fun QQNativeBotApi.getGroupInfoEx(groupId: String = this.receiveMessage.
  * @param groupId 群组ID
  */
 @Capability(
-    id = "qqnative.getQunAlbumList", name = "获取群相册列表",
+    id = "qqnative.getQunAlbumList", name = "获取群相册列表", category = "群相册",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -576,7 +578,7 @@ suspend fun QQNativeBotApi.getQunAlbumList(groupId: String = this.receiveMessage
  * @param groupId 群组ID
  */
 @Capability(
-    id = "qqnative.sendGroupSign", name = "群打卡",
+    id = "qqnative.sendGroupSign", name = "群打卡", category = "群聊与成员",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = false
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -629,7 +631,7 @@ suspend fun QQNativeBotApi.setGroupAddOption(
  * @param set 是否点赞
  */
 @Capability(
-    id = "qqnative.setGroupAlbumMediaLike", name = "点赞群相册媒体",
+    id = "qqnative.setGroupAlbumMediaLike", name = "点赞群相册媒体", category = "群相册",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = false
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -660,7 +662,7 @@ suspend fun QQNativeBotApi.setGroupAlbumMediaLike(
  * @param remark 群备注
  */
 @Capability(
-    id = "qqnative.setGroupRemark", name = "设置群备注",
+    id = "qqnative.setGroupRemark", name = "设置群备注", category = "群聊与成员",
     auth = ApiAuth.ADMINISTRATOR, readOnly = false
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -732,7 +734,7 @@ suspend fun QQNativeBotApi.setGroupSearch(
  * @param groupId 群组ID
  */
 @Capability(
-    id = "qqnative.setGroupSign", name = "群打卡",
+    id = "qqnative.setGroupSign", name = "群打卡", category = "群聊与成员",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = false
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -750,7 +752,7 @@ suspend fun QQNativeBotApi.setGroupSign(groupId: String = this.receiveMessage.so
  * @param file 图片文件
  */
 @Capability(
-    id = "qqnative.uploadImageToQunAlbum", name = "上传图片到群相册",
+    id = "qqnative.uploadImageToQunAlbum", name = "上传图片到群相册", category = "群相册",
     auth = ApiAuth.MANAGER, readOnly = false
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -804,7 +806,7 @@ suspend fun QQNativeBotApi.setGroupKickMembers(
  * @param specialTitle 专属头衔
  */
 @Capability(
-    id = "qqnative.setGroupSpecialTitle", name = "设置群聊中指定成员的专属头衔",
+    id = "qqnative.setGroupSpecialTitle", name = "设置群聊中指定成员的专属头衔", category = "群聊与成员",
     auth = ApiAuth.MANAGER, readOnly = false
 )
 @CapabilityParam(name = "groupId", desc = "群组ID")
@@ -827,7 +829,7 @@ suspend fun QQNativeBotApi.setGroupSpecialTitle(
  * 使用上一页返回的 next 继续读取群相册
  */
 @Capability(
-    id = "qqnative.getGroupAlbumMediaPage.next_QQNativeGroupAlbumQuery", name = "使用上一页返回的 next 继续读取群相册",
+    id = "qqnative.getGroupAlbumMediaPage.next_QQNativeGroupAlbumQuery", name = "使用上一页返回的 next 继续读取群相册", category = "群相册",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
 )
 @NativeCapabilityPolicy(scope = NativeCapabilityScope.GROUP)

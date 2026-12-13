@@ -1,11 +1,13 @@
 // 扩展入口供业务插件调用
 @file:Suppress("unused")
+@file:CapabilityCategory("QQ 空间")
 
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityPolicy
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityScope
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.*
 import com.blr19c.falowp.bot.system.api.ApiAuth

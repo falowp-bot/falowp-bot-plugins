@@ -1,0 +1,88 @@
+/* 表单输入、选择器和弹出层 */
+.dialog-form > label:not(.switch), .choice-field {
+    display: grid; gap: 7px; min-width: 0; grid-template-columns: minmax(0, 1fr); font-size: 14px; font-weight: 530;
+}
+.dialog-form { display: grid; }
+.dialog-form small, .choice-field small { font-weight: 400; }
+.dialog-form :is(input:not([type]), input[type=text], input[type=password], textarea), .choice-field .choice-trigger {
+    width: 100%; min-width: 0; padding: 10px 12px; background: var(--surface); color: var(--foreground);
+    border: 1px solid var(--outline); outline: none; border-radius: 12px; font-size: 15px; font-weight: 400; box-shadow: none;
+}
+.dialog-form :is(input:not([type]), input[type=text], input[type=password], textarea):focus,
+.choice-field .choice-trigger:is([aria-expanded=true], [data-focus-visible]) {
+    border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.dialog-form .spread .search { flex: 1; }
+.dialog-form .actions { flex-wrap: wrap; }
+.choice-field .select { width: 100%; min-width: 0; }
+.choice-field .choice-trigger {
+    display: flex; align-items: center; gap: 10px; justify-content: space-between; height: 44px; text-align: left;
+}
+.choice-field .choice-trigger:hover { border-color: var(--accent); }
+.choice-field .choice-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.choice-trigger svg { color: var(--secondary); flex: none; width: 17px; }
+.compact .choice-trigger { height: 38px; font-size: 14px; padding-inline: 11px; }
+.target .choice-trigger { height: 43px; }
+.choice-popover {
+    width: var(--trigger-width); min-width: 140px; max-width: calc(100vw - 32px); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 8px 32px #0d1b3724; padding: 5px;
+}
+.choice-popover .list-box { max-height: min(42dvh, 320px); overflow-y: auto; scrollbar-width: thin; padding: 0; }
+.choice-popover .list-box-item {
+    color: var(--foreground); padding: 10px 12px; gap: 10px; border-radius: 10px; font-size: 14px; justify-content: space-between;
+}
+.choice-popover .list-box-item > span { overflow-wrap: anywhere; }
+.choice-popover .list-box-item:is([data-hovered], [data-focused]) { background: var(--soft); }
+.choice-popover .list-box-item[data-selected] { color: var(--accent); background: var(--accent-soft); }
+.task-picker .popover__dialog { padding: 4px; }
+.task-picker .search { margin-bottom: 8px; }
+.setting-switch.switch { width: 100%; max-width: none; }
+.setting-switch .switch__content {
+    justify-content: space-between; background: var(--soft); padding: 13px 15px; gap: 16px;
+    font-size: 14px; width: 100%; max-width: none; border-radius: 14px;
+}
+.setting-switch .switch__control { flex: none; }
+.checkbox .checkbox__content { width: 100%; min-width: 0; }
+.setting-switch small { margin-top: 3px; }
+.form-feedback { display: flex; align-items: center; gap: 6px; color: var(--warn); font-size: 13px; font-weight: 450; }
+.form-feedback svg { width: 15px; height: 15px; }
+.status-picker .form-feedback { grid-column: 1 / -1; }
+.status-picker .form-feedback svg { visibility: visible; margin: 0; color: inherit; }
+.login-card .form-feedback { margin-top: 10px; }
+:is(label, .choice-field, .owner-verification, .login-card form):has(> .form-feedback) :is(input, .choice-trigger) {
+    border-color: var(--warn); box-shadow: 0 0 0 3px var(--orange);
+}
+.dialog-form p.error, .login-card p.error { background: var(--orange); padding: 10px 13px; border-radius: 12px; }
+.search input::-webkit-search-cancel-button { appearance: none; }
+.search .button[aria-label="清空搜索"] { width: 24px; min-width: 24px; height: 24px; margin-right: -5px; color: var(--secondary); }
+.console-tip { background: var(--foreground); color: var(--surface); font-size: 13px; padding: 7px 10px; border-radius: 9px; max-width: min(320px, 85vw); overflow-wrap: anywhere; }
+
+.owner-verification { display: grid; gap: 7px; min-width: 0; font-size: 14px; }
+.owner-verification > .spread { min-height: 26px; }
+.owner-verification > .spread .button { padding-inline: 6px; }
+.confirm-field { display: flex; align-items: center; position: relative; }
+.confirm-field > svg, .confirm-field .button { position: absolute; color: var(--secondary); }
+.confirm-field > svg { left: 13px; width: 17px; pointer-events: none; }
+.confirm-field .button { right: 6px; }
+.confirm-field .button svg { width: 17px; }
+.owner-verification .confirm-field input:not([type=checkbox]) { width: 100%; min-width: 0; padding-inline: 40px; height: 44px; }
+.owner-verified { display: flex; align-items: center; gap: 7px; color: var(--good); }
+.owner-verified svg { width: 18px; }
+
+.password input, .runner textarea, .target input {
+    background: transparent;
+    color: var(--foreground);
+    border: 1px solid var(--outline);
+    border-radius: 11px;
+    width: 100%;
+    padding: 13px 16px;
+    outline: 0;
+    box-shadow: none;
+}
+
+.password input:focus, .runner textarea:focus, .target input:focus, .search:focus-within {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.dialog-form textarea { resize: vertical; }

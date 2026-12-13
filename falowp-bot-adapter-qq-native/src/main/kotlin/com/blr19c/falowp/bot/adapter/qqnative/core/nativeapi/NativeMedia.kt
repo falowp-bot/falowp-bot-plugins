@@ -3,10 +3,8 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeOutgoingPart
 import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import tools.jackson.databind.JsonNode
 import java.io.IOException
 import java.net.URI
@@ -22,10 +20,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * 准备发送媒体并解析接收媒体，负责缓存、下载和视频缩略图回退
  */
 internal class NativeMedia(private val bridge: NativeBridge, private val configuration: JsonNode) : Log {
+
     private val toolLock = Mutex()
     private var installed = false
     private val downloads = ConcurrentHashMap<String, CompletableDeferred<JsonNode>>()
     private val locks = Array(64) { Mutex() }
+
     fun complete(info: JsonNode) {
         if (info.i("thumbSize") == 0) downloads["${info.s("msgId")}/${info.s("msgElementId")}"]?.complete(info)
     }
@@ -64,25 +64,52 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
         )
     }
 
+    /**
+     * 按文件头识别语音编码并转换为WAV
+     */
+    suspend fun voiceWave(source: Path): ByteArray = withContext(Dispatchers.IO) {
+        val temp = Files.createTempFile("qq-native-play-", ".wav")
+        try {
+            SilkVoice.wave(source, temp)?.let { return@withContext it }
+            val format = checkNotNull(voiceFormat(source)) { "无法识别的语音格式" }
+            ffmpeg(
+                "-y", "-f", format, "-i", source.toString(), "-t", SilkVoice.MAX_PLAYBACK_SECONDS.toString(), "-vn",
+                "-ac", "1", "-ar", SilkVoice.SAMPLE_RATE.toString(), "-f", "wav", temp.toString()
+            )
+            Files.readAllBytes(temp)
+        } finally {
+            Files.deleteIfExists(temp)
+        }
+    }
+
+    /**
+     * 优先复用已有SILK语音，编码器不可用或编码失败时回退到AMR
+     */
     private suspend fun prepareVoice(source: Path, file: Path): Int {
         SilkVoice.copy(source, file)?.let { return it }
 
         val pcm = file.resolveSibling("voice.pcm")
+        val format = voiceFormat(source)
+        val input = if (format == null) {
+            arrayOf("-i", source.toString())
+        } else {
+            arrayOf("-f", format, "-i", source.toString())
+        }
         ffmpeg(
-            "-i", source.toString(), "-vn", "-ac", "1", "-ar", SilkVoice.SAMPLE_RATE.toString(),
+            *input, "-vn", "-ac", "1", "-ar", SilkVoice.SAMPLE_RATE.toString(),
             "-f", "s16le", pcm.toString()
         )
         try {
             return SilkVoice.encode(pcm, file)
         } catch (error: LinkageError) {
-            log().warn("QQNative 无法加载 SILK 编码器，回退到 AMR", error)
+            log().warn("QQNative无法加载SILK编码器，回退到AMR", error)
         } catch (error: IOException) {
-            log().warn("QQNative SILK 编码失败，回退到 AMR", error)
+            log().warn("QQNative语音编码失败，回退到AMR", error)
         }
 
         return duration(
             ffmpeg(
-                "-y", "-i", source.toString(), "-vn", "-ac", "1", "-ar", "8000",
+                "-y", *input, "-vn", "-ac", "1", "-ar", "8000",
                 "-c:a", "libopencore_amrnb", "-b:a", "12.2k", file.toString()
             )
         )
@@ -164,7 +191,7 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
             if (part is QQNativeOutgoingPart.Voice) {
                 val file = temp.resolve("voice.amr")
                 val seconds = prepareVoice(path, file)
-                // NTQQ 的语音缓存沿用 .amr 文件名，SILK 由文件头识别
+                //NTQQ按文件头识别编码，语音缓存统一使用.amr扩展名
                 val meta = store(file, 4, ".amr")
                 return@withContext j(
                     obj(
@@ -187,7 +214,8 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
                 )
             }
             val frame = temp.resolve("cover.png")
-            val output = ffmpeg("-i", path.toString(), "-frames:v", "1", "-vf", "scale=320:-2", frame.toString())
+            val format = if (isMp4(path)) arrayOf("-f", "mov") else emptyArray()
+            val output = ffmpeg(*format, "-i", path.toString(), "-frames:v", "1", "-vf", "scale=320:-2", frame.toString())
             val meta = store(path, 5, path.fileName.toString().substringAfterLast('.', "mp4").let { ".$it" })
             val cover =
                 Path.of(meta.s("filePath")).parent.parent.resolve("Thumb").resolve(meta.s("md5HexStr") + "_0.png")
@@ -326,6 +354,27 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
     }
 
     companion object {
+        private fun header(path: Path) = Files.newInputStream(path).use { it.readNBytes(12).toString(Charsets.ISO_8859_1) }
+
+        /**
+         * 识别FFmpeg支持的语音输入格式
+         */
+        fun voiceFormat(path: Path): String? {
+            val header = header(path)
+            return when {
+                header.startsWith("#!AMR") -> "amr"
+                header.startsWith("RIFF") && header.endsWith("WAVE") -> "wav"
+                header.startsWith("OggS") -> "ogg"
+                header.startsWith("\u001aE\u00df\u00a3") -> "matroska"
+                else -> null
+            }
+        }
+
+        fun isMp4(path: Path): Boolean {
+            val header = header(path)
+            return header.startsWith("\u0000\u0000") && header.startsWith("ftyp", 4)
+        }
+
         fun duration(output: String): Int {
             val match = checkNotNull(Regex("Duration:\\s*(\\d+):(\\d+):([\\d.]+)").find(output)) { "无法读取媒体时长" }
             return round(match.groupValues[1].toDouble() * 3600 + match.groupValues[2].toDouble() * 60 + match.groupValues[3].toDouble()).toInt()

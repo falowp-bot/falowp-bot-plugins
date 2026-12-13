@@ -10,7 +10,7 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 
 /**
- * 使用独立本地套接字接收事件，避免 NTQQ 日志污染协议数据
+ * 使用独立本地套接字接收事件，避免NTQQ日志污染协议数据
  */
 internal class WorkerEvents : AutoCloseable {
     private val directory = Files.createTempDirectory(
@@ -38,7 +38,7 @@ internal class WorkerEvents : AutoCloseable {
                 }
                 return
             }
-            // 安装客户端可能耗时较长，只有子进程退出才结束等待。
+            //安装客户端可能耗时较长，只有子进程退出才结束等待
             Thread.sleep(50)
         }
         check(process.exitValue() == 0) { "QQNative 子进程在建立事件连接前退出：${process.exitValue()}" }

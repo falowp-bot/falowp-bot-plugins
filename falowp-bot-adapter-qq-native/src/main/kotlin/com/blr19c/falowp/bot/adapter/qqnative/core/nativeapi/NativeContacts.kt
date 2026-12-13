@@ -80,10 +80,13 @@ internal class NativeContacts(private val bridge: NativeBridge) {
     }
 
     suspend fun has(id: String): Boolean {
-        if (id in groups()) return true
+        return id in groups() || isFriend(id)
+    }
+
+    suspend fun isFriend(id: String, fresh: Boolean = true): Boolean {
         val uid =
             runCatching { uid(id) }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return false
-        val result = bridge.invoke("buddy", "getBuddyListV2", "0", true, 0)
+        val result = bridge.invoke("buddy", "getBuddyListV2", "0", fresh, 0)
         check(result.path("data").isArray) { "NTQQ 好友列表读取失败" }
         return result.list("data").any { row -> row.list("buddyUids").any { it.asString() == uid } }
     }

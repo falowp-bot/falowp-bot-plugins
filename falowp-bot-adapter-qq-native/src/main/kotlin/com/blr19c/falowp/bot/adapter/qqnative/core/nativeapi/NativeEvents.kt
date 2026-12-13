@@ -128,9 +128,7 @@ internal class NativeEvents(
 
     suspend fun request(kind: String, row: JsonNode) {
         val data = if (kind == "friendRequest") {
-            if (row.path("isInitiator").asBoolean(false) || row.path("isDecide")
-                    .asBoolean(false) || (row.hasValue("reqType") && row.i("reqType") != 1)
-            ) return
+            if (!row.pendingFriend()) return
             val actor = contacts.uin(row.s("friendUin").ifEmpty { row.s("friendUid") })
             j(
                 obj(
@@ -143,7 +141,7 @@ internal class NativeEvents(
             )
         } else {
             val invite = row.i("type") == 1
-            if (row.i("status") != 1 || row.i("type") !in listOf(1, 5, 7)) return
+            if (!row.pendingGroup()) return
             val applicant = row.path(if (invite) "user2" else "user1")
             j(
                 obj(
@@ -172,7 +170,7 @@ internal class NativeEvents(
         val key = "${row.i("chatType")}/${row.s("peerUid")}/${row.s("msgId")}"
         val storageKey = HistoryKey(account.s("id"), row.i("chatType"), row.s("peerUid"), row.s("msgId"))
         val revoked = row.list("elements").any { it.path("grayTipElement").hasValue("revokeElement") }
-        // 先保存 NTQQ 原始消息，再解析内容或下载媒体，保留尚未支持的消息元素
+        //先保存NTQQ原始消息，再解析内容或下载媒体，保留尚未支持的消息元素
         if (!revoked && !history.containsKey(key) && row.list("elements").isNotEmpty()) {
             archive.put(storageKey, j(obj("raw" to row)))
         }
@@ -184,7 +182,7 @@ internal class NativeEvents(
                 gray(row, gray, original)?.let { notice("${it.s("kind")}/$key", it) }
             }
         }
-        // 撤回通知的灰条不能覆盖已保存的消息原文
+        //撤回通知的灰条不能覆盖已保存的消息原文
         if (revoked) return
         val own = row.s("senderUid") == account.s("uid") || row.s("senderUin") == account.s("id")
         if (history.containsKey(key) || (updatesOnly && !(own && row.i("sendStatus") in listOf(
@@ -297,3 +295,15 @@ internal class NativeEvents(
         return j(base + obj("kind" to "nudge", "actor" to contacts.uin(ids[0]), "member" to contacts.uin(ids[1])))
     }
 }
+
+/**
+ * 判断好友申请是否待处理
+ */
+internal fun JsonNode.pendingFriend() =
+    !path("isInitiator").asBoolean(false) && !path("isDecide").asBoolean(false) &&
+            (!hasValue("reqType") || i("reqType") == 1)
+
+/**
+ * 判断加群申请是否待处理
+ */
+internal fun JsonNode.pendingGroup() = i("status") == 1 && i("type") in listOf(1, 5, 7)

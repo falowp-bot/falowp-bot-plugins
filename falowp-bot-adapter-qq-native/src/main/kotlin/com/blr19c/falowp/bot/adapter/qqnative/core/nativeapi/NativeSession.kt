@@ -21,7 +21,7 @@ internal class NativeSession(
     private val onStatus: (QQNativeStatus) -> Unit,
     private val onReady: (JsonNode) -> Unit,
     private val beforeOnline: suspend () -> Unit = {},
-    private val stop: () -> Unit
+    private val requireScan: Boolean = false
 ) : AutoCloseable, Log {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val version = host.s("version")
@@ -39,10 +39,9 @@ internal class NativeSession(
         try {
             block()
         } catch (error: Exception) {
-            if (error is CancellationException) throw error
+            currentCoroutineContext().ensureActive()
             log().error("QQNative 会话失败", error)
             onStatus(QQNativeStatus(QQNativeSessionPhase.ERROR, "NTQQ 会话失败：${error.message}"))
-            stop()
         }
     }
 
@@ -108,7 +107,7 @@ internal class NativeSession(
         )
         bridge.invoke("login", "connect")
         delay(1200.milliseconds)
-        restore()
+        if (requireScan) requestQr(reason = "短时间内多次被强制下线，请扫码确认登录") else restore()
     }
 
     private fun save(value: JsonNode) {
@@ -176,7 +175,11 @@ internal class NativeSession(
         when (event.s("name")) {
             "onQRCodeGetPicture" -> if (account == null) data.s("pngBase64QrcodeData")
                 .removePrefix("data:image/png;base64,").takeIf { it.isNotBlank() }
-                ?.let { onStatus(QQNativeStatus(QQNativeSessionPhase.SCAN, "请用手机 QQ 扫码并确认登录", it)) }
+                ?.let {
+                    val message = if (requireScan) "多次被强制下线，已暂停自动登录。请扫码重新登录。"
+                    else "请用手机 QQ 扫码并确认登录"
+                    onStatus(QQNativeStatus(QQNativeSessionPhase.SCAN, message, it))
+                }
 
             "onQRCodeSessionFailed" -> if (account == null) {
                 onStatus(QQNativeStatus(QQNativeSessionPhase.WAITING_QR, "正在刷新二维码"))
@@ -203,7 +206,9 @@ internal class NativeSession(
                 launch { online() }
             }
 
-            "onKickedOffLine" -> stop()
+            "onKickedOffLine" -> {
+                onStatus(QQNativeStatus(QQNativeSessionPhase.KICKED, "QQ 账号已被强制下线"))
+            }
         }
     }
 
@@ -265,7 +270,7 @@ internal class NativeSession(
 
     private suspend fun online() {
         val user = checkNotNull(account)
-        // 先初始化 Kotlin 会话状态，再注册监听器，避免丢失提前到达的原生事件
+        //先初始化Kotlin会话状态，再注册监听器，避免丢失提前到达的原生事件
         onReady(
             j(
                 obj(
@@ -292,6 +297,7 @@ internal class NativeSession(
         bridge.msg(
             "addKernelMsgListener",
             listener(
+                "onKickedOffLine",
                 "onRecvMsg",
                 "onRecvSysMsg",
                 "onRichMediaDownloadComplete",
@@ -314,13 +320,61 @@ internal class NativeSession(
         val online = QQNativeStatus(
             QQNativeSessionPhase.ONLINE, "QQ ${user.s("uin")} 已上线",
             accountId = user.s("uin"), nickname = user.s("nickName").ifEmpty { user.s("nick") })
+        //联系人可能来自缓存，仅在消息服务真正连通后发布上线状态
+        withTimeout(20_000.milliseconds) {
+            while (connectionState() != MSF_CONNECTED) delay(1000.milliseconds)
+        }
         onStatus(online)
-        runCatching {
-            bridge.invoke("login", "getLoginList").list("LocalLoginInfoList")
-                .firstOrNull { it.s("uin") == user.s("uin") }
-        }.onFailure { if (it is CancellationException) throw it }
-            .getOrNull()?.takeIf { it.s("nickName").isNotBlank() }
-            ?.let { onStatus(online.copy(nickname = it.s("nickName"))) }
+        val profile = runCatching {
+            withTimeout(3000.milliseconds) {
+                bridge.invoke("login", "getLoginList").list("LocalLoginInfoList")
+                    .firstOrNull { it.s("uin") == user.s("uin") }
+            }
+        }.onFailure { currentCoroutineContext().ensureActive() }.getOrNull()
+        val nickname = profile?.s("nickName")?.takeIf { it.isNotBlank() }
+        val current = if (nickname == null) online else online.copy(nickname = nickname)
+        if (online != current) onStatus(current)
+        monitor(current)
+    }
+
+    private suspend fun connectionState(): Int = withTimeout(4000.milliseconds) {
+        val state = bridge.invoke("msf", "getMsfStatus")
+        check(state.isIntegralNumber) { "无法读取 QQ 消息连接状态" }
+        state.asInt()
+    }
+
+    /**
+     * 独立于业务请求队列监测消息连接，短暂断线时等待NTQQ自行恢复
+     */
+    private suspend fun monitor(online: QQNativeStatus) {
+        var failures = 0
+        while (true) {
+            delay(5000.milliseconds)
+            val state = try {
+                connectionState()
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
+                null
+            }
+            if (state == MSF_CONNECTED) {
+                if (failures > 0) onStatus(online)
+                failures = 0
+                continue
+            }
+            failures++
+            if (failures == 1) {
+                log().warn("QQNative 消息连接不可用，MSF 状态={}，等待恢复", state)
+                onStatus(QQNativeStatus(QQNativeSessionPhase.RECONNECTING, "QQ 消息连接中断，正在尝试恢复"))
+            }
+            if (failures >= 3) {
+                onStatus(QQNativeStatus(QQNativeSessionPhase.ERROR, "QQ 消息连接未恢复，正在重新登录"))
+                return
+            }
+        }
+    }
+
+    private companion object {
+        const val MSF_CONNECTED = 1
     }
 
     override fun close() {
@@ -329,7 +383,7 @@ internal class NativeSession(
 }
 
 /**
- * 固定版本的 Linux QQ 按架构使用各自的登录认证 AppID
+ * 固定版本的Linux QQ按架构使用各自的登录认证AppID
  */
 internal fun nativeAppId(version: String, arch: String): String {
     require(version == "3.2.36-55173") { "未经验证的 NTQQ 版本：$version" }

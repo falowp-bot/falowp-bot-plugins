@@ -1,10 +1,12 @@
 @file:Suppress("unused")
+@file:CapabilityCategory("账号与好友")
 
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand
 
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeBotApi
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityPolicy
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityScope
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.QQNativeOnlineStatus
@@ -49,7 +51,7 @@ suspend fun QQNativeBotApi.getFriendList(noCache: Boolean = true): List<QQNative
  * @param count 获取数量
  */
 @Capability(
-    id = "qqnative.getRecentContact", name = "获取最近会话",
+    id = "qqnative.getRecentContact", name = "获取最近会话", category = "消息与会话",
     auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
 @CapabilityParam(name = "count", desc = "获取数量")

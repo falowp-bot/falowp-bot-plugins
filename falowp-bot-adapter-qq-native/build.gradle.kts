@@ -1,14 +1,10 @@
-version = "3.0.0-alpha.2.1"
-
-mavenPublishing {
-    coordinates(project.group.toString(), project.name, project.version.toString())
-}
-
 dependencies {
     implementation("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
     compileOnly(project(":falowp-bot-utils-db"))
     implementation("org.jetbrains.exposed:exposed-jdbc:1.6.1")
     implementation("org.xerial:sqlite-jdbc:3.54.1.0")
+    implementation("com.webauthn4j:webauthn4j-core:0.32.1.RELEASE")
+    implementation("tools.jackson.dataformat:jackson-dataformat-cbor:3.3.0")
     implementation("io.github.kasukusakura:silk-codec:0.0.5")
 }
 

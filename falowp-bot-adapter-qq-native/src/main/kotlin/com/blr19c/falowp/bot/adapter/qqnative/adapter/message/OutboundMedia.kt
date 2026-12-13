@@ -55,11 +55,29 @@ internal class OutboundMedia : AutoCloseable {
             } else {
                 temp(".image").also { part.image.toFile(it.toFile()) }
             }
-            ImageIO.createImageInputStream(image.toFile()).use { stream ->
-                val reader = ImageIO.getImageReaders(stream).asSequence().firstOrNull() ?: error("无法读取图片格式")
+            imagePart(image)
+        }
+
+        else -> error("QQNative 不支持扩展消息 ${part.javaClass.name}")
+    }
+
+    override fun close() {
+        temporary.forEach { Files.deleteIfExists(it) }
+    }
+
+    companion object {
+        fun imagePart(image: Path, upload: Boolean = false): QQNativeOutgoingPart.Image {
+            return ImageIO.createImageInputStream(image.toFile()).use { stream ->
+                val reader = ImageIO.getImageReaders(stream).asSequence().firstOrNull() ?: throw IllegalArgumentException("无法读取图片格式")
                 try {
                     reader.input = stream
                     val format = reader.formatName.lowercase()
+                    val width = reader.getWidth(0)
+                    val height = reader.getHeight(0)
+                    if (upload) {
+                        require(format in setOf("png", "gif", "bmp", "jpeg", "jpg"))
+                        require(width > 0 && height > 0 && width.toLong() * height <= 50_000_000)
+                    }
                     QQNativeOutgoingPart.Image(
                         image, ".$format",
                         when (format) {
@@ -68,18 +86,12 @@ internal class OutboundMedia : AutoCloseable {
                             "bmp" -> 1005
                             else -> 1000
                         },
-                        reader.getWidth(0), reader.getHeight(0)
+                        width, height
                     )
                 } finally {
                     reader.dispose()
                 }
             }
         }
-
-        else -> error("QQNative 不支持扩展消息 ${part.javaClass.name}")
-    }
-
-    override fun close() {
-        temporary.forEach { Files.deleteIfExists(it) }
     }
 }

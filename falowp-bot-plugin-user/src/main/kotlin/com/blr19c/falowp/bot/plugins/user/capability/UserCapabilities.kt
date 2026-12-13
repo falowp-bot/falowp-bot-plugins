@@ -6,6 +6,7 @@ import com.blr19c.falowp.bot.plugins.user.service.UserBanRepository
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
@@ -13,6 +14,7 @@ import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 /**
  * 会话和操作人均从可信消息上下文取得,不接受业务参数指定其他群或机器人
  */
+@CapabilityCategory("用户管理")
 abstract class UserCapabilities : PluginLifecycle {
     private suspend fun CapabilityContext.current() = resolveMessageBotApi(UserAccess::class).receiveMessage
 

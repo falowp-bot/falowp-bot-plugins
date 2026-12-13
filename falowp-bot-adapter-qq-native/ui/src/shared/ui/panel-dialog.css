@@ -1,0 +1,58 @@
+/* 各页面的菜单和对话框共用标题栏、滚动区和操作区 */
+.panel-dialog.modal__dialog {
+    width: min(560px, 94vw); max-width: none; max-height: min(840px, 90dvh);
+    padding: 0; gap: 0; border-radius: 25px; overflow: hidden;
+    background: var(--surface); color: var(--foreground);
+    box-shadow: 0 24px 84px #0b1e4226, 0 4px 15px #0b1e4212;
+}
+.panel-dialog.modal__dialog.wide { width: min(840px, 94vw); }
+.panel-dialog .panel-dialog-heading {
+    display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 21px 24px;
+    flex: none; border-bottom: 1px solid var(--line);
+}
+.panel-dialog-heading > div { flex: 1; min-width: 0; }
+.panel-dialog-heading .modal__heading { font-size: 20px; font-weight: 600; letter-spacing: 0; }
+.panel-dialog-heading small { margin-top: 2px; }
+.panel-dialog-heading .button { border-radius: 50%; background: var(--soft); color: var(--secondary); width: 34px; height: 34px; }
+.panel-dialog-heading .button:hover { color: var(--accent); background: var(--accent-soft); }
+.panel-dialog .panel-dialog-body { color: var(--foreground); margin: 0; padding: 22px 24px 25px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.menu-symbol { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 13px; color: var(--accent); background: var(--accent-soft); }
+.menu-symbol.green { color: var(--good); background: var(--green); }
+.menu-symbol.violet { color: light-dark(#7b50ba,#d1b6ff); background: #9362ed1a; }
+.menu-symbol.orange { color: light-dark(#b56804,#fec66c); background: #f1a23d21; }
+.menu-group h3 { margin: 0 0 9px 4px; font-size: 13px; color: var(--secondary); font-weight: 550; }
+.menu-group + .menu-group { margin-top: 19px; }
+.menu-group > div, .panel-dialog .items, .menu-feed article { border: 1px solid var(--line); border-radius: 17px; overflow: hidden; }
+.menu-row { display: flex; align-items: center; width: 100%; gap: 13px; padding: 12px 15px; text-align: left; transition: background .15s; }
+.menu-row:focus-visible { outline-offset: -3px; }
+.menu-row .menu-symbol { width: 34px; height: 34px; border-radius: 10px; }
+.menu-row svg, .panel-dialog .button svg { width: 18px; height: 18px; }
+.menu-row > svg { margin-left: auto; color: var(--secondary); transition: transform .2s; }
+.menu-row:hover { background: var(--soft); color: var(--accent); }
+.menu-row:hover > svg { transform: translateX(3px); color: inherit; }
+.menu-row + .menu-row, .panel-dialog .items li + li { border-top: 1px solid var(--line); }
+.menu-note, .menu-callout { display: flex; align-items: center; gap: 9px; padding: 12px 16px; border-radius: 13px; font-size: 14px; }
+.menu-note { margin-bottom: 14px; color: var(--good); background: var(--green); }
+.menu-callout { color: var(--foreground); background: var(--soft); }
+.empty-menu { display: grid; justify-items: center; align-content: center; color: var(--secondary); min-height: 170px; gap: 13px; }
+.menu-feed article { margin-top: 13px; padding: 16px; }
+.menu-feed article p { color: var(--foreground); margin: 6px 0; white-space: pre-wrap; }
+.menu-feed article .row { justify-content: flex-end; margin-top: 14px; }
+.menu-tools { display: flex; gap: 12px; align-items: center; justify-content: end; flex-wrap: wrap; }
+.menu-tools:has(> *) { margin-bottom: 14px; }
+.menu-tools .search { flex: 1; min-width: min(200px,100%); }
+.panel-dialog .dialog-form { gap: 17px; margin: 0; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.panel-dialog .dialog-form .actions {
+    position: sticky; bottom: -25px; z-index: 1; margin: 0 0 -25px; padding: 15px 0 20px;
+    background: var(--surface); border-top: 1px solid var(--line);
+}
+.panel-dialog .dialog-form :is(input, textarea, button) { scroll-margin-bottom: 80px; }
+.panel-dialog .actions .button { min-width: 88px; }
+@media (max-width: 600px) {
+    .panel-dialog.modal__dialog { border-radius: 20px; max-height: 92dvh; }
+    .panel-dialog .panel-dialog-heading { padding: 16px; gap: 10px; }
+    .panel-dialog-heading .modal__heading { font-size: 18px; }
+    .panel-dialog .panel-dialog-body { padding: 16px; }
+    .panel-dialog .dialog-form .actions { bottom: -16px; margin-bottom: -16px; padding-block: 12px 16px; }
+    .panel-dialog .actions .button { min-width: 0; }
+}

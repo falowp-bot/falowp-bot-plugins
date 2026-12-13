@@ -46,6 +46,10 @@ internal class NativeExtensions(
             )
         }[2].toList()
 
+    private suspend fun buddyRequests() = callbacks.await("onBuddyReqChange") {
+        bridge.invoke("buddy", "getBuddyReq")
+    }.first().list("buddyReqs")
+
     private suspend fun message(group: String, id: String): JsonNode {
         require(group.isNotBlank() && id.isNotBlank()) { "需要群号和消息 ID" }
         return bridge.msg("getMsgsByMsgId", Peer(2, group), listOf(id)).list("msgList")
@@ -294,10 +298,29 @@ internal class NativeExtensions(
                 )
             }
 
+            "pending_friend_requests" -> j(buddyRequests().filter { it.pendingFriend() }.map { row ->
+                obj(
+                    "flag" to row.s("reqTime"),
+                    "actor" to row.s("friendUin").ifBlank { contacts.uin(row.s("friendUid")) },
+                    "name" to row.s("friendNick"),
+                    "comment" to row.s("extWords").ifBlank { row.s("extMsg") }
+                )
+            })
+
+            "pending_group_requests" -> j(notifications(false).filter { it.pendingGroup() }.map { row ->
+                val invite = row.i("type") == 1
+                val user = row.path(if (invite) "user2" else "user1")
+                obj(
+                    "flag" to row.s("seq"), "invite" to invite,
+                    "actor" to user.s("uin").ifBlank { contacts.uin(user.s("uid")) },
+                    "name" to user.s("nickName"), "comment" to row.s("postscript"),
+                    "group" to row.path("group").s("groupCode"), "groupName" to row.path("group").s("groupName")
+                )
+            })
+
             "set_friend_add_request" -> {
-                val rows = callbacks.await("onBuddyReqChange") { bridge.invoke("buddy", "getBuddyReq") }.first()
-                    .list("buddyReqs")
-                val row = rows.firstOrNull { it.s("reqTime") == args.s("flag") } ?: error("好友申请不存在")
+                val row = buddyRequests().singleOrNull { it.s("reqTime") == args.s("flag") && it.pendingFriend() }
+                    ?: error("好友申请不存在、已处理或标识不唯一")
                 val ack = bridge.invoke(
                     "buddy",
                     "approvalFriendRequest",
@@ -447,7 +470,7 @@ internal class NativeExtensions(
                         true,
                         args.i("count").takeIf { it > 0 } ?: 100).firstOrNull { it.s("seq") == args.s("flag") }
                 }
-                checkNotNull(row) { "加群申请不存在" }
+                check(row != null && row.pendingGroup()) { "加群申请不存在或已处理" }
                 unit(
                     "group",
                     "operateSysNotify",
