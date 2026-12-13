@@ -1,14 +1,9 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.history
 
-import com.blr19c.falowp.bot.system.Log
+import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import com.blr19c.falowp.bot.system.adapterConfigProperty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.exposed.v1.jdbc.Database
-import org.sqlite.SQLiteConfig
-import org.sqlite.SQLiteDataSource
-import java.nio.file.Files
-import java.nio.file.Path
 
 internal data class HistorySettings(
     val enabled: Boolean = true,
@@ -34,52 +29,21 @@ internal data class HistorySettings(
 }
 
 /**
- * 根据配置选择共享数据库或本地存储，并按需包装持久化补偿日志
+ * 共享数据库直接提交事务，本地SQLite通过补偿日志恢复未完成的写入
  */
-internal object HistoryStores : Log {
-    private const val DB_CLASS = "com.blr19c.falowp.bot.plugins.db.Database"
-
-    suspend fun open(
-        settings: HistorySettings,
-        root: Path,
-        loader: ClassLoader = javaClass.classLoader
-    ): MessageHistory = withContext(Dispatchers.IO) {
-        if (!settings.enabled || settings.backend == "memory") return@withContext MemoryMessageHistory()
-        val dbPresent = try {
-            Class.forName(DB_CLASS, false, loader)
-            true
-        } catch (_: ClassNotFoundException) {
-            false
-        }
-        val backend = if (settings.backend == "auto") if (dbPresent) "db" else "sqlite" else settings.backend
-        val database = when (backend) {
-            "db" -> {
-                check(dbPresent) { "history.backend=db 需要引入 falowp-bot-utils-db" }
-                SharedHistoryDatabase.resolve(settings.database)
-            }
-
-            "sqlite" -> {
-                val configured = Path.of(settings.sqlitePath)
-                val path =
-                    (if (configured.isAbsolute) configured else root.resolve(configured)).toAbsolutePath().normalize()
-                Files.createDirectories(path.parent)
-                val config = SQLiteConfig().apply {
-                    busyTimeout = 5000
-                    setJournalMode(SQLiteConfig.JournalMode.WAL)
-                }
-                val source = SQLiteDataSource(config).apply { url = "jdbc:sqlite:$path" }
-                Database.connect(source)
-            }
-
-            else -> error("未知消息记录存储：$backend")
-        }
-        val store = JournalMessageHistory(
-            ExposedMessageHistory(database, settings.retentionDays),
-            root.resolve("history-pending"), settings.retentionDays
-        )
-        store.replay()
-        log().info("QQNative 消息记录：{}，保留 {} 天", backend, settings.retentionDays)
-        store
+internal object HistoryStores {
+    suspend fun open(storage: NativeStorage): MessageHistory = withContext(Dispatchers.IO) {
+        if (!storage.persistHistory) return@withContext MemoryMessageHistory()
+        val days = storage.settings.retentionDays
+        if (storage.shared) return@withContext ExposedMessageHistory(storage.database, days)
+        val history = SQLiteMessageHistory(storage.root.resolve(storage.settings.sqlitePath), days)
+        JournalMessageHistory(history, storage.root.resolve("history-pending"), days).also { it.replay() }
     }
 
+    fun inbox(storage: NativeStorage, account: String): NativeEventInbox {
+        if (!storage.persistHistory) return FileEventInbox()
+        if (storage.shared) return ExposedEventInbox(storage, account)
+        val directory = storage.root.resolve("event-inbox").resolve(HistoryKey(account, 0, "", "").hash)
+        return FileEventInbox(directory)
+    }
 }

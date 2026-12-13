@@ -1,16 +1,12 @@
 package com.blr19c.falowp.bot.adapter.qqnative.ui.audit
 
-import com.blr19c.falowp.bot.adapter.qqnative.core.transport.qqDataDirectory
+import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.sqlite.SQLiteDataSource
-import java.nio.file.Files
-import java.nio.file.attribute.PosixFilePermissions
-import java.sql.Connection
 
 internal fun ApplicationCall.deviceName(): String {
     val agent = request.headers[HttpHeaders.UserAgent].orEmpty()
@@ -35,35 +31,34 @@ internal fun ApplicationCall.audit(action: String, detail: String = "") {
 
 internal fun ApplicationCall.actor(name: String) = attributes.put(actorKey, name)
 
+internal data class AuditRecord(
+    val time: Long,
+    val actor: String,
+    val device: String,
+    val address: String,
+    val action: String,
+    val detail: String,
+    val status: Int,
+    val id: Long = 0
+)
+
+internal interface AuditStore {
+    fun append(record: AuditRecord)
+    fun list(): List<AuditRecord>
+
+    companion object {
+        const val LIMIT = 500
+        fun cutoff() = System.currentTimeMillis() - 30L * 86400000
+    }
+}
+
 /**
  * 只记录操作元数据，禁止存储请求体、登录凭据、聊天内容和能力返回值
  */
 internal object ConsoleAudit {
-    private val db by lazy {
-        val path = qqDataDirectory().resolve("console-audit.sqlite")
-        Files.createDirectories(path.parent)
-        if (!Files.exists(path)) Files.createFile(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-        SQLiteDataSource().apply {
-            url = "jdbc:sqlite:$path"
-            connection.use { db ->
-                db.createStatement().use {
-                    it.executeUpdate(
-                        """CREATE TABLE IF NOT EXISTS events (
-                            id INTEGER PRIMARY KEY, time INTEGER, actor TEXT, device TEXT, address TEXT,
-                            action TEXT, detail TEXT, status INTEGER)"""
-                    )
-                }
-            }
-        }
-    }
-
-    private fun prune(connection: Connection) {
-        connection.prepareStatement(
-            "DELETE FROM events WHERE time < ? OR id <= (SELECT MAX(id) - 500 FROM events)"
-        ).use {
-            it.setLong(1, System.currentTimeMillis() - 30L * 86400000)
-            it.executeUpdate()
-        }
+    private val store by lazy {
+        val storage = NativeStorage.current
+        if (storage.shared) ExposedAuditStore(storage) else SQLiteAuditStore(storage.root.resolve("console-audit.sqlite"))
     }
 
     suspend fun record(call: ApplicationCall) {
@@ -72,42 +67,16 @@ internal object ConsoleAudit {
         if (status == 429) return
         withContext(Dispatchers.IO) {
             try {
-                db.connection.use { connection ->
-                    connection.prepareStatement(
-                        "INSERT INTO events(time,actor,device,address,action,detail,status) VALUES(?,?,?,?,?,?,?)"
-                    ).use {
-                        it.setLong(1, System.currentTimeMillis())
-                        it.setString(2, call.attributes.getOrNull(actorKey) ?: "未登录")
-                        it.setString(3, call.deviceName())
-                        it.setString(4, call.request.local.remoteAddress)
-                        it.setString(5, event.action)
-                        it.setString(6, event.detail)
-                        it.setInt(7, status)
-                        it.executeUpdate()
-                    }
-                    prune(connection)
-                }
+                val record = AuditRecord(
+                    System.currentTimeMillis(), call.attributes.getOrNull(actorKey) ?: "未登录",
+                    call.deviceName(), call.request.local.remoteAddress, event.action, event.detail, status
+                )
+                store.append(record)
             } catch (ex: Exception) {
                 call.application.environment.log.warn("管理台审计记录写入失败", ex)
             }
         }
     }
 
-    suspend fun list() = withContext(Dispatchers.IO) {
-        db.connection.use { connection ->
-            prune(connection)
-            connection.createStatement().use { statement ->
-                statement.executeQuery("SELECT * FROM events ORDER BY id DESC LIMIT 500").use { rows ->
-                    buildList {
-                        while (rows.next()) add(mapOf(
-                            "id" to rows.getLong("id"), "time" to rows.getLong("time"),
-                            "actor" to rows.getString("actor"), "device" to rows.getString("device"),
-                            "address" to rows.getString("address"), "action" to rows.getString("action"),
-                            "detail" to rows.getString("detail"), "status" to rows.getInt("status")
-                        ))
-                    }
-                }
-            }
-        }
-    }
+    suspend fun list(): List<AuditRecord> = withContext(Dispatchers.IO) { store.list() }
 }

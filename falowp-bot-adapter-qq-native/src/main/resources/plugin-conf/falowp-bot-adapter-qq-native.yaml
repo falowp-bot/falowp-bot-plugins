@@ -12,9 +12,15 @@ bot:
       # 如需限制，取消以下两行注释并列出允许的完整 ID。空列表禁止调用
       # ui:
       #   capabilities: ["system.status", "system.plugin.list"]
+      # 多个实例共用数据库时应分别指定稳定且唯一的标识，隔离登录资料、设备、事件及审计
+      storageId: default
       history:
+        # 仅控制消息历史和待处理事件的持久化
         enabled: true
+        # auto 优先使用 DB 工具，未引入时使用本地存储。db 强制使用数据库，sqlite 强制使用本地存储
+        # memory 仅将消息和事件放在内存中，其他记录按 auto 选择存储
         backend: auto
+        # 使用 DB 工具时，所有持久化记录使用同一数据源，留空表示主数据源
         database: ""
         sqlitePath: messages.sqlite
         retentionDays: 30

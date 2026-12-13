@@ -1,7 +1,8 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.transport
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.QQNativeAccount
-import com.blr19c.falowp.bot.adapter.qqnative.core.history.*
+import com.blr19c.falowp.bot.adapter.qqnative.core.history.HistoryStores
+import com.blr19c.falowp.bot.adapter.qqnative.core.history.MessageHistory
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeBridge
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeRuntime
@@ -10,6 +11,7 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNotice
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.OnlinePeriod
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
+import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -68,12 +70,15 @@ internal class WorkerProcess(
     private var session: NativeSession? = null
     private var stopWorker: (() -> Unit)? = null
     private var lastKick: TimeSource.Monotonic.ValueTimeMark? = null
-    private lateinit var scanRequired: Path
+    private val storage by lazy { NativeStorage.current }
+    private val scanRequired by lazy { storage.record("require-scan") }
+
+    @Volatile
+    private var forceScan = false
+
     private val pending = ConcurrentHashMap<String, CompletableDeferred<JsonNode>>()
     private lateinit var period: OnlinePeriod
     private lateinit var history: MessageHistory
-    private lateinit var eventRoot: Path
-    private var persistEvents = false
 
     private var onReady: () -> Unit = {}
 
@@ -89,19 +94,15 @@ internal class WorkerProcess(
 
     private fun supervise() {
         check(System.getProperty("os.name") == "Linux") { "需要 Linux NTQQ 运行环境" }
-        val root = qqDataDirectory()
+        val root = storage.root
         Files.createDirectories(
             root,
             PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
         )
         FileChannel.open(root.resolve("runtime.lock"), CREATE, WRITE).use { channel ->
             checkNotNull(channel.tryLock()) { "此目录已被另一个 QQNative 实例使用" }.use {
-                period = OnlinePeriod(root)
-                scanRequired = root.resolve("require-scan")
-                val settings = HistorySettings.configured()
-                history = runBlocking(Dispatchers.IO) { HistoryStores.open(settings, root) }
-                eventRoot = root.resolve("event-inbox")
-                persistEvents = settings.enabled && settings.backend != "memory"
+                period = OnlinePeriod(storage.record("online-since"))
+                history = runBlocking(Dispatchers.IO) { HistoryStores.open(storage) }
                 val scripts = Files.createTempDirectory(root, ".scripts.")
                 try {
                     for (name in listOf(
@@ -122,7 +123,7 @@ internal class WorkerProcess(
                     while (true) {
                         runCatching { runWorker(root, scripts) }.onFailure { log().warn("QQNative 子进程退出", it) }
                         if (status.phase == QQNativeSessionPhase.KICKED) {
-                            val requireScan = Files.exists(scanRequired)
+                            val requireScan = forceScan
                             val message = if (requireScan) "短时间内多次被强制下线，已暂停自动登录，正在准备二维码"
                             else "QQ 账号已被强制下线，10 秒后尝试重新登录"
                             status = QQNativeStatus(QQNativeSessionPhase.KICKED, message)
@@ -154,7 +155,10 @@ internal class WorkerProcess(
             process.descendants().toList().asReversed().forEach { it.destroy() }
             process.destroy()
         }
-        val shutdown = Thread(stopProcess)
+        val shutdown = Thread {
+            stopProcess.run()
+            runtime?.close()
+        }
         Runtime.getRuntime().addShutdownHook(shutdown)
         try {
             synchronized(this) {
@@ -244,7 +248,7 @@ internal class WorkerProcess(
                     updateStatus(active, updated)
                 }, { account -> openAccount(active, account) }, beforeOnline = {
                     checkNotNull(runtime).prepare()
-                }, requireScan = Files.exists(scanRequired))
+                }, requireScan = forceScan || scanRequired.read() != null)
                 session = active
                 active.start()
             }
@@ -279,7 +283,10 @@ internal class WorkerProcess(
                 log().warn("QQNative 会话已中断，阶段={}", updated.phase)
                 stopWorker?.invoke()
                 if (updated.phase == QQNativeSessionPhase.KICKED) {
-                    if (lastKick?.let { it.elapsedNow() < 5.minutes } == true) Files.writeString(scanRequired, "")
+                    if (lastKick?.let { it.elapsedNow() < 5.minutes } == true) {
+                        forceScan = true
+                        scanRequired.write(byteArrayOf(1))
+                    }
                     lastKick = TimeSource.Monotonic.markNow()
                 }
                 return
@@ -292,7 +299,10 @@ internal class WorkerProcess(
             val id = checkNotNull(updated.accountId)
             val alreadyOnline = status.phase == QQNativeSessionPhase.ONLINE && status.accountId == id
             val recovered = status.phase == QQNativeSessionPhase.RECONNECTING
-            if (!alreadyOnline && !recovered) Files.deleteIfExists(scanRequired)
+            if (!alreadyOnline && !recovered) {
+                scanRequired.delete()
+                forceScan = false
+            }
             status = updated.copy(onlineSince = period.online(id))
             if (alreadyOnline || recovered) return
             runtime?.start()
@@ -310,7 +320,7 @@ internal class WorkerProcess(
             request(op, id, args)
         }
         account = id
-        val inbox = NativeEventInbox(if (persistEvents) eventRoot.resolve(HistoryKey(id, 0, "", "").hash) else null)
+        val inbox = HistoryStores.inbox(storage, id)
         active = NativeRuntime(
             raw, event,
             { message -> onMessage(message, boundAccount(id, active)) },

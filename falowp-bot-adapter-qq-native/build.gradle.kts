@@ -1,11 +1,11 @@
 dependencies {
     implementation("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
-    compileOnly(project(":falowp-bot-utils-db"))
-    implementation("org.jetbrains.exposed:exposed-jdbc:1.6.1")
-    implementation("org.xerial:sqlite-jdbc:3.54.1.0")
     implementation("com.webauthn4j:webauthn4j-core:0.32.1.RELEASE")
-    implementation("tools.jackson.dataformat:jackson-dataformat-cbor:3.3.0")
     implementation("io.github.kasukusakura:silk-codec:0.0.5")
+
+    //共享数据源由应用按需引入，本地消息记录和管理台审计使用SQLite
+    compileOnly(project(":falowp-bot-utils-db"))
+    runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")
 }
 
 val ui = layout.projectDirectory.dir("ui")

@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.QQNativeAccount
+import com.blr19c.falowp.bot.adapter.qqnative.core.history.FileEventInbox
 import com.blr19c.falowp.bot.adapter.qqnative.core.history.MemoryMessageHistory
 import com.blr19c.falowp.bot.adapter.qqnative.core.history.MessageHistory
 import com.blr19c.falowp.bot.adapter.qqnative.core.history.NativeEventInbox
@@ -21,7 +22,7 @@ internal class NativeRuntime(
     onMessage: (QQNativeMessage) -> Unit,
     onNotice: (QQNativeNotice) -> Unit,
     history: MessageHistory = MemoryMessageHistory(),
-    private val inbox: NativeEventInbox = NativeEventInbox(),
+    private val inbox: NativeEventInbox = FileEventInbox(),
     startImmediately: Boolean = true
 ) : AutoCloseable, Log {
     private val bridge = NativeBridge(call)
@@ -90,7 +91,7 @@ internal class NativeRuntime(
                             events.callback(
                                 name,
                                 args,
-                                "callback/" + (entry.path?.fileName?.toString() ?: System.nanoTime().toString())
+                                "callback/" + (entry.id ?: System.nanoTime().toString())
                             )
                             true
                         }
@@ -145,7 +146,7 @@ internal class NativeRuntime(
 
             "onMemberInfoChange" -> if (args.size >= 3) contacts.memberUpdate(args[0].asString(), args[2])
         }
-        if (entry != null) check(incoming.trySend(entry).isSuccess) { "QQ 消息队列已关闭，未处理回调保留在本地收件箱" }
+        if (entry != null) check(incoming.trySend(entry).isSuccess) { "QQ 消息队列已关闭，未处理回调未确认" }
     }
 
     /**
@@ -161,10 +162,13 @@ internal class NativeRuntime(
         return QQNativeAccount(account.s("id"), operations, operations, nickname, chats, operations::expand)
     }
 
+    @Synchronized
     override fun close() {
+        if (closed) return
         closed = true
         requests.close()
         incoming.close()
         scope.cancel()
+        media.close()
     }
 }

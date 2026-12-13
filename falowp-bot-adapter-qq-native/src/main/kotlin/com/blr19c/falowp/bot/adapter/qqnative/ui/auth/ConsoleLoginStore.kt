@@ -1,10 +1,7 @@
 package com.blr19c.falowp.bot.adapter.qqnative.ui.auth
 
-import com.blr19c.falowp.bot.adapter.qqnative.core.transport.qqDataDirectory
+import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import com.blr19c.falowp.bot.system.json.Json
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption.*
-import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -41,7 +38,8 @@ internal data class LoginSettings(
  * 所有读写均在ConsoleLogin的临界区内完成
  */
 internal class ConsoleLoginStore {
-    private val file = qqDataDirectory().resolve("console-login.v1")
+    private val record = NativeStorage.current.record("console-login.v1")
+    private var encoded: ByteArray? = null
     private var current: LoginSettings? = null
     private var fingerprint: ByteArray? = null
     private lateinit var key: SecretKeySpec
@@ -49,8 +47,8 @@ internal class ConsoleLoginStore {
 
     fun read(password: String): LoginSettings? {
         val hash = digest(password)
-        if (MessageDigest.isEqual(hash, fingerprint)) return current
-        val bytes = if (Files.exists(file)) Files.readAllBytes(file) else null
+        val bytes = record.read()
+        if (MessageDigest.isEqual(hash, fingerprint) && bytes.contentEquals(encoded)) return current
         val settings = if (bytes == null) LoginSettings() else if (bytes.size < 44) null else try {
             derive(password, bytes.copyOfRange(0, 16))
             val decrypted = cipher(Cipher.DECRYPT_MODE, bytes.copyOfRange(16, 28)).doFinal(bytes, 28, bytes.size - 28)
@@ -58,6 +56,7 @@ internal class ConsoleLoginStore {
         } catch (_: AEADBadTagException) {
             null
         }
+        encoded = bytes
         fingerprint = hash
         current = settings
         return settings
@@ -65,19 +64,14 @@ internal class ConsoleLoginStore {
 
     fun write(password: String, settings: LoginSettings, reset: Boolean = false) {
         if (!MessageDigest.isEqual(digest(password), fingerprint) || consolePassword() != password) throw SecurityException()
-        if (reset || !Files.exists(file)) derive(password, randomBytes(16))
+        check(record.read().contentEquals(encoded)) { "登录资料已更改，请刷新后重试" }
+        if (reset || encoded == null) derive(password, randomBytes(16))
         val nonce = randomBytes(12)
         val encrypted = cipher(Cipher.ENCRYPT_MODE, nonce).doFinal(Json.toJsonString(settings).toByteArray())
-        Files.createDirectories(file.parent)
-        val permissions = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
-        val temp = Files.createTempFile(file.parent, ".console-", ".tmp", permissions)
-        try {
-            Files.write(temp, salt + nonce + encrypted)
-            Files.move(temp, file, ATOMIC_MOVE, REPLACE_EXISTING)
-            current = settings
-        } finally {
-            Files.deleteIfExists(temp)
-        }
+        val bytes = salt + nonce + encrypted
+        record.write(bytes)
+        encoded = bytes
+        current = settings
     }
 
     private fun derive(password: String, value: ByteArray) {

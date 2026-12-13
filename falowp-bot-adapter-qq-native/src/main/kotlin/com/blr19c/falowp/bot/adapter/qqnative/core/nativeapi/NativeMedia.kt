@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeOutgoingPart
+import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -19,12 +20,42 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * 准备发送媒体并解析接收媒体，负责缓存、下载和视频缩略图回退
  */
-internal class NativeMedia(private val bridge: NativeBridge, private val configuration: JsonNode) : Log {
+internal class NativeMedia(private val bridge: NativeBridge, private val configuration: JsonNode) : AutoCloseable, Log {
 
     private val toolLock = Mutex()
     private var installed = false
     private val downloads = ConcurrentHashMap<String, CompletableDeferred<JsonNode>>()
     private val locks = Array(64) { Mutex() }
+
+    private val workspace = lazy { Files.createTempDirectory("qq-native-media-").toRealPath() }
+    private var closed = false
+
+    /**
+     * NTQQ和转码工具需要文件路径，数据库模式下仅保留当前会话的工作文件
+     */
+    @Synchronized
+    private fun cache(root: Path, directory: String, name: String): Path {
+        check(!closed) { "QQ 媒体会话已关闭" }
+        val parent = if (NativeStorage.current.shared) workspace.value else Files.createDirectories(root.resolve(directory))
+        return parent.resolve(name)
+    }
+
+    private fun local(root: Path, path: Path): Path? = runCatching {
+        val file = path.toRealPath()
+        val allowed = file.startsWith(root) || workspace.isInitialized() && file.parent == workspace.value
+        file.takeIf { allowed && Files.isRegularFile(it) && Files.size(it) > 0 }
+    }.getOrNull()
+
+    @Synchronized
+    override fun close() {
+        if (closed) return
+        closed = true
+        if (!workspace.isInitialized()) return
+        runCatching {
+            Files.newDirectoryStream(workspace.value).use { files -> files.forEach { Files.deleteIfExists(it) } }
+            Files.deleteIfExists(workspace.value)
+        }.onFailure { log().warn("QQNative 临时媒体清理失败", it) }
+    }
 
     fun complete(info: JsonNode) {
         if (info.i("thumbSize") == 0) downloads["${info.s("msgId")}/${info.s("msgElementId")}"]?.complete(info)
@@ -250,17 +281,13 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
 
     suspend fun read(message: JsonNode, element: JsonNode, data: JsonNode): String = withContext(Dispatchers.IO) {
         val root = Path.of(configuration.s("accountPath")).toRealPath()
-        fun local(candidate: String): Path? = runCatching {
-            Path.of(candidate).toRealPath()
-                .takeIf { it.startsWith(root) && Files.isRegularFile(it) && Files.size(it) > 0 }
-        }.getOrNull()
+        fun local(candidate: String) = runCatching { local(root, Path.of(candidate)) }.getOrNull()
         local(data.s("sourcePath").ifEmpty { data.s("filePath") })?.let { return@withContext it.toUri().toString() }
         val key = "${message.s("msgId")}/${element.s("elementId")}"
         locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
             val hash = digest("SHA-256", "${message.i("chatType")}/${message.s("peerUid")}/$key".toByteArray()).hex()
-            val file = root.resolve("falowp-downloads").resolve(hash)
+            val file = cache(root, "falowp-downloads", hash)
             local(file.toString())?.let { return@withLock it.toUri().toString() }
-            Files.createDirectories(file.parent)
             val temp = Path.of("$file.${UUID.randomUUID()}")
             val completed = CompletableDeferred<JsonNode>()
             downloads[key] = completed
@@ -304,11 +331,7 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
     suspend fun videoThumbnail(data: JsonNode, videoUri: String): String? = try {
         withContext(Dispatchers.IO) {
             val root = Path.of(configuration.s("accountPath")).toRealPath()
-            fun local(path: Path): Path? = runCatching {
-                path.toRealPath().takeIf { it.startsWith(root) && Files.isRegularFile(it) && Files.size(it) > 0 }
-            }.getOrNull()
-
-            fun image(path: Path): Path? = local(path)?.takeIf {
+            fun image(path: Path): Path? = local(root, path)?.takeIf {
                 runCatching {
                     if (Files.size(it) > 16 * 1024 * 1024) return@runCatching false
                     ImageIO.createImageInputStream(it.toFile()).use { input ->
@@ -329,13 +352,12 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
             }
             val uri = URI(videoUri)
             if (uri.scheme != "file") return@withContext null
-            val video = local(Path.of(uri)) ?: return@withContext null
+            val video = local(root, Path.of(uri)) ?: return@withContext null
             val identity = "thumbnail/$video/${Files.size(video)}/${Files.getLastModifiedTime(video).toMillis()}"
             val key = digest("SHA-256", identity.toByteArray()).hex()
             locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
-                val target = root.resolve("falowp-thumbnails").resolve("$key.png")
+                val target = cache(root, "falowp-thumbnails", "$key.png")
                 image(target)?.let { return@withLock it.toUri().toString() }
-                Files.createDirectories(target.parent)
                 val temporary = Files.createTempFile(target.parent, ".frame-", ".png")
                 try {
                     ffmpeg("-y", "-i", video.toString(), "-frames:v", "1", "-vf", "scale=320:-2", temporary.toString())

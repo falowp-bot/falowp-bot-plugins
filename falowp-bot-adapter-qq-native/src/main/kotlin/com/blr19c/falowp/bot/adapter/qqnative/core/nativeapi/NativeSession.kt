@@ -2,14 +2,12 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
+import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
 import tools.jackson.databind.JsonNode
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
-import java.nio.file.attribute.PosixFilePermissions
-import java.util.*
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -27,7 +25,9 @@ internal class NativeSession(
     private val version = host.s("version")
     private val appid = nativeAppId(version, host.s("arch"))
     private val accountPath = host.path("paths").s("accountPath")
-    private val deviceFile = Path.of(host.s("home"), "falowp-device.json")
+    private val deviceRecord = NativeStorage.current.record(
+        "falowp-device.json", Path.of(host.s("home"), "falowp-device.json")
+    )
     private lateinit var device: JsonNode
 
     @Volatile
@@ -65,9 +65,9 @@ internal class NativeSession(
         )
         val nativeGuid = bridge.invoke("login", "getMachineGuid").asString("")
         check(nativeGuid.isNotBlank()) { "NTQQ 未提供设备标识" }
-        val existingDevice = Files.exists(deviceFile)
+        val saved = withContext(Dispatchers.IO) { deviceRecord.read() }
         device =
-            if (existingDevice) withContext(Dispatchers.IO) { mapper.readTree(Files.readString(deviceFile)) }.also {
+            if (saved != null) mapper.readTree(saved).also {
                 check(
                     it.i("version") == 1 && it.s("hostname").isNotBlank() && it.s("guid").isNotBlank()
                 ) { "设备记录不完整" }
@@ -83,7 +83,7 @@ internal class NativeSession(
             }
         log().info(
             "QQNative 设备记录：{}，原生 GUID 与已保存 GUID 一致={}，宿主名称一致={}",
-            if (existingDevice) "复用" else "首次创建",
+            if (saved != null) "复用" else "首次创建",
             nativeGuid == device.s("guid"),
             host.s("hostname") == device.s("hostname")
         )
@@ -111,14 +111,7 @@ internal class NativeSession(
     }
 
     private fun save(value: JsonNode) {
-        val temp = Path.of("$deviceFile.${UUID.randomUUID()}")
-        try {
-            Files.createFile(temp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-            Files.writeString(temp, mapper.writeValueAsString(value))
-            Files.move(temp, deviceFile, StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(temp)
-        }
+        deviceRecord.write(mapper.writeValueAsBytes(value))
     }
 
     private fun requestQr(delayMs: Long = 0, reason: String = "等待手机确认登录") {

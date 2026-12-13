@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.history.*
+import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.CancellationException
 import tools.jackson.databind.JsonNode
@@ -195,11 +196,14 @@ internal class NativeEvents(
         if (data.list("parts").isNotEmpty() && data.s("target").isNotBlank() && data.s("sender").isNotBlank()) {
             history[key] = data
             if (history.size > 8192) history.remove(history.keys.first())
-            try {
-                archive.put(storageKey, j(obj("raw" to row, "decoded" to data)))
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                log().error("QQNative 解析结果写入失败，保留此前保存的原始回调和当前内存记录", error)
+            //数据库模式下媒体路径只在当前会话有效，跨会话读取时从原文重新解析
+            if (!NativeStorage.current.shared || data.list("parts").none { it.hasValue("uri") }) {
+                try {
+                    archive.put(storageKey, j(obj("raw" to row, "decoded" to data)))
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    log().error("QQNative 解析结果写入失败，保留此前保存的原始回调和当前内存记录", error)
+                }
             }
             if (!own) onMessage(data)
         }
