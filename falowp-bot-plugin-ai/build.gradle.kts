@@ -1,9 +1,3 @@
-version = "3.0.0-alpha.2.2"
-
-mavenPublishing {
-    coordinates(version = project.version.toString())
-}
-
 tasks.jar {
     manifest.attributes["Implementation-Version"] = project.version.toString()
 }
