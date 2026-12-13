@@ -7,7 +7,7 @@ import java.net.URI
 /**
  * 内置服务地址,可通过客户端配置替换为代理或本地验证服务
  */
-enum class BiliService { API, LIVE, PASSPORT, WEB, SUGGEST, DYNAMIC }
+enum class BiliService { API, LIVE, PASSPORT, WEB, SUGGEST, DYNAMIC, MEMBER }
 
 /**
  * Web接口使用的请求方法
@@ -17,7 +17,7 @@ enum class BiliMethod { GET, POST }
 /**
  * POST正文编码
  */
-enum class BiliBodyFormat { FORM, JSON }
+enum class BiliBodyFormat { FORM, JSON, MULTIPART }
 
 /**
  * 登录要求,CSRF同时校验登录并自动附加CSRF参数
@@ -94,7 +94,7 @@ inline fun <reified T : Any> biliJsonEndpoint(
  */
 interface BiliApiTransport {
     /**
-     * parameters用于URL查询,form仅用于表单POST,body仅用于JSON POST
+     * parameters用于URL查询,form用于普通表单或分段表单POST,body仅用于JSON POST
      * POST不会自动重试,协程取消直接向上传播
      */
     suspend fun <T> execute(

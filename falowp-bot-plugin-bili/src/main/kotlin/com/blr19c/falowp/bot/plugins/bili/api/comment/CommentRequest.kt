@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.plugins.bili.api.comment
 
 import com.blr19c.falowp.bot.plugins.bili.api.client.requireId
+import com.blr19c.falowp.bot.plugins.bili.api.dynamic.DynamicImage
 
 /**
  * 评论区对象,type保留整数以支持平台新增业务,oid不是BV号
@@ -42,10 +43,12 @@ data class AddCommentRequest(
     val target: CommentTarget,
     val message: String,
     val root: String? = null,
-    val parent: String? = null
+    val parent: String? = null,
+    val images: List<DynamicImage> = emptyList()
 ) {
     init {
-        require(message.isNotBlank() && message.length <= 1000)
+        require((message.isNotBlank() || images.isNotEmpty()) && message.length <= 1000)
+        require(images.size <= 9)
         require((root == null) == (parent == null)) { "回复评论需同时指定root和parent" }
         root?.let(::requireId)
         parent?.let(::requireId)

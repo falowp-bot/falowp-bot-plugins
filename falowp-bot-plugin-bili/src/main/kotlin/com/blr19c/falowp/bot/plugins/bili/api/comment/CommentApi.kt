@@ -4,6 +4,7 @@ package com.blr19c.falowp.bot.plugins.bili.api.comment
 
 import com.blr19c.falowp.bot.plugins.bili.api.client.*
 import com.blr19c.falowp.bot.plugins.bili.api.model.*
+import com.blr19c.falowp.bot.plugins.bili.api.video.VideoId
 import com.blr19c.falowp.bot.system.json.Json
 import tools.jackson.databind.JsonNode
 
@@ -59,20 +60,52 @@ class CommentApi internal constructor(private val request: BiliRequestExecutor) 
     }
 
     /**
+     * 通过楼中楼接口查询指定根评论
+     */
+    suspend fun detail(target: CommentTarget, root: String): BiliComment {
+        requireId(root)
+        val data = request.read(
+            "/x/v2/reply/reply", target.parameters() + parameters("root" to root, "pn" to 1, "ps" to 1)
+        )
+        val comment = decodeResponse<BiliComment>(data.path("root"))
+        if (comment.rpid != root || comment.oid != target.oid) throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
+        return comment
+    }
+
+    /**
+     * 在创作中心搜索本人视频收到的评论,可指定稿件BV号
+     */
+    suspend fun search(
+        keyword: String, page: PageRequest = PageRequest(), video: VideoId.Bv? = null
+    ): PageResult<BiliComment> {
+        require(keyword.isNotBlank())
+        val data = request.read(
+            "/x/v2/reply/up/fulllist", parameters(
+                "keyword" to keyword, "type" to 1, "order" to 1, "filter" to -1, "bvid" to video?.value,
+                "pn" to page.number, "ps" to page.size, "charge_plus_filter" to false
+            ), authenticated = true
+        )
+        return PageResult(comments(data.path("list")), page, data.path("page").requiredInt("total").toLong())
+    }
+
+    /**
      * 查询评论总数
      */
     suspend fun count(target: CommentTarget): Int =
         request.read("/x/v2/reply/count", target.parameters()).requiredInt("count")
 
     /**
-     * 发布或回复评论
+     * 发布或回复评论,配图使用dynamic.uploadImage返回的图片
      */
     suspend fun add(options: AddCommentRequest): AddedComment = decodeResponse(
         request.write(
             "/x/v2/reply/add",
             options.target.parameters() + parameters(
                 "message" to options.message, "root" to options.root,
-                "parent" to options.parent, "plat" to 1
+                "parent" to options.parent, "plat" to 1,
+                "pictures" to options.images.takeIf { it.isNotEmpty() }?.let { images ->
+                    Json.toJsonString(images.map { it.body() })
+                }
             )
         )
     )

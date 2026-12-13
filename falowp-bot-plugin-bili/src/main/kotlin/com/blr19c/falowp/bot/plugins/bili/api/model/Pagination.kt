@@ -14,6 +14,5 @@ data class PageRequest(val number: Int = 1, val size: Int = 20) {
  * 页码分页结果,总数未知时不伪造总页数
  */
 data class PageResult<T>(val items: List<T>, val page: PageRequest, val total: Long?) {
-    @Suppress("unused")
     val hasMore: Boolean? get() = total?.let { page.number.toLong() * page.size < it }
 }

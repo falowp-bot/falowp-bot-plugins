@@ -10,6 +10,28 @@ import java.net.URI
  * 视频资料、播放信息和观众操作,不下载视频或执行消息渲染
  */
 class VideoApi internal constructor(private val request: BiliRequestExecutor) {
+    val danmaku = DanmakuApi(request)
+
+    suspend fun subtitle(track: VideoSubtitle): SubtitleDocument = decodeResponse(request.http.subtitle(track.url))
+
+    /**
+     * 按语言选择字幕,需要登录和缺少指定语言分别处理
+     */
+    suspend fun subtitle(player: VideoPlayer, language: String): SubtitleDocument? {
+        require(language.isNotBlank())
+        val track = player.subtitle?.subtitles?.firstOrNull { (val code = language, val url) ->
+            code == language && url.isNotBlank()
+        }
+        if (track != null) return subtitle(track)
+        if (player.subtitleRequiresLogin) throw BiliApiException(BiliErrorKind.AUTHENTICATION)
+        return null
+    }
+
+    fun shortUrl(video: VideoId): String = when (video) {
+        is VideoId.Av -> "https://b23.tv/av${video.value}"
+        is VideoId.Bv -> "https://b23.tv/${video.value}"
+    }
+
     /**
      * 使用BV号查询视频详情
      */
@@ -28,6 +50,27 @@ class VideoApi internal constructor(private val request: BiliRequestExecutor) {
     suspend fun pages(video: VideoId): List<VideoPage> = decodeResponse(
         request.read("/x/player/pagelist", video.parameters())
     )
+
+    /**
+     * 获取视频预览拼图及截取时间表,默认首个分P
+     */
+    suspend fun snapshots(video: VideoId, cid: String? = null): VideoSnapshots {
+        cid?.let(::requireId)
+        val data = request.read(
+            "/x/player/videoshot", video.parameters() + parameters("index" to 1, "cid" to cid)
+        )
+        return decodeResponse<VideoSnapshots>(data).withAbsoluteUrls()
+    }
+
+    /**
+     * 按时间段统计当前可见的弹幕池,不代表全部历史弹幕
+     */
+    suspend fun danmakuTrend(cid: String, intervalSeconds: Int = 5): DanmakuTrend {
+        requireId(cid)
+        require(intervalSeconds > 0)
+        val xml = request.http.request(request.http.config.apiBase, "/x/v1/dm/list.so", mapOf("oid" to cid))
+        return parseDanmakuTrend(xml, cid, intervalSeconds)
+    }
 
     /**
      * 查询完整简介

@@ -38,3 +38,21 @@ internal fun JsonNode.requiredInt(key: String): Int {
     if (!value.isIntegralNumber || !value.canConvertToInt()) throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
     return value.asInt()
 }
+
+/**
+ * 创作中心和普通接口共用的业务状态码
+ */
+internal fun JsonNode.checkBusinessCode(allowCodes: Set<Int> = emptySet()) {
+    val value = requiredInt("code")
+    if (value != 0 && value !in allowCodes) throw BiliApiException(
+        when (value) {
+            -101, -111, -1111 -> BiliErrorKind.AUTHENTICATION
+            -403 -> BiliErrorKind.FORBIDDEN
+            -352, -412, 60024 -> BiliErrorKind.RISK_CONTROL
+            -509 -> BiliErrorKind.RATE_LIMIT
+            -404 -> BiliErrorKind.NOT_FOUND
+            in 500..599 -> BiliErrorKind.SERVER
+            else -> BiliErrorKind.BUSINESS
+        }, value
+    )
+}

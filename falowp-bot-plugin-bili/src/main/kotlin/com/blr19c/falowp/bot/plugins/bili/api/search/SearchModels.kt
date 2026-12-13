@@ -54,7 +54,9 @@ data class SearchLiveRoom(
 @Suppress("unused")
 data class SearchOverview(
     @field:JsonProperty("result") @field:JsonSetter(nulls = Nulls.AS_EMPTY) val groups: List<SearchGroup>,
-    @field:JsonProperty("top_tlist") val counts: Map<String, Long> = emptyMap()
+    @field:JsonProperty("top_tlist") val counts: Map<String, Long> = emptyMap(),
+    val page: Int = 1,
+    @field:JsonProperty("numPages") val totalPages: Int? = null
 ) {
     val videos: List<SearchVideo> get() = entries("video")
     val users: List<SearchUser> get() = entries("bili_user")
@@ -76,3 +78,15 @@ data class SearchGroup(
  * 搜索联想词
  */
 data class SearchSuggestion(val value: String, val term: String, val name: String = "")
+
+data class SearchDefault(
+    @field:JsonProperty("show_name") val display: String,
+    val name: String = "",
+    val url: String = "",
+)
+
+data class TrendingKeyword(
+    val keyword: String,
+    @field:JsonProperty("show_name") val display: String = "",
+    val icon: String = "",
+)

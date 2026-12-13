@@ -18,7 +18,17 @@ data class BiliComment(
 /**
  * 评论正文
  */
-data class CommentContent(val message: String)
+data class CommentContent(
+    val message: String,
+    @field:JsonSetter(nulls = Nulls.AS_EMPTY) val pictures: List<CommentPicture> = emptyList()
+)
+
+data class CommentPicture(
+    @field:JsonProperty("img_src") val url: String,
+    @field:JsonProperty("img_width") val width: Int,
+    @field:JsonProperty("img_height") val height: Int,
+    @field:JsonProperty("img_size") val size: Double? = null,
+)
 
 /**
  * 评论作者

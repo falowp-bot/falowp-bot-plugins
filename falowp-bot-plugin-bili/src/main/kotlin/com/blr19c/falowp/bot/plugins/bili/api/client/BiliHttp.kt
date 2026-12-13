@@ -21,10 +21,13 @@ import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.GZIPInputStream
+import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * 统一请求、限流和错误处理,只重试幂等读取
+ * 统一请求、限流和错误处理,只重试幂等读取和分片传输
  */
 internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies, engine: HttpClientEngine?) :
     Closeable {
@@ -53,9 +56,10 @@ internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies
         body: Any? = null,
         allowCodes: Set<Int> = emptySet(),
         responseField: String? = "data",
-        checkCode: Boolean = true
+        checkCode: Boolean = true,
+        cookieHeader: String? = null
     ): JsonNode {
-        val text = request(base, path, params, form, body)
+        val text = request(base, path, params, form, body, cookieHeader)
         return decode(text, allowCodes, responseField, checkCode)
     }
 
@@ -78,31 +82,40 @@ internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies
             throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
         }
         if (!checkCode) return responseField?.let(result::path) ?: result
-        val code = result.path("code")
-        if (!code.isIntegralNumber || !code.canConvertToInt()) throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
-        val value = code.asInt()
-        if (value != 0 && value !in allowCodes) throw BiliApiException(
-            when (value) {
-                -101, -111, -1111 -> BiliErrorKind.AUTHENTICATION
-                -352, -412 -> BiliErrorKind.RISK_CONTROL
-                -509 -> BiliErrorKind.RATE_LIMIT
-                -404 -> BiliErrorKind.NOT_FOUND
-                in 500..599 -> BiliErrorKind.SERVER
-                else -> BiliErrorKind.BUSINESS
-            }, value
-        )
+        result.checkBusinessCode(allowCodes)
         return responseField?.let(result::path) ?: result
     }
 
     suspend fun request(
         base: String, path: String, params: Map<String, String> = emptyMap(),
-        form: Map<String, String>? = null, body: Any? = null
+        form: Map<String, String>? = null, body: Any? = null, cookieHeader: String? = null
     ): String = scoped {
-        executeRequest(base, path, params, form, body) { response ->
+        executeRequest(base, path, params, form, body, cookieHeader) { response ->
             checkStatus(response.status.value)
             val text = readText(response)
             cookies.save(response.request.url, response.setCookie())
             text
+        }
+    }
+
+    /**
+     * 字幕地址来自播放器,仅允许字幕CDN,原样保留签名参数且不发送登录凭证
+     */
+    suspend fun subtitle(address: String): JsonNode = scoped {
+        val url = Url(if (address.startsWith("//")) "https:$address" else address)
+        require(url.protocol == URLProtocol.HTTPS && url.port == 443 && url.user == null && url.password == null)
+        require(url.host in setOf("i0.hdslb.com", "i1.hdslb.com", "i2.hdslb.com", "aisubtitle.hdslb.com", "subtitle.bilibili.com"))
+        require(url.encodedPath.startsWith("/bfs/subtitle/"))
+        send(retry = true) {
+            client.prepareGet(url).execute { response ->
+                checkStatus(response.status.value)
+                val text = readText(response)
+                try {
+                    Json.readJsonNode(text)
+                } catch (_: Exception) {
+                    throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
+                }
+            }
         }
     }
 
@@ -133,8 +146,93 @@ internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies
         params: Map<String, String>,
         form: Map<String, String>?,
         body: Any?,
+        cookieHeader: String? = null,
         receive: suspend (HttpResponse) -> T
-    ): T {
+    ): T = send(retry = form == null && body == null) {
+        val url = Url(base.trimEnd('/') + path)
+        val cookie = cookieHeader ?: cookies.header(url)
+        withTimeout(config.timeoutMillis.milliseconds) {
+            client.prepareRequest(url) {
+                cookie?.let { header(HttpHeaders.Cookie, it) }
+                method = if (form == null && body == null) HttpMethod.Get else HttpMethod.Post
+                val origin = when (base) {
+                    config.liveBase -> "https://live.bilibili.com"
+                    config.memberBase -> config.memberBase
+                    else -> config.webBase
+                }
+                header(HttpHeaders.Referrer, "$origin/")
+                header(HttpHeaders.Origin, origin)
+                params.forEach { [key, value] -> parameter(key, value) }
+                if (form != null) {
+                    setBody(FormDataContent(Parameters.build {
+                        form.forEach { [key, value] -> append(key, value) }
+                    }))
+                }
+                if (body is MultiPartFormDataContent) setBody(body)
+                else if (body != null) {
+                    contentType(ContentType.Application.Json)
+                    setBody(Json.toJsonString(body))
+                }
+            }.execute { response -> receive(response) }
+        }
+    }
+
+    /**
+     * 上传节点只使用单独的上传凭证,不读写登录Cookie,仅允许重传同一分片
+     */
+    suspend fun upload(
+        url: Url, auth: String, params: Map<String, String>, chunk: ByteArray? = null, body: Any? = null
+    ): Pair<String, String?> = scoped {
+        send(retry = chunk != null) {
+            withTimeout(config.uploadTimeoutMillis.milliseconds) {
+                client.prepareRequest(url) {
+                    method = if (chunk == null) HttpMethod.Post else HttpMethod.Put
+                    timeout {
+                        requestTimeoutMillis = config.uploadTimeoutMillis
+                        socketTimeoutMillis = config.uploadTimeoutMillis
+                    }
+                    header("X-Upos-Auth", auth)
+                    header(HttpHeaders.Referrer, "${config.memberBase}/")
+                    header(HttpHeaders.Origin, config.memberBase)
+                    params.forEach { [key, value] -> parameter(key, value) }
+                    if (chunk != null) {
+                        contentType(ContentType.Application.OctetStream)
+                        setBody(chunk)
+                    } else if (body != null) {
+                        contentType(ContentType.Application.Json)
+                        setBody(Json.toJsonString(body))
+                    }
+                }.execute { response ->
+                    checkStatus(response.status.value)
+                    readText(response) to response.headers[HttpHeaders.ETag]
+                }
+            }
+        }
+    }
+
+    /**
+     * 探测上传节点的响应延迟,不使用账号Cookie或上传凭证
+     */
+    suspend fun probe(url: Url): Long = scoped {
+        send(retry = false) {
+            val limit = minOf(config.timeoutMillis, 3000L)
+            withTimeout(limit.milliseconds) {
+                val start = System.nanoTime()
+                client.prepareGet(url) {
+                    timeout { requestTimeoutMillis = limit }
+                    header(HttpHeaders.Referrer, "${config.memberBase}/")
+                }.execute { response ->
+                    checkStatus(response.status.value)
+                    if (readText(response).trim() !in setOf("OK", "HCSGW_OK")) {
+                        throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
+                    }
+                }
+                (System.nanoTime() - start) / 1_000_000
+            }
+        }
+    }
+
+    private suspend fun <T> send(retry: Boolean, block: suspend () -> T): T {
         for (attempt in 0..config.retries) {
             currentCoroutineContext().ensureActive()
             try {
@@ -143,27 +241,7 @@ internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies
                     if (wait > 0) delay(((wait + 999_999) / 1_000_000).milliseconds)
                     nextRequest = System.nanoTime() + config.requestIntervalMillis * 1_000_000
                 }
-                val url = Url(base.trimEnd('/') + path)
-                val cookie = cookies.header(url)
-                return withTimeout(config.timeoutMillis.milliseconds) {
-                    client.prepareRequest(url) {
-                        cookie?.let { header(HttpHeaders.Cookie, it) }
-                        method = if (form == null && body == null) HttpMethod.Get else HttpMethod.Post
-                        val origin = if (base == config.liveBase) "https://live.bilibili.com" else config.webBase
-                        header(HttpHeaders.Referrer, "$origin/")
-                        header(HttpHeaders.Origin, origin)
-                        params.forEach { [key, value] -> parameter(key, value) }
-                        if (form != null) {
-                            setBody(FormDataContent(Parameters.build {
-                                form.forEach { [key, value] -> append(key, value) }
-                            }))
-                        }
-                        if (body != null) {
-                            contentType(ContentType.Application.Json)
-                            setBody(Json.toJsonString(body))
-                        }
-                    }.execute { response -> receive(response) }
-                }
+                return block()
             } catch (ex: Exception) {
                 currentCoroutineContext().ensureActive()
                 val failure = when (ex) {
@@ -176,7 +254,7 @@ internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies
                     is IOException -> BiliApiException(BiliErrorKind.NETWORK)
                     else -> throw ex
                 }
-                if (form != null || body != null || attempt == config.retries ||
+                if (!retry || attempt == config.retries ||
                     failure.kind !in setOf(BiliErrorKind.NETWORK, BiliErrorKind.TIMEOUT, BiliErrorKind.SERVER)
                 ) throw failure
                 delay((300L * (1L shl attempt)).milliseconds)
@@ -189,7 +267,8 @@ internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies
         if (status in 200..299) return
         throw BiliApiException(
             when (status) {
-                401, 403 -> BiliErrorKind.AUTHENTICATION
+                401 -> BiliErrorKind.AUTHENTICATION
+                403 -> BiliErrorKind.FORBIDDEN
                 412 -> BiliErrorKind.RISK_CONTROL
                 429 -> BiliErrorKind.RATE_LIMIT
                 404 -> BiliErrorKind.NOT_FOUND
@@ -200,6 +279,32 @@ internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies
     }
 
     private suspend fun readText(response: HttpResponse): String {
+        val bytes = readBytes(response)
+        val encoding = response.headers[HttpHeaders.ContentEncoding]?.lowercase()
+        if (encoding == null || encoding == "identity") return bytes.decodeToString()
+        return withContext(Dispatchers.Default) { decompress(bytes, encoding) }
+    }
+
+    //弹幕接口使用不带zlib头的deflate,解压后同样限制响应大小
+    private fun decompress(bytes: ByteArray, encoding: String): String {
+        val inflater = if (encoding == "deflate") Inflater(true) else null
+        try {
+            val input = when (encoding) {
+                "deflate" -> InflaterInputStream(bytes.inputStream(), inflater)
+                "gzip" -> GZIPInputStream(bytes.inputStream())
+                else -> throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
+            }
+            val decoded = input.use { it.readNBytes(config.maxResponseBytes + 1) }
+            if (decoded.size > config.maxResponseBytes) throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
+            return decoded.decodeToString()
+        } catch (_: IOException) {
+            throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
+        } finally {
+            inflater?.end()
+        }
+    }
+
+    private suspend fun readBytes(response: HttpResponse): ByteArray {
         val output = ByteArrayOutputStream()
         val input = response.bodyAsChannel()
         val buffer = ByteArray(8192)
@@ -210,7 +315,7 @@ internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies
             output.write(buffer, 0, count)
         }
         input.closedCause?.let { throw it }
-        return output.toString(Charsets.UTF_8)
+        return output.toByteArray()
     }
 
     override fun close() {

@@ -15,7 +15,7 @@ import org.jetbrains.exposed.v1.jdbc.*
  * 首次读写时建表,数据库异常直接传播,不回退到内存或覆盖损坏数据
  */
 class DatabaseBiliSessionStore(
-    private val sessionId: String = "default", private val databaseName: String? = null
+    internal val sessionId: String = "default", internal val databaseName: String? = null
 ) : BiliSessionStore {
     private val initialization = Mutex()
     private var initialized = false

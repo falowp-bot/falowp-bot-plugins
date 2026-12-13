@@ -5,6 +5,8 @@ package com.blr19c.falowp.bot.plugins.bili.api.auth
 import com.blr19c.falowp.bot.plugins.bili.api.client.*
 import io.ktor.http.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
@@ -85,6 +87,36 @@ class AuthApi internal constructor(
             logged,
             data.path("mid").asString("").takeIf { logged },
             data.path("uname").asString("").takeIf { logged })
+    }
+
+    /**
+     * 收集期间定期检查会话并自动续期,取消收集立即停止,网络异常单独通知
+     */
+    fun maintain(intervalMillis: Long = 30 * 60_000L): Flow<SessionEvent> = flow {
+        require(intervalMillis >= 1000)
+        var previous: LoginStatus? = null
+        while (true) {
+            val event = try {
+                val current = status()
+                val refreshed = current.loggedIn && session().refreshToken.isNotBlank() && refreshIfNeeded()
+                val changed = when {
+                    !current.loggedIn && previous?.loggedIn != false -> SessionEvent.Expired
+                    refreshed -> SessionEvent.Refreshed(current)
+                    current.loggedIn && current != previous -> SessionEvent.Active(current)
+                    else -> null
+                }
+                previous = current
+                changed
+            } catch (ex: BiliApiException) {
+                if (ex.code == -101) {
+                    val notify = previous?.loggedIn != false
+                    previous = LoginStatus(false, null, null)
+                    if (notify) SessionEvent.Expired else null
+                } else SessionEvent.Failed(ex)
+            }
+            if (event != null) emit(event)
+            delay(intervalMillis.milliseconds)
+        }
     }
 
     /**

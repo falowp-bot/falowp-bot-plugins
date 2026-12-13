@@ -9,7 +9,6 @@ import com.blr19c.falowp.bot.system.plugin.PluginRegister
 /**
  * B站插件入口,仅API模式下不创建客户端或注册器
  */
-@Suppress("unused")
 @Plugin(
     name = "B站订阅", tag = "订阅", desc = """
     <p>B站订阅 UID [动态|直播|全部] · 删除B站订阅 UID · 查看B站订阅</p>

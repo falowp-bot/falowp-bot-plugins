@@ -12,6 +12,8 @@ import io.ktor.http.Url
 class LiveApi internal constructor(
     private val request: BiliRequestExecutor, private val cookies: BiliCookies
 ) {
+    val manage = LiveManagementApi(request)
+
     /**
      * 查询直播间详情,支持短号
      */
@@ -91,13 +93,10 @@ class LiveApi internal constructor(
     ) {
         requireId(roomId)
         require(text.isNotBlank() && color in 0..0xffffff && fontSize in 12..64 && mode > 0)
-        val csrf = cookies.get(Url(request.http.config.liveBase + "/")).firstOrNull { it.name == "bili_jct" }?.value
-            ?: throw BiliApiException(BiliErrorKind.AUTHENTICATION)
         request.write(
             "/msg/send", parameters(
                 "roomid" to roomId, "msg" to text, "bubble" to 0, "mode" to mode,
-                "color" to color, "fontsize" to fontSize, "rnd" to System.currentTimeMillis() / 1000,
-                "csrf_token" to csrf
+                "color" to color, "fontsize" to fontSize, "rnd" to System.currentTimeMillis() / 1000
             ), BiliService.LIVE
         )
     }
