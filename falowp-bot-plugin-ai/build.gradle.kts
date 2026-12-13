@@ -3,6 +3,6 @@ tasks.jar {
 }
 
 dependencies {
-    implementation("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
+    api("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
     implementation(project(":falowp-bot-utils-db"))
 }

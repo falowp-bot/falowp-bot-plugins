@@ -1,5 +1,5 @@
 dependencies {
-    implementation("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
+    api("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
     implementation("com.webauthn4j:webauthn4j-core:0.32.1.RELEASE")
     implementation("io.github.kasukusakura:silk-codec:0.0.5")
 

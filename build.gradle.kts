@@ -22,10 +22,6 @@ kotlin {
     jvmToolchain(25)
 }
 
-dependencies {
-    implementation("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
-}
-
 subprojects {
     plugins.apply("kotlin")
 

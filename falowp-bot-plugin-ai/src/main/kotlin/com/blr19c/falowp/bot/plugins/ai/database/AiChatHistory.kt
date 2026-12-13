@@ -12,7 +12,7 @@ import org.jetbrains.exposed.v1.jdbc.*
 /**
  * AI聊天上下文
  */
-object AiChatHistory : Table("ai_chat_history") {
+internal object AiChatHistory : Table("ai_chat_history") {
     val id = integer("id").autoIncrement()
 
     /**
