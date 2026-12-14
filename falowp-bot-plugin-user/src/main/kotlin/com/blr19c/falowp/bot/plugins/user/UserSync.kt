@@ -7,6 +7,8 @@ import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.listener.hooks.ReceiveMessageHook
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
+import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
+import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.hook.beforeHook
 import com.blr19c.falowp.bot.system.pluginConfigProperty
 import kotlinx.coroutines.CancellationException
@@ -17,7 +19,13 @@ import java.util.concurrent.atomic.AtomicLong
  * 根据消息发送者同步用户资料及会话活跃时间
  */
 @Plugin(name = "用户资料", hidden = true)
-class UserSync : PluginLifecycle, Log {
+class UserSync : PluginLifecycle, Log, HelpProvider {
+    override val help = help {
+        section("资料同步") {
+            item("用户资料", "收到消息时，根据发送者的资料更新昵称和头像。")
+            item("会话记录", "按会话记录用户最近一次活跃的时间。")
+        }
+    }
 
     @Volatile
     private var synchronizer: UserSynchronizer? = createSynchronizer()

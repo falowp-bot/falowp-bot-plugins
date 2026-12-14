@@ -74,5 +74,4 @@ internal object AiResources {
     }
 
     suspend fun read(id: String): AiResourceData? = AiResourceCache.read(id)
-    suspend fun clear() = AiResourceCache.clear()
 }

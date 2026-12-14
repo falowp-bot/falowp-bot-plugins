@@ -6,6 +6,7 @@ import com.blr19c.falowp.bot.plugins.ai.access.AiAccessClients
 import com.blr19c.falowp.bot.plugins.ai.access.AiInvocations
 import com.blr19c.falowp.bot.plugins.ai.resource.AiResourceMessage
 import com.blr19c.falowp.bot.plugins.ai.resource.AiResources
+import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.plugin.message.MessageMatch
 import com.blr19c.falowp.bot.system.plugin.message.MessagePluginRegister
@@ -36,7 +37,7 @@ internal object AiAccessMessages {
                     runCatching { AiAccessClients.caller(client) }.getOrNull()?.takeIf { it.observes(receiveMessage) }
                 }
                 if (clients.isEmpty()) return@MessagePluginRegister
-                val target = AiMessageTargets.resolve(receiveMessage)
+                val target = AdapterApplication.targetOf(receiveMessage)
                 val resources = AiResources.prepare(receiveMessage)
                 val recipients = clients.associate { client ->
                     (val id, val expiresAt) = AiInvocations.create(client, this, target, resources)
@@ -64,6 +65,6 @@ internal data class AiMessageRecipient(val invocationId: String, val expiresAt: 
 
 internal fun AiAccessCaller.observes(message: ReceiveMessage, checkMode: Boolean = true): Boolean {
     if (!observeMessages || checkMode && !AiMessageMode.accepts(message, messageMode, callerId)) return false
-    val target = AiMessageTargets.resolve(message)
+    val target = AdapterApplication.targetOf(message)
     return target in observeTargets && allowedTargets?.contains(target) != false
 }

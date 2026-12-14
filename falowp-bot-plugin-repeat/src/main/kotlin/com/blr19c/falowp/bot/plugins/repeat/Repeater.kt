@@ -7,6 +7,8 @@ import com.blr19c.falowp.bot.system.listener.events.NudgeEvent
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 import com.blr19c.falowp.bot.system.plugin.event.eventListener
+import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
+import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.message.message
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.atomic.AtomicLong
@@ -14,8 +16,24 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * 连续相同消息达到阈值时复读一次
  */
-@Plugin(name = "复读机", tag = "聊天", desc = "和大家一起复读")
-class Repeater : PluginLifecycle, Log {
+@Plugin(name = "复读机", tag = "聊天", desc = "连续收到相同内容时跟随复读一次")
+class Repeater : PluginLifecycle, Log, HelpProvider {
+    override val help
+        get() = help(accent = 0x3567C4) {
+            val rules = checkNotNull(runtime).settings
+            val scope = if (rules.privateEnabled && !rules.distinctUsers) "群聊和私聊" else "群聊"
+            val condition = if (rules.distinctUsers) {
+                "连续发送相同内容的用户达到 ${rules.threshold} 人。"
+            } else {
+                "连续收到 ${rules.threshold} 条相同消息。"
+            }
+            hero("复读机", "$scope · 连续出现相同内容时自动复读一次")
+            section("触发条件") {
+                item("连续计数", condition)
+                item("重新计数", "内容改变或间隔达到 ${rules.expirySeconds} 秒。")
+            }
+            badges("文字", "图片", "表情", "提及", if (rules.nudgeEnabled) "戳一戳" else "")
+        }
 
     private val nextWarning = AtomicLong()
 

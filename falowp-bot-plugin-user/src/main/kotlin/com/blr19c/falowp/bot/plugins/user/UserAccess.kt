@@ -10,6 +10,8 @@ import com.blr19c.falowp.bot.system.listener.hooks.EventPluginExecutionHook
 import com.blr19c.falowp.bot.system.listener.hooks.MessagePluginExecutionHook
 import com.blr19c.falowp.bot.system.listener.hooks.ReceiveMessageHook
 import com.blr19c.falowp.bot.system.plugin.Plugin
+import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
+import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.hook.beforeHook
 import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
 import com.blr19c.falowp.bot.system.plugin.message.message
@@ -17,16 +19,17 @@ import com.blr19c.falowp.bot.system.plugin.message.message
 /**
  * 会话用户管理，权限以适配器当前提供的角色为准
  */
-@Plugin(
-    name = "用户管理",
-    tag = "权限",
-    desc = """
-        <p>ban @用户 禁用当前会话中的用户</p>
-        <p>unban @用户 解除禁用</p>
-        <p>仅限机器人超级管理员，可同时指定多个用户</p>
-    """
-)
-class UserAccess : UserCapabilities() {
+@Plugin(name = "用户管理", tag = "权限", desc = "管理当前会话中可以使用机器人的用户")
+class UserAccess : UserCapabilities(), HelpProvider {
+    override val help = help(accent = 0x475AC4) {
+        hero("用户管理", "控制当前会话中谁可以使用机器人")
+        badges("机器人超级管理员", "仅当前会话")
+        section("管理指令") {
+            item("ban @用户", "停止响应指定用户的消息和事件。")
+            item("unban @用户", "解除本会话中的禁用。")
+        }
+        note("使用 @ 选择用户，可一次选择多人。不能禁用自己、机器人或其他超级管理员。")
+    }
 
     /**
      * 在用户同步和消息分发前检查禁用状态

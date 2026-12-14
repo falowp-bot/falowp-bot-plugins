@@ -113,16 +113,10 @@ internal object AiAccessEvents {
 
     internal fun message(record: SystemEventRecord, event: AiAccessMessageEvent): Map<String, Any?> {
         val message = event.message
-        val bot = AdapterApplication.botInfos().singleOrNull {
-            it["botId"] == message.self.id &&
-                    (it["messageAdapterId"] == message.adapter.id || it["adapterId"] == message.adapter.id)
-        }
         return mapOf(
             "sequence" to record.sequence, "timestamp" to record.timestamp,
             "adapterId" to message.adapter.id, "botId" to message.self.id,
-            "target" to bot?.let {
-                mapOf("adapterId" to it["adapterId"], "botId" to message.self.id, "sourceId" to message.source.id)
-            },
+            "target" to AdapterApplication.targetOrNull(message),
             "sourceId" to message.source.id, "sourceType" to message.source.type.name,
             "messageId" to message.id, "userId" to message.sender.id, "nickname" to message.sender.nickname,
             "text" to event.resources.text, "attachments" to event.resources.attachments,

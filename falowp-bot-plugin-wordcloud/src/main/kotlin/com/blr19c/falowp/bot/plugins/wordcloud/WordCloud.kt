@@ -12,6 +12,8 @@ import com.blr19c.falowp.bot.system.listener.hooks.ReceiveMessageHook
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 import com.blr19c.falowp.bot.system.plugin.event.eventListener
+import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
+import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.hook.beforeHook
 import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
 import com.blr19c.falowp.bot.system.pluginConfigListProperty
@@ -24,8 +26,16 @@ import kotlin.time.Duration.Companion.hours
 /**
  * 用户消息词云，完整会话隔离、批量记录和逐会话发送
  */
-@Plugin(name = "词云", desc = "在晚安事件时生成今日词云")
-class WordCloud : PluginLifecycle, Log {
+@Plugin(name = "词云", desc = "晚安时发送当前会话的当天词云")
+class WordCloud : PluginLifecycle, Log, HelpProvider {
+    override val help = help(accent = 0x6B48B6) {
+        hero("今日词云", "晚安时，看看大家今天常用的词")
+        section("生成方式") {
+            item("按会话统计", "群聊和私聊分别统计，只使用当天的文字内容。")
+            item("自动发送", "晚安事件触发后，过滤屏蔽词，将词云发回原会话。没有可用词时跳过。")
+        }
+        note("消息较多时会截取部分内容统计，并在发送时标明。")
+    }
 
     private val store = WordCloudStore()
     private val statistics = WordCloudStatistics(store)
@@ -76,11 +86,7 @@ class WordCloud : PluginLifecycle, Log {
         if (message.source.type !in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)) return@beforeHook
         if (message.content.message.isBlank() || message.source.id.isBlank() || message.self.id.isBlank()) return@beforeHook
         if (message.sender.id.isBlank() || message.sender.id == message.self.id) return@beforeHook
-        // 接收适配器名称与运行标识可能不同，只接受能唯一定位的账号
-        val candidates = AdapterApplication.botInfos().filter {
-            it["botId"] == message.self.id && message.adapter.id in setOf(it["adapterId"], it["messageAdapterId"])
-        }
-        val adapter = candidates.singleOrNull()?.get("adapterId")
+        val adapter = AdapterApplication.targetOrNull(message)?.adapterId
         if (adapter == null) {
             recordDropped("无法唯一定位机器人账号")
             return@beforeHook

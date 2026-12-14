@@ -1,7 +1,7 @@
 package com.blr19c.falowp.bot.plugins.ai.access
 
 import com.blr19c.falowp.bot.plugins.ai.capability.AiCapabilities
-import com.blr19c.falowp.bot.plugins.ai.message.AiMessageTargets
+import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.capability.core.*
 import tools.jackson.databind.JsonNode
 import java.util.concurrent.ConcurrentHashMap
@@ -18,7 +18,7 @@ internal object AiExecutions {
         input: JsonNode,
         options: CapabilityOptions
     ): CapabilityExecution {
-        val target = context.target ?: context.botApi?.receiveMessage?.let(AiMessageTargets::resolve)
+        val target = context.target ?: context.botApi?.receiveMessage?.let(AdapterApplication::targetOf)
         val owner = context.copy(botApi = null, target = target, message = null)
         val execution = AiCapabilities.submit(id, context, input, options)
         pending[execution.id] = owner

@@ -13,6 +13,8 @@ import java.security.MessageDigest
  * 接入凭据和Origin检查
  */
 internal object AiAccessAuthentication {
+    private const val INVOCATION_HEADER = "X-AI-Invocation"
+
     fun authenticate(call: ApplicationCall): AiAccessCaller? {
         val settings = AiAccess.settings()
         call.request.headers[HttpHeaders.Origin]?.let { origin ->
@@ -32,7 +34,7 @@ internal object AiAccessAuthentication {
             expected.length >= 32 && MessageDigest.isEqual(hash(expected), hash(token))
         } ?: return null
         val caller = AiAccessClients.caller(client)
-        val invocationId = call.request.headers["X-AI-Invocation"]
+        val invocationId = call.request.headers[INVOCATION_HEADER]
         if (invocationId != null) {
             require(caller.type == CapabilityIdentity.Type.USER) {
                 "服务客户端不接受用户调用凭据"

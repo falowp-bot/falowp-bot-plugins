@@ -4,6 +4,8 @@ import com.blr19c.falowp.bot.plugins.leisure.push.sendConfiguredGroups
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.SendMessage
 import com.blr19c.falowp.bot.system.plugin.Plugin
+import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
+import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.task.cronScheduling
 import com.blr19c.falowp.bot.system.pluginConfig
 import com.blr19c.falowp.bot.system.pluginConfigProperty
@@ -20,8 +22,16 @@ import kotlinx.coroutines.CancellationException
 /**
  * 每天推送日期、发薪倒计时及中国大陆节假日安排
  */
-@Plugin(name = "摸鱼", tag = "聊天", desc = "每天10点推送")
-class Idle : Log {
+@Plugin(name = "摸鱼", tag = "聊天", desc = "每天上午推送发薪日和假期倒计时")
+class Idle : Log, HelpProvider {
+    override val help = help(accent = 0x087E77) {
+        hero("摸鱼提醒", "每天 10:00 · 群聊推送")
+        grid {
+            card("发薪倒计时") { text("按月末和常见发薪日，分别计算还要等几天。") }
+            card("休息日预告") { text("结合节假日和调休安排，列出下一次休息日和近期假期。") }
+        }
+        note("自动发送，无需输入指令。未指定推送群时，发送到机器人加入的全部群。")
+    }
 
     private val idle = cronScheduling("0 0 10 * * ?") {
         val zone = ZoneOffset.of(systemConfigProperty("zoneOffset") { "+8" })

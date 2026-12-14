@@ -1,7 +1,7 @@
 package com.blr19c.falowp.bot.plugins.ai.capability
 
 import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
-import com.blr19c.falowp.bot.plugins.ai.message.AiMessageTargets
+import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.capability.core.*
 import com.blr19c.falowp.bot.system.json.Json
@@ -17,7 +17,7 @@ internal object AiCapabilities {
         val allowed = AiConfig.node("capabilities")
         require(allowed.isMissingNode || allowed.isNull || allowed.isArray) { "能力白名单必须是数组" }
         require(!allowed.isArray || allowed.all { it.isString && it.asString().isNotBlank() }) { "能力ID不能为空" }
-        val target = AiMessageTargets.resolve(message)
+        val target = AdapterApplication.targetOf(message)
         return CapabilityContext(
             callerId = "ai:chat:${identity(botApi)}",
             auth = message.sender.auth,

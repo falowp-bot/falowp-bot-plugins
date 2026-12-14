@@ -10,6 +10,8 @@ import com.blr19c.falowp.bot.plugins.ai.message.AiAccessMessages
 import com.blr19c.falowp.bot.plugins.ai.message.AiMessageMode
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
+import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
+import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.web.WebServer
 import tools.jackson.databind.JsonNode
 
@@ -17,7 +19,19 @@ import tools.jackson.databind.JsonNode
  * 外部AI接入
  */
 @Plugin(name = "AI接入", tag = "系统", hidden = true)
-class AiAccess : PluginLifecycle {
+class AiAccess : PluginLifecycle, HelpProvider {
+    override val help
+        get() = help {
+            val access = settings()
+            section("外部 AI 接入") {
+                for (protocol in listOf("http", "mcp")) {
+                    val enabled = access.path(protocol).path("enabled").asBoolean(false)
+                    item(protocol.uppercase(), if (enabled) "已启用" else "未启用")
+                }
+            }
+            note("消息订阅通过 HTTP 传递，接收范围取决于客户端的订阅目标和消息模式。")
+        }
+
     private val routes = AiAccessRoutes()
 
     init {
