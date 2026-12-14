@@ -64,13 +64,18 @@ function MediaPart({accountId, kind, id, message, media}: Location & {message: s
         const controller = new AbortController()
         const {signal} = controller
         let objectUrl = ''
+        function fail() {
+            if (signal.aborted) return
+            setFailed(true)
+            setLoad(false)
+        }
         async function fetchMedia() {
             try {
                 const response = await fetchConsole('api/chats/media', {kind, id, message, index, type}, signal, accountId)
                 const blob = await response.blob()
                 if (signal.aborted) return
                 if (!blob.size || (type !== 'file' && !blob.type.startsWith((type === 'voice' ? 'audio' : type) + '/'))) {
-                    throw new Error()
+                    return fail()
                 }
                 objectUrl = URL.createObjectURL(blob)
                 if (type === 'file') {
@@ -81,10 +86,7 @@ function MediaPart({accountId, kind, id, message, media}: Location & {message: s
                     setLoad(false)
                 } else setUrl(objectUrl)
             } catch {
-                if (!signal.aborted) {
-                    setFailed(true)
-                    setLoad(false)
-                }
+                fail()
             }
         }
         void fetchMedia()

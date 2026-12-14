@@ -1,5 +1,3 @@
-@file:Suppress("unused")
-
 package com.blr19c.falowp.bot.adapter.qq.expand
 
 import com.blr19c.falowp.bot.adapter.qq.api.QQBotApi

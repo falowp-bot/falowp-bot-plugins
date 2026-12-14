@@ -4,6 +4,7 @@ import com.blr19c.falowp.bot.adapter.qqnative.ui.audit.ConsoleAudit
 import com.blr19c.falowp.bot.adapter.qqnative.ui.audit.actor
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleRole
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleSessions
+import com.blr19c.falowp.bot.adapter.qqnative.ui.http.ConsoleHeaders
 import com.blr19c.falowp.bot.system.capability.core.CapabilityTimeoutException
 import com.webauthn4j.converter.exception.DataConversionException
 import com.webauthn4j.verifier.exception.VerificationException
@@ -18,8 +19,8 @@ import kotlinx.coroutines.TimeoutCancellationException
  * 浏览器仅允许同源访问，反向代理需保留原始Host。HTTP仅供本机调试
  */
 private fun ApplicationRequest.sameOrigin(): Boolean {
-    if (headers["X-Falowp-UI"] != "1") return false
-    if (headers["Sec-Fetch-Site"]?.let { it != "same-origin" } == true) return false
+    if (headers[ConsoleHeaders.UI] != "1") return false
+    if (headers[ConsoleHeaders.FETCH_SITE]?.let { it != "same-origin" } == true) return false
     val origin = headers[HttpHeaders.Origin] ?: return httpMethod == HttpMethod.Get
     val host = headers[HttpHeaders.Host] ?: return false
     return origin == "https://$host" || origin == "http://$host" && host.substringBefore(':') in setOf("localhost", "127.0.0.1")
@@ -35,9 +36,9 @@ internal suspend fun ApplicationCall.consoleRequest(
     response.header("X-Content-Type-Options", "nosniff")
     if (!request.sameOrigin()) return respond(HttpStatusCode.Forbidden)
     if (sessions != null) {
-        val access = sessions.access(this) ?: return respond(HttpStatusCode.Unauthorized)
-        if (access.role < required) return respond(HttpStatusCode.Forbidden)
-        actor(access.name)
+        (val role, val name) = sessions.access(this) ?: return respond(HttpStatusCode.Unauthorized)
+        if (role < required) return respond(HttpStatusCode.Forbidden)
+        actor(name)
     }
     try {
         block()

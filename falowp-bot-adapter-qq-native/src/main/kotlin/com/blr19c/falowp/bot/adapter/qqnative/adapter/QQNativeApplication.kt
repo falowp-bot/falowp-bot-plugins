@@ -26,7 +26,7 @@ class QQNativeApplication : BotAdapterInterface {
 
     internal companion object {
         val client = QQNativeClient({ event, account ->
-            PluginManagement.message(NativeMessages.decode(event, account), QQNativeBotApi::class)
+            PluginManagement.message(NativeMessages.receive(event, account), QQNativeBotApi::class)
         }, ::nativeNotice)
     }
 }

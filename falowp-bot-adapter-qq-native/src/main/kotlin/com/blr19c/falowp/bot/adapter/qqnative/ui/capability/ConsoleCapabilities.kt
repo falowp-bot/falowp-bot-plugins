@@ -33,16 +33,16 @@ internal object ConsoleCapabilities {
     private fun context(
         sessions: ConsoleSessions, call: ApplicationCall, target: BotTarget? = null
     ): CapabilityContext {
-        val access = sessions.access(call) ?: throw SecurityException()
+        (val role, val method) = sessions.access(call) ?: throw SecurityException()
         val caller = CapabilityContext(
             callerId = "qq-native:console", auth = ApiAuth.ADMINISTRATOR, capabilities = allowedCapabilities(),
             target = target, allowedTargets = setOfNotNull(target)
         )
-        if (access.role == ConsoleRole.OWNER) return caller
-        if (access.role != ConsoleRole.ADMIN) throw SecurityException()
+        if (role == ConsoleRole.OWNER) return caller
+        if (role != ConsoleRole.ADMIN) throw SecurityException()
         val granted = sessions.permissions(call).capabilities
         val eligible = CapabilityManagement.infos(caller).filter {
-            it.delegable(access.method) && (granted?.contains(it.id) ?: !it.requiresPassword())
+            it.delegable(method) && (granted?.contains(it.id) ?: !it.requiresPassword())
         }
         return caller.copy(capabilities = eligible.map { it.id }.toSet())
     }

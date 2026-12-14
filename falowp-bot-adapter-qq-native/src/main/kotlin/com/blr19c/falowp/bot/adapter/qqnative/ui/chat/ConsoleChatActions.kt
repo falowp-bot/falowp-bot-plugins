@@ -5,9 +5,9 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeConversation
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
 import com.blr19c.falowp.bot.adapter.qqnative.ui.audit.audit
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleSessions
+import com.blr19c.falowp.bot.adapter.qqnative.ui.http.ConsoleHeaders
 import io.ktor.http.*
 import io.ktor.server.application.*
-import io.ktor.server.request.*
 import io.ktor.server.response.*
 import tools.jackson.databind.JsonNode
 
@@ -21,7 +21,7 @@ private suspend fun QQNativeStatus.checkPeer(target: QQNativeConversation) {
 internal suspend fun ApplicationCall.chatAction(current: QQNativeStatus, sessions: ConsoleSessions, body: JsonNode) {
     val target = body.chatTarget()
     checkChat(sessions, target)
-    val account = current.chatAccount(request.headers["X-QQ-Account"])
+    val account = current.chatAccount(request.headers[ConsoleHeaders.ACCOUNT])
     val args = mutableMapOf<String, Any?>("target" to target.id, "group" to (target is QQNativeConversation.Group))
     val action = body.path("action").asString("")
     if (action == "read") {
@@ -66,15 +66,15 @@ internal suspend fun ApplicationCall.groupDetails(current: QQNativeStatus, sessi
     val target = body.chatTarget()
     require(target is QQNativeConversation.Group)
     checkChat(sessions, target)
-    current.chatAccount(request.headers["X-QQ-Account"])
+    current.chatAccount(request.headers[ConsoleHeaders.ACCOUNT])
     current.checkPeer(target)
     val api = current.consoleApi()
     val data: Any = when (body.path("section").asString("")) {
-        "members" -> api.getGroupMemberList(target.id, false).map {
-            mapOf("id" to it.userId, "name" to it.card.orEmpty().ifBlank { it.nickname }, "role" to it.role)
+        "members" -> api.getGroupMemberList(target.id, false).map { (val userId, val card, val nickname, val role) ->
+            mapOf("id" to userId, "name" to card.orEmpty().ifBlank { nickname }, "role" to role)
         }
-        "notices" -> api.getGroupNotice(target.id).map {
-            mapOf("sender" to it.senderId.toString(), "time" to it.publishTime, "text" to it.message.text)
+        "notices" -> api.getGroupNotice(target.id).map { (val senderId, val publishTime, val message) ->
+            mapOf("sender" to senderId.toString(), "time" to publishTime, "text" to message.text)
         }
         "files" -> {
             val folder = body.path("folder").asString("")

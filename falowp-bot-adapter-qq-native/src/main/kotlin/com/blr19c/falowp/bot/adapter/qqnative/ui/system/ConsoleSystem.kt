@@ -78,10 +78,10 @@ private fun registeredComponents(tasks: List<SchedulingTaskInfo>): List<Map<Stri
         val name = if (id == QQNativeApplication::class.java.name) "QQ Native"
         else registeredClass(id)?.getAnnotation(BotAdapter::class.java)?.name ?: id.substringAfterLast('.')
         mapOf("kind" to "adapter", "id" to id, "name" to name, "state" to state)
-    } + PluginRuntime.infos().mapNotNull { info ->
+    } + PluginRuntime.infos().mapNotNull { (val id, val name, val state, val tag, val running) ->
         //路由、能力和定时任务也会注册运行条目，只有显式声明的插件和工具才属于组件列表
-        if (adapters.any { it.id == info.id }) return@mapNotNull null
-        val type = registeredClass(info.id) ?: return@mapNotNull null
+        if (adapters.any { it.id == id }) return@mapNotNull null
+        val type = registeredClass(id) ?: return@mapNotNull null
         val kind = when {
             type.isAnnotationPresent(Plugin::class.java) -> "plugin"
             type.isAnnotationPresent(PluginUtils::class.java) -> "utility"
@@ -89,8 +89,8 @@ private fun registeredComponents(tasks: List<SchedulingTaskInfo>): List<Map<Stri
         }
         val entries = handlers[type].orEmpty()
         mapOf(
-            "kind" to kind, "id" to info.id, "name" to info.name, "state" to info.state,
-            "tag" to info.tag, "running" to info.running,
+            "kind" to kind, "id" to id, "name" to name, "state" to state,
+            "tag" to tag, "running" to running,
             "handlers" to entries.size, "enabledHandlers" to entries.count { it.pluginEnable },
             "schedules" to (scheduleCounts[type.kotlin.qualifiedName] ?: 0)
         )

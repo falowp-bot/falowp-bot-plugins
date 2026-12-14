@@ -13,7 +13,7 @@ import com.blr19c.falowp.bot.system.capability.core.CapabilityIdentity
 import com.blr19c.falowp.bot.system.capability.core.CapabilityInfo
 import com.blr19c.falowp.bot.system.capability.core.CapabilityRegister
 import com.blr19c.falowp.bot.system.json.Json
-import tools.jackson.databind.JsonNode
+import com.blr19c.falowp.bot.system.plugin.registerAll
 import java.lang.reflect.InvocationTargetException
 import kotlin.reflect.KFunction
 import kotlin.reflect.KParameter
@@ -21,6 +21,7 @@ import kotlin.reflect.full.callSuspendBy
 import kotlin.reflect.full.findAnnotations
 import kotlin.reflect.full.valueParameters
 import kotlin.reflect.jvm.kotlinFunction
+import tools.jackson.databind.JsonNode
 
 /**
  * 将 system 能力注解桥接到 QQ 扩展接收者，保留消息转换与会话校验
@@ -47,17 +48,8 @@ internal object NativeCapabilities {
     @Synchronized
     fun register() {
         if (registered) return
-        val completed = mutableListOf<CapabilityRegister>()
-        try {
-            registrations.forEach {
-                it.register()
-                completed.add(it)
-            }
-            registered = true
-        } catch (error: Exception) {
-            completed.forEach { it.unregister() }
-            throw error
-        }
+        registrations.registerAll()
+        registered = true
     }
 
     private fun create(

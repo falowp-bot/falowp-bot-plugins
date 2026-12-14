@@ -8,7 +8,6 @@ import com.blr19c.falowp.bot.adapter.qqnative.ui.route.*
 import com.blr19c.falowp.bot.adapter.qqnative.ui.system.systemSnapshot
 import com.blr19c.falowp.bot.system.web.WebServer
 import io.ktor.http.*
-import io.ktor.server.application.*
 import io.ktor.server.http.content.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*

@@ -109,7 +109,9 @@ export function ActionDialog({action, accountId, close, done}: {
             if (id === 'system.task.create') {
                 if (!form.get('capabilityId')) return setError('请先选择执行能力。')
                 const params = JSON.parse(String(form.get('params')))
-                if (!params || typeof params !== 'object' || Array.isArray(params)) throw new SyntaxError()
+                if (!params || typeof params !== 'object' || Array.isArray(params)) {
+                    return setError('任务参数需要填写 JSON 对象。')
+                }
                 input = {capabilityId: form.get('capabilityId'), cron: form.get('cron'), input: params}
             }
             if (id === 'qqnative.setQQAvatar') input = {file: 'base64://' + image.split(',')[1]}

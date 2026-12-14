@@ -9,20 +9,22 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeMedia
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
 import com.blr19c.falowp.bot.adapter.qqnative.ui.audit.audit
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleSessions
+import com.blr19c.falowp.bot.adapter.qqnative.ui.http.ConsoleHeaders
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.utils.io.*
+import java.net.URLDecoder
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import tools.jackson.databind.JsonNode
-import java.net.URLDecoder
-import java.nio.file.Files
-import java.nio.file.Path
 
 private val downloads = Semaphore(4)
 private val uploads = Semaphore(2)
@@ -46,13 +48,13 @@ internal suspend fun ApplicationCall.respondChatMedia(account: QQNativeAccount, 
     require(index >= 0 && message.matches(Regex("-?[0-9]{1,20}")))
     downloads.withPermit {
         val path = account.chats.download(target, message, index, type, max)
-        val size = Files.size(path)
+        val size = withContext(Dispatchers.IO) { Files.size(path) }
         require(size in 1..max)
         val wave = if (type == "voice") account.chats.voice(path) else null
         if (!sessions.valid(this)) return@withPermit respond(HttpStatusCode.Unauthorized)
         if (wave != null) return@withPermit respondBytes(wave, ContentType.parse("audio/wav"))
         val content = when (type) {
-            "image" -> imageType(path)
+            "image" -> withContext(Dispatchers.IO) { imageType(path) }
             "video" -> ContentType.parse("video/mp4")
             else -> ContentType.Application.OctetStream
         }
@@ -80,7 +82,7 @@ private fun imageType(path: Path): ContentType {
  */
 internal fun ApplicationCall.checkChat(sessions: ConsoleSessions, target: QQNativeConversation) {
     val kind = if (target is QQNativeConversation.Group) "groups" else "friends"
-    val account = request.headers["X-QQ-Account"]
+    val account = request.headers[ConsoleHeaders.ACCOUNT]
     if (!sessions.permissions(this).permits(account, kind, target.id)) throw SecurityException()
 }
 
@@ -93,12 +95,12 @@ internal suspend fun ApplicationCall.sendChat(
 ) {
     checkChat(sessions, target)
     audit("发送消息", target.label())
-    val account = current.chatAccount(request.headers["X-QQ-Account"])
+    val account = current.chatAccount(request.headers[ConsoleHeaders.ACCOUNT])
     if (current.contacts(target is QQNativeConversation.Group).none { it.id == target.id }) throw SecurityException()
     val reference = reply?.let { account.chats.reference(target, it) }
     if (!sessions.valid(this)) return respond(HttpStatusCode.Unauthorized)
-    val receipt = account.messages.send(target, QQNativeOutgoingChain(parts), replyTo = reference).single()
-    respond(mapOf("id" to receipt.id, "time" to receipt.time))
+    (val id, val time) = account.messages.send(target, QQNativeOutgoingChain(parts), replyTo = reference).single()
+    respond(mapOf("id" to id, "time" to time))
 }
 
 /**
@@ -106,13 +108,13 @@ internal suspend fun ApplicationCall.sendChat(
  */
 internal suspend fun ApplicationCall.uploadChatMedia(status: () -> QQNativeStatus, sessions: ConsoleSessions) {
     val headers = request.headers
-    status().chatAccount(headers["X-QQ-Account"])
+    status().chatAccount(headers[ConsoleHeaders.ACCOUNT])
     require(request.contentType().match(ContentType.Application.OctetStream))
-    val target = chatTarget(headers["X-QQ-Kind"], headers["X-QQ-Target"])
+    val target = chatTarget(headers[ConsoleHeaders.KIND], headers[ConsoleHeaders.TARGET])
     checkChat(sessions, target)
-    val type = headers["X-QQ-Type"].orEmpty()
+    val type = headers[ConsoleHeaders.TYPE].orEmpty()
     val max = limit(type)
-    val name = URLDecoder.decode(headers["X-QQ-Name"].orEmpty(), Charsets.UTF_8)
+    val name = URLDecoder.decode(headers[ConsoleHeaders.NAME].orEmpty(), Charsets.UTF_8)
     require(name.isNotBlank() && name.length <= 180 && name != "." && name != "..")
     require(name.none { it.isISOControl() || it in "/\\:" || it in '\u202a'..'\u202e' })
     if ((request.contentLength() ?: 0L) > max) return respond(HttpStatusCode.PayloadTooLarge)
@@ -120,20 +122,7 @@ internal suspend fun ApplicationCall.uploadChatMedia(status: () -> QQNativeStatu
         withContext(Dispatchers.IO) {
             val upload = Files.createTempFile("qq-chat-", if (type == "video") ".mp4" else ".upload")
             try {
-                val channel = receiveChannel()
-                var size = 0L
-                withTimeout(120_000L) {
-                    Files.newOutputStream(upload).buffered().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val count = channel.readAvailable(buffer)
-                            if (count < 0) break
-                            size += count
-                            require(size <= max)
-                            output.write(buffer, 0, count)
-                        }
-                    }
-                }
+                val size = withTimeout(2.minutes) { receiveUpload(upload, max) }
                 require(size > 0 && size == (request.contentLength() ?: size))
                 val part = chatUploadPart(type, upload, name)
                 sendChat(status(), sessions, target, listOf(part))
@@ -162,4 +151,25 @@ internal fun chatUploadPart(type: String, upload: Path, name: String): QQNativeO
 
     "file" -> QQNativeOutgoingPart.File(upload, name)
     else -> throw IllegalArgumentException("无效的附件类型")
+}
+
+/**
+ * 逐块写入附件，读取过程中检查实际大小，避免阻塞请求处理线程
+ */
+private suspend fun ApplicationCall.receiveUpload(path: Path, max: Long): Long {
+    val channel = receiveChannel()
+    return withContext(Dispatchers.IO) {
+        var size = 0L
+        Files.newOutputStream(path).buffered().use { output ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = channel.readAvailable(buffer)
+                if (count < 0) break
+                size += count
+                require(size <= max)
+                output.write(buffer, 0, count)
+            }
+        }
+        size
+    }
 }

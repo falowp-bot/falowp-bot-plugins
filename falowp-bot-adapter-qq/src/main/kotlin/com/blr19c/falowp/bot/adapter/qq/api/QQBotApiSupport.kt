@@ -1,8 +1,9 @@
 package com.blr19c.falowp.bot.adapter.qq.api
 
-import com.blr19c.falowp.bot.adapter.qq.core.event.QQEventDispatcher
+import com.blr19c.falowp.bot.adapter.qq.QQApplication
 import com.blr19c.falowp.bot.adapter.qq.core.client.QQClient
 import com.blr19c.falowp.bot.adapter.qq.core.config.QQGroupMessageMode
+import com.blr19c.falowp.bot.adapter.qq.core.event.QQEventDispatcher
 import com.blr19c.falowp.bot.adapter.qq.core.message.QQMessageConverter
 import com.blr19c.falowp.bot.adapter.qq.core.state.QQState
 import com.blr19c.falowp.bot.system.api.*
@@ -41,6 +42,10 @@ object QQBotApiSupport : SchedulingBotApiSupport {
         botSelf = BotSelf.Default(appId)
     }
 
+    override fun adapterId(): String = QQApplication::class.java.name
+
+    override fun botId(): String? = botSelf.id.takeIf { it.isNotBlank() }
+
     /**
      * 判断本进程是否已观察到目标会话
      * @param receiveId 用户或群 OpenID
@@ -63,7 +68,10 @@ object QQBotApiSupport : SchedulingBotApiSupport {
         }
         return QQBotApi(
             ReceiveMessage.empty().copy(
-                source = ReceiveMessage.Source(receiveId, type), self = botSelf,
+                source = ReceiveMessage.Source(receiveId, type),
+                sender = if (type == SourceTypeEnum.PRIVATE) ReceiveMessage.User.empty().copy(id = receiveId)
+                else ReceiveMessage.User.empty(),
+                self = botSelf,
                 adapter = ReceiveMessage.Adapter("QQ", "scheduled")
             ), originalClass
         )

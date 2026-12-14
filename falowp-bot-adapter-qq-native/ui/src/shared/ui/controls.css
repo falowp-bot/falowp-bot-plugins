@@ -24,6 +24,7 @@
 .compact .choice-trigger { height: 38px; font-size: 14px; padding-inline: 11px; }
 .target .choice-trigger { height: 43px; }
 .choice-popover {
+    --trigger-width: auto;
     width: var(--trigger-width); min-width: 140px; max-width: calc(100vw - 32px); background: var(--surface);
     border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 8px 32px #0d1b3724; padding: 5px;
 }

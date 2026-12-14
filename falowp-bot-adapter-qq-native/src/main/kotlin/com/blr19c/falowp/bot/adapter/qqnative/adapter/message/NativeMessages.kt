@@ -5,12 +5,14 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeConversation
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMediaType
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeReceivedPart
+import com.blr19c.falowp.bot.system.adapterConfigProperty
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotSelf
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
 import com.blr19c.falowp.bot.system.expand.ImageUrl
 import com.blr19c.falowp.bot.system.systemConfigListProperty
+import com.blr19c.falowp.bot.system.systemConfigProperty
 
 /**
  * 将 QQ 原生消息转换为框架接收消息，并映射用户权限、媒体和引用内容
@@ -37,6 +39,46 @@ internal object NativeMessages {
             is QQNativeConversation.Private -> SourceTypeEnum.PRIVATE
         }
     )
+
+    /**
+     * 仅对新收到的群消息识别开头的昵称，保留原始消息、引用内容和通知中的消息
+     */
+    fun receive(message: QQNativeMessage, account: QQNativeAccount): ReceiveMessage {
+        val received = decode(message, account)
+        if (received.atMe() || received.content.message.isEmpty()) return received
+        if (!adapterConfigProperty("qqNative.nicknameAsMention") { "false" }.toBoolean()) return received
+
+        val nickname = systemConfigProperty("nickname") { "" }.trim().ifEmpty { account.nickname.trim() }
+        if (nickname.isEmpty() || nickname == account.id) return received
+        val text = message.removeNickname(received.content.message, nickname) ?: return received
+        val content = received.content.copy(
+            message = text,
+            at = listOf(user(account.id, account.nickname)) + received.content.at
+        )
+        return received.copy(content = content)
+    }
+
+    /**
+     * 只在连续的开头文本中匹配完整称呼，避免跨图片或其他人的提及拼出昵称
+     */
+    private fun QQNativeMessage.removeNickname(text: String, nickname: String): String? {
+        val length = when {
+            text.startsWith(nickname) -> nickname.length
+            text.startsWith("@$nickname") -> nickname.length + 1
+            else -> return null
+        }
+        val leading = buildString {
+            for (part in parts) {
+                if (isEmpty() && part is QQNativeReceivedPart.Reply) continue
+                if (part !is QQNativeReceivedPart.Text) break
+                append(part.value)
+            }
+        }.trimStart()
+        if (leading.length < length) return null
+        val next = leading.getOrNull(length) ?: return text.drop(length).trimStart()
+        if (!next.isWhitespace() && next !in "，,：:") return null
+        return text.drop(length + 1).trimStart()
+    }
 
     fun decode(message: QQNativeMessage, account: QQNativeAccount): ReceiveMessage {
         val parts = message.parts

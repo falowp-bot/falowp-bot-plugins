@@ -10,7 +10,6 @@ import com.blr19c.falowp.bot.adapter.qqnative.ui.capability.ConsoleConfig
 import com.blr19c.falowp.bot.adapter.qqnative.ui.http.jsonBody
 import com.blr19c.falowp.bot.adapter.qqnative.ui.http.text
 import io.ktor.http.*
-import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.coroutines.Dispatchers

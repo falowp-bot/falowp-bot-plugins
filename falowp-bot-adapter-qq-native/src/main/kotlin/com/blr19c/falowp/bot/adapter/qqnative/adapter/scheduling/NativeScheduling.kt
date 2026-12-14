@@ -16,19 +16,20 @@ import kotlin.reflect.KClass
 internal object NativeScheduling : SchedulingBotApiSupport {
     override fun adapterId(): String = QQNativeApplication::class.java.name
 
-    override fun botId(): String? = QQNativeApplication.client.status.accountId
+    override fun botId(): String? {
+        (val phase, val accountId) = QQNativeApplication.client.status
+        return accountId?.takeIf { phase == QQNativeSessionPhase.ONLINE }
+    }
 
     override suspend fun supportReceive(receiveId: String): Boolean {
         val client = QQNativeApplication.client
-        (val phase, val accountId) = client.status
-        if (phase != QQNativeSessionPhase.ONLINE) return false
-        val account = accountId ?: return false
+        val account = botId() ?: return false
         return client.account(account).contacts.contains(receiveId)
     }
 
     override suspend fun bot(receiveId: String, originalClass: KClass<*>): BotApi {
         val client = QQNativeApplication.client
-        val account = client.account(client.status.accountId.orEmpty())
+        val account = client.account(checkNotNull(botId()) { "QQ Native 账号不在线" })
         val group = account.contacts.groups().any { it.id == receiveId }
         val empty = ReceiveMessage.empty()
         return QQNativeBotApi(

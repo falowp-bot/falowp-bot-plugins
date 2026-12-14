@@ -23,6 +23,7 @@ val buildUi = tasks.register<Exec>("buildUi") {
     workingDir(ui)
     commandLine(npm, "run", "build")
     inputs.dir(ui.dir("src"))
+    inputs.dir(rootProject.layout.projectDirectory.dir("assets/logo"))
     inputs.files(
         ui.file("index.html"),
         ui.file("vite.config.ts"),
@@ -33,7 +34,10 @@ val buildUi = tasks.register<Exec>("buildUi") {
 }
 tasks.processResources {
     dependsOn(buildUi)
-    from(ui.dir("dist")) { into("qq-native/ui") }
+    from(ui.dir("dist")) {
+        include("index.html", "assets/**", "falowp-bot.svg")
+        into("qq-native/ui")
+    }
 }
 
 // 源码包包含原生桥接源码，便于复现构建

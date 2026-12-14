@@ -1,4 +1,3 @@
-@file:Suppress("unused")
 @file:CapabilityCategory("账号与好友")
 
 package com.blr19c.falowp.bot.adapter.qqnative.adapter.expand

@@ -156,7 +156,9 @@ export function PeerDetails({close, done, pinned, toggle, muted, mute, mention, 
             } else {
                 const {url} = await request<{url: string}>('api/chats/group', {kind, id, section: 'download', file}, undefined, accountId)
                 const target = new URL(url)
-                if (target.protocol !== 'https:') throw new Error()
+                if (target.protocol !== 'https:' || target.username || target.password) {
+                    return setError('群文件下载地址无效，请刷新文件列表后重试。')
+                }
                 const link = document.createElement('a')
                 link.href = target.href
                 link.target = '_blank'

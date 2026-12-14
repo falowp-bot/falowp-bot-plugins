@@ -5,7 +5,6 @@ import com.blr19c.falowp.bot.adapter.qqnative.ui.audit.audit
 import com.blr19c.falowp.bot.adapter.qqnative.ui.http.text
 import io.ktor.http.*
 import io.ktor.server.application.*
-import io.ktor.server.request.*
 import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.security.MessageDigest
@@ -84,35 +83,39 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
     fun options(call: ApplicationCall): Map<String, Any> {
         val origin = call.loginOrigin()
         val settings = consolePassword()?.let { store.read(it) }
-        val keys = settings?.takeIf { it.policy.passkeys }?.credentials.orEmpty().filter { it.kind == "passkey" && it.origin == origin }
+        val keys = settings?.takeIf { it.policy.passkeys }?.credentials.orEmpty()
+            .filter { (val kind, val site = origin) -> kind == "passkey" && site == origin }
         val hints = call.passkeyHints()
         return mapOf(
             "minutes" to (settings?.policy?.minutes ?: 30),
             "passkey" to keys.isNotEmpty(),
             "preferPasskey" to keys.any { digest(it.id).base64Url() in hints },
             "oauth" to (settings?.app?.let { it.enabled && it.origin == origin } == true &&
-                    settings.credentials.any { it.kind == "oauth" && it.origin == origin })
+                    settings.credentials.any { (val kind, val site = origin) -> kind == "oauth" && site == origin })
         )
     }
 
     @Synchronized
     fun view(): Map<String, Any?> {
-        val settings = store.read(password()) ?: return mapOf("locked" to true)
+        (val policy, val app, val credentials) = store.read(password()) ?: return mapOf("locked" to true)
         return mapOf(
-            "policy" to settings.policy,
-            "app" to settings.app?.let {
+            "policy" to policy,
+            "app" to app?.let {
                 mapOf("clientId" to it.clientId, "origin" to it.origin, "enabled" to it.enabled)
             },
-            "credentials" to settings.credentials.map {
-                mapOf(
-                    "id" to it.id, "name" to it.name, "kind" to it.kind, "role" to it.role,
-                    "origin" to it.origin, "createdAt" to it.createdAt, "permissions" to it.permissions,
-                    "ownerVerification" to it.ownerVerification,
-                    "subject" to it.subject.takeIf { _ -> it.kind == "oauth" }
-                )
-            }
+            "credentials" to credentials.map { it.toView() }
         )
     }
+
+    /**
+     * 管理台只展示绑定信息，通行密钥的凭证标识和密钥数据不返回给前端
+     */
+    private fun LoginCredential.toView(): Map<String, Any?> = mapOf(
+        "id" to id, "name" to name, "kind" to kind, "role" to role,
+        "origin" to origin, "createdAt" to createdAt, "permissions" to permissions,
+        "ownerVerification" to ownerVerification,
+        "subject" to subject.takeIf { kind == "oauth" }
+    )
 
     @Synchronized
     fun change(call: ApplicationCall, body: JsonNode) {
@@ -164,11 +167,11 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
                 val binding = bindings[sessions.token(call)] ?: throw IllegalArgumentException()
                 require(binding.id == body.text("bindingId") && binding.expires > System.currentTimeMillis())
                 require(binding.app === before.app && binding.app.origin == origin && items.size < 64)
-                val profile = binding.profile
-                require(items.none { it.kind == "oauth" && it.subject == profile.subject })
-                call.audit("添加璃光账号", profile.name)
+                (val name, val subject) = binding.profile
+                require(items.none { (val kind, val saved = subject) -> kind == "oauth" && saved == subject })
+                call.audit("添加璃光账号", name)
                 val role = body.role()
-                val credential = LoginCredential(randomToken(), "oauth", profile.name, role, profile.subject, origin,
+                val credential = LoginCredential(randomToken(), "oauth", name, role, subject, origin,
                     permissions = body.permissions(role))
                 before.copy(credentials = items + credential)
             }
@@ -200,8 +203,8 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
     fun start(call: ApplicationCall, purpose: String, body: JsonNode): Map<String, Any> {
         val origin = call.loginOrigin()
         val password = password()
-        val settings = store.read(password) ?: throw SecurityException()
-        val items = settings.credentials.filter { it.origin == origin }
+        (val credentials, val policy, val configuredApp = app) = store.read(password) ?: throw SecurityException()
+        val items = credentials.filter { it.origin == origin }
         val now = System.currentTimeMillis()
         pending.entries.removeIf { it.value.expires <= now }
         bindings.entries.removeIf { it.value.expires <= now }
@@ -210,7 +213,7 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
         require(pending.size < 256)
         val flow = when (purpose) {
             "register" -> {
-                require(sessions.access(call)?.role == ConsoleRole.OWNER && settings.credentials.size < 64)
+                require(sessions.access(call)?.role == ConsoleRole.OWNER && credentials.size < 64)
                 val role = body.role()
                 val trusted = body.path("ownerVerification").asBoolean(false)
                 if (trusted && body.path("password").asString("").isEmpty()) throw SecurityException()
@@ -219,19 +222,19 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
                 LoginFlow(origin, digest(password), sessions.token(call), entry)
             }
             "passkey" -> {
-                require(settings.policy.passkeys && items.any { it.kind == "passkey" })
+                require(policy.passkeys && items.any { it.kind == "passkey" })
                 LoginFlow(origin, digest(password))
             }
             "bind" -> {
                 if (sessions.access(call)?.role != ConsoleRole.OWNER) throw SecurityException()
-                val app = settings.app ?: throw SecurityException()
-                require(app.origin == origin && settings.credentials.size < 64)
+                val app = configuredApp ?: throw SecurityException()
+                require(app.origin == origin && credentials.size < 64)
                 val owner = requireNotNull(sessions.token(call))
                 bindings.remove(owner)
                 LoginFlow(origin, digest(password), owner, app = app)
             }
             "oauth" -> {
-                val app = settings.app ?: throw SecurityException()
+                val app = configuredApp ?: throw SecurityException()
                 if (app.origin != origin || !app.enabled || items.none { it.kind == "oauth" }) throw SecurityException()
                 LoginFlow(origin, digest(password), app = app)
             }
@@ -317,12 +320,12 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
      */
     @Synchronized
     private fun completeOAuth(call: ApplicationCall, flow: LoginFlow, sub: String) {
-        val settings = settings()
-        if (settings.app !== flow.app || flow.expires <= System.currentTimeMillis()) throw SecurityException()
-        val entry = settings.credentials.singleOrNull {
-            it.kind == "oauth" && it.origin == flow.origin && it.subject == sub
+        (val app, val credentials, val policy) = settings()
+        if (app !== flow.app || flow.expires <= System.currentTimeMillis()) throw SecurityException()
+        val entry = credentials.singleOrNull { (val kind, val origin, val subject) ->
+            kind == "oauth" && origin == flow.origin && subject == sub
         } ?: throw SecurityException()
-        sessions.login(call, entry, flow.passwordHash, settings.policy)
+        sessions.login(call, entry, flow.passwordHash, policy)
     }
 
     @Synchronized
@@ -333,15 +336,17 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
         val entry = flow.registration
         if (entry != null) {
             if (flow.owner != sessions.token(call) || sessions.access(call)?.role != ConsoleRole.OWNER) throw SecurityException()
-            require(settings.credentials.size < 64 && settings.credentials.none { it.kind == "passkey" && it.subject == rawId })
+            require(settings.credentials.size < 64 && settings.credentials.none { (val kind, val subject) ->
+                kind == "passkey" && subject == rawId
+            })
             val key = ConsolePasskeys.register(flow.origin, flow.challenge, credential, entry.id)
             val registered = entry.copy(subject = rawId, key = key)
             store.write(password(), settings.copy(credentials = settings.credentials + registered))
             call.rememberPasskey(credential, registered)
         } else {
             if (!settings.policy.passkeys) throw SecurityException()
-            val saved = settings.credentials.singleOrNull {
-                it.kind == "passkey" && it.origin == flow.origin && it.subject == rawId
+            val saved = settings.credentials.singleOrNull { (val kind, val origin, val subject) ->
+                kind == "passkey" && origin == flow.origin && subject == rawId
             } ?: throw SecurityException()
             val key = ConsolePasskeys.verify(flow.origin, flow.challenge, credential, requireNotNull(saved.key))
             if (key != saved.key) {
@@ -360,9 +365,11 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
     private fun ownerKeys(call: ApplicationCall): List<LoginCredential> {
         if (sessions.access(call)?.role != ConsoleRole.OWNER) throw SecurityException()
         val origin = call.loginOrigin()
-        val settings = store.read(password()) ?: return emptyList()
-        if (!settings.policy.passkeys) return emptyList()
-        return settings.credentials.filter { it.kind == "passkey" && it.origin == origin && it.ownerVerification }
+        (val policy, val credentials) = store.read(password()) ?: return emptyList()
+        if (!policy.passkeys) return emptyList()
+        return credentials.filter { (val kind, val site = origin, val ownerVerification) ->
+            kind == "passkey" && site == origin && ownerVerification
+        }
     }
 
     @Synchronized
@@ -387,12 +394,12 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
     }
 
     private fun sessionKey(call: ApplicationCall): LoginCredential {
-        val id = sessions.credentialId(call)
-        val settings = settings()
-        if (!settings.policy.passkeys) throw SecurityException()
-        val origin = call.loginOrigin()
-        return settings.credentials.singleOrNull {
-            it.kind == "passkey" && it.id == id && it.origin == origin && it.role == ConsoleRole.ADMIN
+        val credentialId = sessions.credentialId(call)
+        (val policy, val credentials) = settings()
+        if (!policy.passkeys) throw SecurityException()
+        val site = call.loginOrigin()
+        return credentials.singleOrNull { (val kind, val id, val origin, val role) ->
+            kind == "passkey" && id == credentialId && origin == site && role == ConsoleRole.ADMIN
         } ?: throw SecurityException()
     }
 

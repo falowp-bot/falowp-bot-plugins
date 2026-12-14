@@ -1,9 +1,9 @@
 import {Moon, Sun} from 'lucide-react'
 import {useEffect, useState} from 'react'
-import logo from '../../assets/xiaohualuo.svg'
 import {IconButton} from './IconButton'
 
 export function Brand() {
+    const logo = import.meta.env.BASE_URL + 'falowp-bot.svg'
     return <div className="brand"><img src={logo} width="38" height="38" alt=""/>小花落<span>QQ Native</span></div>
 }
 
