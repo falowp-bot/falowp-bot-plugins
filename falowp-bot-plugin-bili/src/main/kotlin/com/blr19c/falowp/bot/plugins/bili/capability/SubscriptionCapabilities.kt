@@ -12,9 +12,11 @@ import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
 internal fun BiliCapabilities.subscriptions(runtime: BiliRuntime) {
     val subscriptions = SubscriptionOperations(runtime)
     read("subscription.list", "当前会话的订阅列表", subscriptions::list)
-    manage("subscription.add", "添加或修改订阅", subscriptions::add)
     manage("subscription.remove", "取消订阅", subscriptions::remove)
-    manage("subscription.retry", "重试失败推送", subscriptions::retry)
+    if (runtime.config.subscriptionsEnabled) {
+        manage("subscription.add", "添加或修改订阅", subscriptions::add)
+        manage("subscription.retry", "重试失败推送", subscriptions::retry)
+    }
 }
 
 internal data class SubscriptionInfo(val uid: String, val name: String, val dynamic: Boolean, val live: Boolean)

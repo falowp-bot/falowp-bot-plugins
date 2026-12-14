@@ -1,0 +1,16 @@
+bot:
+  system:
+    pluginPackage:
+      - "com.blr19c.falowp.bot.plugins"
+  plugin:
+    browser:
+      # ASYNC 后台预热，EAGER 启动时等待就绪，LAZY 首次使用时启动
+      initialization: ASYNC
+      # Chromium 可执行文件路径，留空使用 Playwright 管理的浏览器
+      executablePath: ""
+      # 是否以无头模式运行
+      headless: true
+      # 最大并发任务数，每个并发任务独占一个浏览器实例，按需启动
+      maxConcurrency: 1
+      # 浏览器启动、页面导航及单次操作的默认超时时间，单位毫秒
+      timeoutMillis: 15000

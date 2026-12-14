@@ -42,12 +42,6 @@ subprojects {
         mavenLocal()
     }
 
-    tasks.register<Jar>("javadocJar") {
-        description = "javadoc"
-        archiveClassifier.set("javadoc")
-        from(tasks.getByName("javadoc"))
-    }
-
     tasks.register<Jar>("sourcesJar") {
         description = "sources"
         archiveClassifier.set("sources")
@@ -55,7 +49,7 @@ subprojects {
     }
 
     tasks.named("assemble") {
-        dependsOn(tasks.named("javadocJar"), tasks.named("sourcesJar"))
+        dependsOn("plainJavadocJar", "sourcesJar")
     }
 
 
@@ -115,3 +109,24 @@ subprojects {
         sign(publishing.publications)
     }
 }
+
+/**
+ * 两个渲染器共用标识原图，按各自的资源路径独立打包
+ */
+fun Project.includeLogo(path: String) {
+    val logos = copySpec {
+        from(rootProject.layout.projectDirectory.dir("assets/logo")) {
+            include("falowp-bot.svg", "falowp-bot.png", "falowp-bot.jpg", "falowp-bot.webp")
+        }
+        into(path)
+    }
+    tasks.processResources {
+        with(logos)
+    }
+    tasks.named<Jar>("sourcesJar") {
+        with(logos)
+    }
+}
+
+project(":falowp-bot-utils-image").includeLogo("image")
+project(":falowp-bot-utils-browser").includeLogo("plugins/browser/logo")

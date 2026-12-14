@@ -13,7 +13,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal fun biliTasks(service: BiliRuntime): List<PluginRegister> = buildList {
     val config = service.config
-    if (config.dynamicEnabled || config.liveEnabled) {
+    if (config.subscriptionsEnabled) {
         add(periodicScheduling(config.pollSeconds.seconds, initialDelay = 10.seconds) {
             service.polling.poll(this)
         })

@@ -29,7 +29,6 @@ class ImageLogo internal constructor(private val render: (Int, Int) -> BufferedI
     /**
      * 等比适应指定区域，不添加留白，返回独立的编辑任务
      */
-    @Suppress("unused")
     @JvmOverloads
     fun edit(width: Int, height: Int = width): ImageEdit = ImageUtils.edit(layer(width, height).image)
 

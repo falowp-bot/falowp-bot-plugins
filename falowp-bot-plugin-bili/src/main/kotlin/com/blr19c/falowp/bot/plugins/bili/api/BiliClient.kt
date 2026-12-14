@@ -43,5 +43,11 @@ class BiliClient(
     val comment = CommentApi(executor)
     val search = SearchApi(executor)
     val live = LiveApi(executor, cookies)
+
+    /**
+     * 获取推送卡片的封面或动态配图
+     */
+    internal suspend fun picture(address: String): ByteArray = http.picture(address)
+
     override fun close() = http.close()
 }

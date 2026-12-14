@@ -7,15 +7,12 @@ import com.blr19c.falowp.bot.plugins.bili.api.video.SummaryState
 import com.blr19c.falowp.bot.plugins.bili.plugin.BiliRuntime
 import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCards
 import com.blr19c.falowp.bot.plugins.bili.plugin.subscription.target
+import com.blr19c.falowp.bot.plugins.image.ImageUtils
 import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.expand.encodeToBase64String
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
 import com.blr19c.falowp.bot.system.plugin.message.*
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.client.j2se.MatrixToImageWriter
-import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.*
-import java.io.ByteArrayOutputStream
 
 /**
  * 登录、订阅管理及视频摘要的消息交互
@@ -44,8 +41,11 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
                 (val dynamic, val live) = subscriptions.find { it.target == selected } ?: return@mapNotNull null
                 "$name · $uid · ${label(dynamic, live)}"
             }
-            if (entries.isEmpty()) sendReply("当前没有B站订阅\n发送「B站订阅 UID」添加")
-            else sendReply(entries.joinToString("\n", prefix = "当前B站订阅 · ${entries.size}\n"))
+            when {
+                entries.isNotEmpty() -> sendReply(entries.joinToString("\n", prefix = "当前B站订阅 · ${entries.size}\n"))
+                service.config.subscriptionsEnabled -> sendReply("当前没有B站订阅\n发送「B站订阅 UID」添加")
+                else -> sendReply("当前没有B站订阅")
+            }
         }
     },
     message(Regex("^[bB]站登录$"), auth = ApiAuth.ADMINISTRATOR) {
@@ -54,14 +54,8 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
         try {
             handle {
                 val qr = service.client.auth.createQrCode()
-                val image = withContext(Dispatchers.IO) {
-                    val output = ByteArrayOutputStream()
-                    MatrixToImageWriter.writeToStream(
-                        QRCodeWriter().encode(qr.url, BarcodeFormat.QR_CODE, 320, 320),
-                        "PNG",
-                        output
-                    )
-                    output.toByteArray().encodeToBase64String()
+                val image = withContext(Dispatchers.Default) {
+                    ImageUtils.qrCode(qr.url, 320).encodePng(compression = 1).encodeToBase64String()
                 }
                 sendReply(
                     SendMessage.builder().text("B站账号登录\n请使用哔哩哔哩APP扫码并确认,三分钟内有效").image(image)
@@ -95,6 +89,7 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
     },
     message(Regex("^重试[bB]站推送$"), auth = ApiAuth.MANAGER) {
         handle {
+            if (!service.config.subscriptionsEnabled) return@handle sendReply("当前未开启推送")
             val count = service.store.retry(target())
             sendReply("已安排重试 $count 条推送")
         }

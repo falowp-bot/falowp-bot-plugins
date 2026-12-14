@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>falowp-bot</title>
+    <style>
+        * { box-sizing: border-box }
+        body {
+            --accent: #475ac4;
+            --ink: #19253f;
+            --muted: #52617d;
+            --border: #e6eaf3;
+            margin: 0;
+            color: var(--ink);
+            font: 24px/1.55 "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+            overflow-wrap: anywhere;
+        }
+        .card-container {
+            width: 860px;
+            padding: 32px;
+            background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 13%, white), #eff3ff 85%);
+        }
+        header { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 0 16px 24px }
+        #pluginName { margin: 0; font-size: 36px; line-height: 1.3 }
+        .heading { display: flex; align-items: center; gap: 16px }
+        .heading img { width: 56px; height: 56px; object-fit: contain }
+        .brand { color: #5a6b94; font-weight: 600; white-space: nowrap }
+        .hero { padding: 0 24px 20px; min-height: 194px }
+        .hero b { color: var(--accent); font-size: 19px; letter-spacing: 3px }
+        .hero #pluginName { font-size: 48px; margin: 4px 0 8px }
+        .hero p { margin: 0; color: var(--muted); font-size: 23px; white-space: pre-wrap }
+        .hero img { width: 252px; max-height: 180px; object-fit: contain }
+        .menu { display: grid; gap: 18px }
+        #content > section {
+            padding: 30px 32px;
+            background: white;
+            border-radius: 26px;
+            box-shadow: 0 5px 16px #405da20d;
+        }
+        .menu h2 { font-size: 24px; color: var(--accent); margin: 0 0 12px }
+        .menu ul { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none }
+        .menu li { padding: 6px 16px; border-radius: 10px; background: #f2f5ff }
+        .menu .disabled { color: #78829c; background: #f5f6f8 }
+        .tone-primary { --tone: var(--accent) }
+        .tone-info { --tone: #365fbe }
+        .tone-success { --tone: #10785d }
+        .tone-warning { --tone: #985307 }
+        .tone-error { --tone: #bc3541 }
+        .help-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px }
+        .help-group { gap: 16px }
+        .help-group h2 { font-size: 27px; margin: 0; line-height: 1.35; padding-left: 14px; border-left: 6px solid var(--accent) }
+        .help-text, .help-note, .help-code { margin: 0; white-space: pre-wrap; font-size: 23px }
+        .help-text { color: var(--muted) }
+        .help-strong { color: var(--ink); font-weight: 600 }
+        .help-caption { font-size: 19px }
+        .help-item { display: grid; grid-template-columns: 39% 1fr; gap: 20px; font-size: 23px }
+        .help-item span { color: var(--muted); white-space: pre-wrap }
+        .help-code { tab-size: 4; background: #23304b; color: #fff; padding: 16px 22px; border-radius: 14px; font-family: monospace }
+        .help-badges { display: flex; flex-wrap: wrap; gap: 12px }
+        .help-badges span, .help-note, .help-card {
+            color: var(--tone);
+            background: color-mix(in srgb, var(--tone) 8%, white);
+        }
+        .help-badges span { padding: 5px 18px; border-radius: 22px; font-size: 21px; font-weight: 600 }
+        .help-note { border-radius: 12px; padding: 15px 20px; font-size: 22px }
+        .help-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: step }
+        .help-steps li { display: flex; align-items: start; gap: 14px; font-size: 23px }
+        .help-steps li::before {
+            counter-increment: step; content: counter(step);
+            background: var(--accent); color: white; min-width: 32px; margin-top: 2px;
+            font: bold 19px/32px sans-serif; text-align: center; border-radius: 20px;
+        }
+        .help-grid { --columns: 2; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 16px }
+        .help-card { padding: 20px; border-radius: 16px; gap: 10px; align-content: start; container-type: inline-size }
+        .help-card h3 { margin: 0; font-size: 24px }
+        .help-card .help-body { font-size: 22px }
+        .help-table { width: 100%; table-layout: fixed; border-spacing: 0; font-size: 22px; border-radius: 14px; overflow: hidden }
+        .help-table th, .help-table td { padding: 12px 16px; text-align: left; white-space: pre-wrap }
+        .help-table th { background: #edf1fa; font-size: 21px; color: #485674 }
+        .help-table td { background: #f8faff; border-bottom: 1px solid var(--border) }
+        .help-table tr:last-child td { border-bottom: 0 }
+        @container (width < 420px) {
+            .help-item, .help-grid { grid-template-columns: minmax(0, 1fr); gap: 8px }
+            .help-table td, .help-table th { padding: 8px; font-size: 19px }
+        }
+        .help-divider { width: 100%; border: 0; border-top: 2px solid var(--border); margin: 0 }
+        .help-html > :first-child { margin-top: 0 }
+        .help-html > :last-child { margin-bottom: 0 }
+        #pluginDesc img { max-width: 100%; max-height: 640px; object-fit: contain }
+        #pluginDesc pre { white-space: pre-wrap }
+    </style>
+</head>
+<body>
+<main class="card-container">
+    <header></header>
+    <div id="content"></div>
+</main>
+</body>
+</html>

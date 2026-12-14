@@ -21,6 +21,8 @@ internal class BiliPluginConfig(
     val retentionDays: Long,
     val uploadDirectory: String?,
 ) {
+    val subscriptionsEnabled: Boolean get() = dynamicEnabled || liveEnabled
+
     companion object {
         fun load(): BiliPluginConfig {
             val node = config("bot.plugin.bili").toJsonNode()

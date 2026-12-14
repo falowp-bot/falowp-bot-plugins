@@ -31,6 +31,8 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies, engine: HttpClientEngine?) :
     Closeable {
+    private val pictureHost = Regex("i[0-9]+[.]hdslb[.]com")
+    private val pictureTypes = setOf("jpeg", "jpg", "png", "webp", "gif", "avif")
     private val ownedEngine = if (engine == null) CIO.create() else null
     val client = HttpClient(engine ?: requireNotNull(ownedEngine)) {
         followRedirects = false
@@ -95,6 +97,25 @@ internal class BiliHttp(val config: BiliConfig, private val cookies: BiliCookies
             val text = readText(response)
             cookies.save(response.request.url, response.setCookie())
             text
+        }
+    }
+
+    /**
+     * 仅从图片 CDN 获取卡片配图，保留签名参数，不附带登录凭证或跟随重定向
+     */
+    suspend fun picture(address: String): ByteArray = scoped {
+        val url = Url(if (address.startsWith("//")) "https:$address" else address)
+        require(url.protocol in setOf(URLProtocol.HTTPS, URLProtocol.HTTP) && url.port == url.protocol.defaultPort)
+        require(url.user == null && url.password == null && url.host.matches(pictureHost))
+        send(retry = false) {
+            client.prepareGet("https://${url.host}${url.encodedPathAndQuery}") {
+                timeout { requestTimeoutMillis = minOf(config.timeoutMillis, 5000L) }
+            }.execute { response ->
+                checkStatus(response.status.value)
+                val type = response.contentType()
+                require(type?.contentType == "image" && type.contentSubtype in pictureTypes)
+                readBytes(response)
+            }
         }
     }
 

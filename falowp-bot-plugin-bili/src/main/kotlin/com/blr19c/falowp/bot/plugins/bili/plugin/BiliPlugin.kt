@@ -3,21 +3,24 @@ package com.blr19c.falowp.bot.plugins.bili.plugin
 import com.blr19c.falowp.bot.plugins.bili.capability.biliCapabilities
 import com.blr19c.falowp.bot.plugins.bili.plugin.message.biliMessages
 import com.blr19c.falowp.bot.plugins.bili.plugin.task.biliTasks
+import com.blr19c.falowp.bot.system.listener.hooks.HelpEventHook
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
+import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
+import com.blr19c.falowp.bot.system.plugin.help.help
+import com.blr19c.falowp.bot.system.plugin.hook.beforeHook
+import com.blr19c.falowp.bot.system.plugin.registerAll
+import com.blr19c.falowp.bot.system.plugin.unregisterAll
 
 /**
- * B站插件入口,仅API模式下不创建客户端或注册器
+ * B站插件入口，只有启用业务功能时才创建客户端、消息和定时任务
  */
-@Plugin(
-    name = "B站订阅", tag = "订阅", desc = """
-    <p>B站订阅 UID [动态|直播|全部] · 删除B站订阅 UID · 查看B站订阅</p>
-    <p>管理员私聊发送 B站登录 · B站状态 · 重试B站推送</p>
-    <p>支持动态、开播/下播推送及视频分享摘要</p>
-"""
-)
-class BiliPlugin : PluginLifecycle {
+@Plugin(name = "B站订阅", tag = "订阅", desc = "管理 B 站账号和当前会话的订阅")
+class BiliPlugin : PluginLifecycle, HelpProvider {
+    override val help
+        get() = runtime?.config?.helpContent() ?: help { }
+
     private var runtime: BiliRuntime? = null
     private var registrations = emptyList<PluginRegister>()
 
@@ -26,25 +29,34 @@ class BiliPlugin : PluginLifecycle {
     }
 
     private fun initialize() {
-        if (runtime != null) return
+        if (registrations.isNotEmpty()) return
         val config = BiliPluginConfig.load()
-        if (!config.enabled) return
+        if (!config.enabled) {
+            // 仅 API 模式下，目录和详情都不展示本插件
+            val visibility = beforeHook<HelpEventHook> { event ->
+                event.pluginInfo = event.pluginInfo.filterNot { it.instance === this@BiliPlugin }
+            }
+            visibility.register()
+            registrations = listOf(visibility)
+            return
+        }
         val created = BiliRuntime(config)
         try {
             runtime = created
-            registrations = biliMessages(created) + biliTasks(created) + biliCapabilities(created)
-            registrations.forEach { it.register() }
-        } catch (ex: Throwable) {
-            registrations.forEach { registration ->
-                try {
-                    registration.unregister()
-                } catch (cleanup: Exception) {
-                    ex.addSuppressed(cleanup)
-                }
+            val entries = buildList {
+                addAll(biliMessages(created))
+                addAll(biliTasks(created))
+                addAll(biliCapabilities(created))
             }
-            registrations = emptyList()
+            entries.registerAll()
+            registrations = entries
+        } catch (ex: Throwable) {
             runtime = null
-            created.close()
+            try {
+                created.close()
+            } catch (cleanup: Exception) {
+                ex.addSuppressed(cleanup)
+            }
             throw ex
         }
     }
@@ -54,10 +66,13 @@ class BiliPlugin : PluginLifecycle {
     }
 
     override suspend fun onDisable() {
-        registrations.forEach { it.unregister() }
-        registrations = emptyList()
-        val previous = runtime
-        runtime = null
-        previous?.close()
+        try {
+            registrations.unregisterAll()
+        } finally {
+            registrations = emptyList()
+            val previous = runtime
+            runtime = null
+            previous?.close()
+        }
     }
 }

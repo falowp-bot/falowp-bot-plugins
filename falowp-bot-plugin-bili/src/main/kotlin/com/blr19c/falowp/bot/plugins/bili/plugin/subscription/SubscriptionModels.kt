@@ -11,17 +11,8 @@ import java.util.UUID
  * 从当前会话定位唯一机器人账号,不猜测跨适配器目标
  */
 internal fun BotApi.target(): SubscriptionTarget {
-    (val source, val self, val adapter) = receiveMessage
-    val candidates = AdapterApplication.botInfos().filter {
-        it["botId"] == self.id && adapter.id in setOf(it["adapterId"], it["messageAdapterId"])
-    }
-    require(candidates.size == 1) { "无法确定机器人账号" }
-    return SubscriptionTarget(
-        candidates.single().getValue("adapterId"),
-        self.id,
-        source.id,
-        source.type
-    )
+    (val adapterId, val botId, val sourceId) = AdapterApplication.targetOf(receiveMessage)
+    return SubscriptionTarget(adapterId, botId, sourceId, receiveMessage.source.type)
 }
 
 /**

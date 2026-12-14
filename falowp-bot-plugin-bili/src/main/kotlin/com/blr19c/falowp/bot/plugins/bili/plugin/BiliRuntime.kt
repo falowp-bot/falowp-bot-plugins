@@ -16,7 +16,7 @@ import java.io.Closeable
 internal class BiliRuntime(val config: BiliPluginConfig) : Closeable {
     val store = BiliStore(config.databaseName)
     val client = BiliClient(sessionStore = DatabaseBiliSessionStore(config.sessionId, config.databaseName))
-    val renderer = BiliRenderer(config.cardEnabled)
+    val renderer = BiliRenderer(config.cardEnabled, client::picture)
     val loginMutex = Mutex()
     val subscriptions = SubscriptionService(client, store)
     val polling = BiliPolling(client, store, config)
