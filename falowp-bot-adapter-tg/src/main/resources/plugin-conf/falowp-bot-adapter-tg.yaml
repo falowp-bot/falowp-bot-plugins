@@ -2,3 +2,19 @@ bot:
   system:
     adapterPackage:
       - "com.blr19c.falowp.bot.adapter.tg"
+  adapter:
+    tg:
+      # 在应用配置中填写 BotFather 生成的令牌
+      # token: ""
+      # HTTP 代理，同时用于长轮询和文件传输
+      proxyUrl: ""
+      # 留空时使用 db 工具的主数据源
+      databaseName: ""
+      # 单次长轮询等待时间，单位为秒，范围 1 到 50
+      pollingSeconds: 30
+      # 默认订阅全部已知更新，可指定子集。始终接收机器人自身状态变更以维护会话
+      # allowedUpdates: ["message", "channel_post", "callback_query", "chat_join_request"]
+      # 媒体临时文件保留时间，单位为分钟，范围 1 到 1440
+      mediaRetentionMinutes: 60
+      # 是否在启动时使用 bot.system.nickname 更新 Telegram 机器人的展示名称
+      syncNickname: false
