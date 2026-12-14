@@ -24,12 +24,15 @@ internal class VipsOperations(library: Path) {
         bind("vips_$name", JAVA_INT, ADDRESS, ADDRESS, *args, *options.toTypedArray(), ADDRESS, fixed = 2 + args.size)
 
     val findLoader = bind("vips_foreign_find_load", ADDRESS, ADDRESS)
+    val findBufferLoader = bind("vips_foreign_find_load_buffer", ADDRESS, ADDRESS, JAVA_LONG)
     val openFile = bind("vips_image_new_from_file", ADDRESS, ADDRESS, ADDRESS, fixed = 1)
     val orientation = bind("vips_image_get_orientation", JAVA_INT, ADDRESS)
     val preview = bind("vips_thumbnail", JAVA_INT, ADDRESS, ADDRESS, JAVA_INT,
         ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, fixed = 3)
     val pixels = bind("vips_image_write_to_memory", ADDRESS, ADDRESS, ADDRESS)
     val fromPixels = bind("vips_image_new_from_memory", ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT)
+    val svg by lazy { bind("vips_svgload_buffer", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS, fixed = 3) }
+    val copy = operation("copy", options = listOf(ADDRESS, JAVA_INT))
     val jpegSave = bind("vips_jpegsave", JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, fixed = 2)
     val open = bind("vips_image_new_from_buffer", ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS, fixed = 3)
     val thumbnail = bind("vips_thumbnail_buffer", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, JAVA_INT, ADDRESS, fixed = 4)
@@ -66,7 +69,8 @@ internal class VipsOperations(library: Path) {
     val bandjoin = bind("vips_bandjoin2", JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, fixed = 3)
     val overlay = bind("vips_composite2", JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT,
         ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, fixed = 4)
-    val join = bind("vips_join", JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, fixed = 4)
+    val join = bind("vips_join", JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT,
+        ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, fixed = 4)
 
     init {
         val init = bind("vips_init", JAVA_INT, ADDRESS)

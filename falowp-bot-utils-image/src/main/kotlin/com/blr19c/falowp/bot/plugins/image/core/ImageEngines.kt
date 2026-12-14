@@ -22,7 +22,6 @@ internal object ImageEngines {
     val core = ImageCore(
         loadProcessor = { processor },
         loadThumbnail = { processor },
-        loadInfo = { processor },
         loadPreview = { codec },
         loadJpeg = { codec },
         fallbackThumbnail = JvmThumbnail,

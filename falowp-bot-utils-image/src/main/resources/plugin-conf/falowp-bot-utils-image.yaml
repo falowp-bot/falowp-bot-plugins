@@ -6,3 +6,6 @@ bot:
     image:
       # 原生引擎加载失败时是否禁用 ImageIO 回退
       requireNative: false
+      # 按顺序选择系统或容器内已安装的字体，缺少字形时顺延，空列表使用系统默认字体
+      # 例如 ["Inter", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "PingFang SC", "Microsoft YaHei"]
+      fontFamilies: []

@@ -1,19 +1,22 @@
 package com.blr19c.falowp.bot.plugins.image
 
 import com.blr19c.falowp.bot.plugins.image.core.ImageEngines
-import com.blr19c.falowp.bot.plugins.image.spi.EditStep
+import com.blr19c.falowp.bot.plugins.image.spi.*
 import java.awt.Color
 import java.awt.Font
+import java.awt.Paint
+import java.awt.image.BufferedImage
 
 /**
  * 按调用顺序编辑静态图片，调用 [encode] 时统一处理和编码
  */
 @Suppress("unused")
-class ImageEdit private constructor(private val bytes: ByteArray, private val sourceIsPng: Boolean) {
-
-    internal constructor(bytes: ByteArray) : this(bytes, sourceIsPng = false)
+class ImageEdit internal constructor(private val source: ImageSource) {
 
     private val steps = mutableListOf<EditStep>()
+    private var maxBytes: Int? = null
+
+    private fun plan() = EditPlan(source, steps.toList())
 
     /**
      * 缩放到指定宽高
@@ -200,10 +203,7 @@ class ImageEdit private constructor(private val bytes: ByteArray, private val so
      * @param y 叠加图左上角纵坐标
      * @return 当前编辑任务，可继续添加操作
      */
-    fun overlay(image: ByteArray, x: Int, y: Int): ImageEdit = apply {
-        require(image.isNotEmpty())
-        steps += EditStep.Overlay(image, x, y)
-    }
+    fun overlay(image: ByteArray, x: Int, y: Int): ImageEdit = overlay(ImageUtils.edit(image), x, y)
 
     /**
      * 拼接两张图片，沿上边或左边对齐
@@ -213,9 +213,82 @@ class ImageEdit private constructor(private val bytes: ByteArray, private val so
      * @return 当前编辑任务，可继续添加操作
      */
     @JvmOverloads
-    fun join(image: ByteArray, vertical: Boolean = false): ImageEdit = apply {
-        require(image.isNotEmpty())
-        steps += EditStep.Join(image, vertical)
+    fun join(image: ByteArray, vertical: Boolean = false): ImageEdit = join(listOf(ImageUtils.edit(image)), vertical)
+
+    /**
+     * 直接叠加编辑任务，图层与底图在同一次原生调用链中处理
+     */
+    fun overlay(image: ImageEdit, x: Int, y: Int): ImageEdit = apply {
+        steps += EditStep.Overlay(image.plan(), x, y)
+    }
+
+    /**
+     * 按原始尺寸叠加内存图片，编码前请保持图片内容不变
+     */
+    fun overlay(image: BufferedImage, x: Int, y: Int) = overlay(ImageUtils.edit(image), x, y)
+
+    /**
+     * 依次拼接图片，gap为透明间距，align控制垂直于拼接方向的对齐方式
+     */
+    @JvmOverloads
+    fun join(
+        images: List<ImageEdit>,
+        vertical: Boolean = false,
+        gap: Int = 0,
+        align: JoinAlign = JoinAlign.START
+    ): ImageEdit = apply {
+        require(gap >= 0)
+        if (images.isNotEmpty()) steps += EditStep.Join(images.map { it.plan() }, vertical, gap, align)
+    }
+
+    /**
+     * 将四角裁成透明圆角，半径不超过短边的一半
+     */
+    fun roundCorners(radius: Int): ImageEdit = apply {
+        require(radius >= 0)
+        if (radius > 0) steps += EditStep.Round(radius)
+    }
+
+    /**
+     * 居中截取正方形并裁成圆形
+     */
+    fun circleCrop(): ImageEdit = apply { steps += EditStep.Circle }
+
+    /**
+     * 使用同尺寸图片的透明通道作为蒙版，无透明通道时按亮度取值
+     */
+    fun mask(image: ImageEdit): ImageEdit = apply { steps += EditStep.Mask(image.plan()) }
+
+    /**
+     * 沿图片内侧绘制边框，radius为外圆角半径
+     */
+    @JvmOverloads
+    fun border(size: Int, color: Color, radius: Int = 0): ImageEdit = apply {
+        require(size > 0 && radius >= 0)
+        steps += EditStep.Border(size, color, radius)
+    }
+
+    /**
+     * 按原图透明度叠加渐变，支持Java2D的线性和径向渐变
+     */
+    fun gradient(paint: Paint): ImageEdit = apply { steps += EditStep.Gradient(paint) }
+
+    /**
+     * 由图片轮廓生成阴影，自动扩展画布以容纳偏移和模糊区域
+     */
+    @JvmOverloads
+    fun shadow(x: Int = 0, y: Int = 4, sigma: Double = 8.0, color: Color = Color(0, 0, 0, 80)): ImageEdit = apply {
+        require(sigma in 0.2..1000.0 && x in -32767..32767 && y in -32767..32767)
+        steps += EditStep.Shadow(x, y, sigma, color)
+    }
+
+    /**
+     * 限制最终编码字节数，优先降低有损格式的质量，仍超出时等比缩小
+     * 仅对当前任务的最终输出生效，连最小尺寸也无法满足时抛出异常
+     */
+    fun limitSize(maxBytes: Int): ImageEdit = apply {
+        require(maxBytes > 0)
+        this.maxBytes = maxBytes
     }
 
     /**
@@ -269,12 +342,48 @@ class ImageEdit private constructor(private val bytes: ByteArray, private val so
         text: String,
         x: Int,
         y: Int,
-        font: Font = Font(Font.SANS_SERIF, Font.PLAIN, 24),
+        font: Font = ImageUtils.font(),
         color: Color = Color.WHITE
     ): ImageEdit {
         require(text.isNotBlank() && text.none { it == '\n' || it == '\r' } && font.size2D > 0)
         return overlay(ImageEngines.core.text(text, font, color), x, y)
     }
+
+    /**
+     * 读取当前编辑结果的尺寸和透明通道，不执行编码或文件大小限制
+     */
+    fun info(): ImageUtils.Info {
+        if (source is ImageSource.Raster && steps.isEmpty()) {
+            val image = source.image
+            return ImageUtils.Info(image.width, image.height, image.colorModel.hasAlpha())
+        }
+        return ImageEngines.core.info(plan())
+    }
+
+    /**
+     * 将当前编辑结果等比缩放到指定最长边并编码，不修改原任务
+     *
+     * @param size 缩略图最长边的像素数
+     * @param format 输出格式，默认JPEG
+     * @param quality 有损编码质量，范围1到100
+     */
+    @JvmOverloads
+    fun thumbnail(
+        size: Int, format: ImageUtils.Format = ImageUtils.Format.JPEG, quality: Int = 90
+    ): ByteArray {
+        require(size > 0) { "边长必须大于0" }
+        require(quality in 1..100) { "质量范围为1到100" }
+        if (source is ImageSource.Encoded && steps.isEmpty() && maxBytes == null) {
+            return ImageEngines.core.thumbnail(source.bytes, size, format, quality)
+        }
+        val thumbnail = EditPlan(source, steps + EditStep.Fit(size, size))
+        return ImageEngines.core.process(thumbnail, EncodeOptions(format, quality, maxBytes = maxBytes))
+    }
+
+    /**
+     * 读取编辑后的独立像素副本，可作为多个画布的共享素材，不执行图片编码
+     */
+    fun toBufferedImage(): BufferedImage = ImageEngines.core.raster(plan())
 
     /**
      * 执行已添加的操作并编码，直接调用可转换图片格式
@@ -286,15 +395,23 @@ class ImageEdit private constructor(private val bytes: ByteArray, private val so
     @JvmOverloads
     fun encode(format: ImageUtils.Format = ImageUtils.Format.PNG, quality: Int = 90): ByteArray {
         require(quality in 1..100)
-        if (sourceIsPng && steps.isEmpty() && format == ImageUtils.Format.PNG) return bytes.copyOf()
-        return ImageEngines.core.process(bytes, steps, format, quality)
+        return ImageEngines.core.process(plan(), EncodeOptions(format, quality, maxBytes = maxBytes))
+    }
+
+    /**
+     * 无损编码为PNG，压缩等级从0到9，数值越低越偏向编码速度
+     * 不指定压缩等级时可直接使用[encode]保留引擎默认值
+     */
+    fun encodePng(compression: Int): ByteArray {
+        require(compression in 0..9) { "PNG压缩等级必须在0到9之间" }
+        return ImageEngines.core.process(plan(), EncodeOptions(ImageUtils.Format.PNG, 90, compression, maxBytes))
     }
 
     internal companion object {
         fun fromText(text: String, font: Font, color: Color): ImageEdit {
             require(text.isNotBlank()) { "文字不能为空" }
             require(font.size2D.isFinite() && font.size2D > 0) { "字号必须为正数" }
-            return ImageEdit(ImageEngines.core.text(text, font, color), sourceIsPng = true)
+            return ImageUtils.edit(ImageEngines.core.text(text, font, color))
         }
     }
 }

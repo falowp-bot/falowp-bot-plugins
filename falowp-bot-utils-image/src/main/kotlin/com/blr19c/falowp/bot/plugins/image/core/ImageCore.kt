@@ -3,7 +3,9 @@ package com.blr19c.falowp.bot.plugins.image.core
 import com.blr19c.falowp.bot.plugins.image.ImageUtils.Format
 import com.blr19c.falowp.bot.plugins.image.spi.*
 import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.nio.file.Path
+import javax.imageio.ImageIO
 
 /**
  * 按操作选择图像引擎，只在原生库加载失败时尝试备用实现
@@ -11,7 +13,6 @@ import java.nio.file.Path
 internal class ImageCore(
     private val loadProcessor: () -> ProcessingEngine,
     private val loadThumbnail: () -> ThumbnailEngine,
-    private val loadInfo: () -> ImageInfoReader,
     private val loadPreview: () -> PreviewDecoder,
     private val loadJpeg: () -> JpegEncoder,
     private val fallbackThumbnail: ThumbnailEngine,
@@ -29,22 +30,37 @@ internal class ImageCore(
     private val preview by lazy { select(loadPreview) { fallbackPreview } }
     private val jpeg by lazy { select(loadJpeg) { fallbackJpeg } }
 
+    //纯文字和画布直接输出PNG时，保留无原生库环境下的ImageIO编码能力
+    private val rasterPng: (EditPlan, EncodeOptions) -> ByteArray by lazy {
+        select({ loadProcessor()::process }) {
+            { plan, _ ->
+                val output = ByteArrayOutputStream()
+                check(ImageIO.write((plan.source as ImageSource.Raster).image, "png", output))
+                output.toByteArray()
+            }
+        }
+    }
+
     fun warmUp() {
         val _ = loadProcessor()
     }
 
     fun thumbnail(bytes: ByteArray, size: Int, format: Format, quality: Int): ByteArray {
-        require(bytes.isNotEmpty()) { "图片内容为空" }
-        require(size > 0) { "边长必须大于0" }
-        require(quality in 1..100) { "质量范围为1到100" }
         val engine = select(loadThumbnail) { fallbackThumbnail.takeIf { it.supports(bytes, format) } }
         return engine.thumbnail(bytes, size, format, quality)
     }
 
-    fun process(bytes: ByteArray, steps: List<EditStep>, format: Format, quality: Int) =
-        loadProcessor().process(bytes, steps, format, quality)
+    fun process(plan: EditPlan, options: EncodeOptions): ByteArray {
+        if (plan.source is ImageSource.Raster && plan.steps.isEmpty() && options.format == Format.PNG &&
+            options.compression == null && options.maxBytes == null) {
+            return rasterPng(plan, options)
+        }
+        return loadProcessor().process(plan, options)
+    }
 
-    fun info(bytes: ByteArray) = loadInfo().info(bytes)
+    fun raster(plan: EditPlan) = loadProcessor().raster(plan)
+
+    fun info(plan: EditPlan) = loadProcessor().info(plan)
 
     override fun readPreview(path: Path, size: Int, square: Boolean) = preview.readPreview(path, size, square)
 

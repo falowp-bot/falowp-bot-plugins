@@ -1,8 +1,10 @@
 package com.blr19c.falowp.bot.plugins.image.runtime.vips
 
 import com.blr19c.falowp.bot.plugins.image.ImageUtils
-import com.blr19c.falowp.bot.plugins.image.spi.EditStep
-import com.blr19c.falowp.bot.plugins.image.spi.Preview
+import com.blr19c.falowp.bot.plugins.image.JoinAlign
+import com.blr19c.falowp.bot.plugins.image.engine.render.ImageLayers
+import com.blr19c.falowp.bot.plugins.image.engine.svg.SvgDocument
+import com.blr19c.falowp.bot.plugins.image.spi.*
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.awt.image.DataBufferInt
@@ -10,8 +12,9 @@ import java.lang.foreign.Arena
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout.*
 import java.lang.invoke.MethodHandle
+import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.math.roundToInt
+import kotlin.math.*
 
 /**
  * 单次编辑任务，所有中间图像随arena一起释放
@@ -37,19 +40,55 @@ internal class VipsPipeline(private val ops: VipsOperations, private val arena: 
         return result(operation.invokeWithArguments(image, out, *args, end) as Int)
     }
 
-    fun open(bytes: ByteArray): MemorySegment {
-        val image = own(ops.open.invoke(buffer(bytes), bytes.size.toLong(), arena.allocateFrom(""), end) as MemorySegment)
+    private fun isSvg(loader: MemorySegment): Boolean {
+        if (loader == end) ops.checkResult(-1)
+        return loader.reinterpret(128).getString(0).contains("svg", ignoreCase = true)
+    }
+
+    private fun svg(source: ImageSource.Svg): MemorySegment {
+        val bytes = source.bytes
+        val image = result(ops.svg.invoke(buffer(bytes), bytes.size.toLong(), out, end) as Int)
+        checkImageSize(width(image), height(image))
+        return image
+    }
+
+    /**
+     * 按libvips实际选择的加载器分流，避免带前缀或压缩的SVG绕过文档校验
+     */
+    private fun decode(bytes: ByteArray, thumbnailSize: Int?): MemorySegment {
+        val data = buffer(bytes)
+        val length = data.byteSize()
+        val loader = ops.findBufferLoader.invoke(data, length) as MemorySegment
+        if (isSvg(loader)) {
+            val image = svg(SvgDocument.checked(bytes))
+            if (thumbnailSize == null) return image
+            val thumbnail = apply(image, EditStep.Fit(thumbnailSize, thumbnailSize))
+            checkImageSize(width(thumbnail), height(thumbnail))
+            return thumbnail
+        }
+        if (thumbnailSize != null) return result(ops.thumbnail.invoke(data, length, out, thumbnailSize, end) as Int)
+        val image = own(ops.open.invoke(data, length, arena.allocateFrom(""), end) as MemorySegment)
         return unary(ops.autorot, image)
     }
 
-    fun thumbnail(bytes: ByteArray, size: Int): MemorySegment =
-        result(ops.thumbnail.invoke(buffer(bytes), bytes.size.toLong(), out, size, end) as Int)
+    fun open(bytes: ByteArray): MemorySegment = decode(bytes, null)
+
+    fun thumbnail(bytes: ByteArray, size: Int): MemorySegment = decode(bytes, size)
 
     fun readPreview(path: Path, size: Int, square: Boolean): Preview? {
         val filename = arena.allocateFrom(path.toAbsolutePath().toString())
-        if ((ops.findLoader.invoke(filename) as MemorySegment) == end) {
+        val loader = ops.findLoader.invoke(filename) as MemorySegment
+        if (loader == end) {
             ops.clearError.invoke()
             return null
+        }
+        if (isSvg(loader)) {
+            val bytes = Files.newInputStream(path).use { it.readNBytes(SvgDocument.MAX_BYTES + 1) }
+            val source = svg(SvgDocument.checked(bytes))
+            val preview = if (square) {
+                apply(apply(source, EditStep.Cover(size, size)), EditStep.Flatten(Color.WHITE))
+            } else apply(source, EditStep.Fit(size, size))
+            return Preview(toBufferedImage(preview), width(source), height(source))
         }
         val header = own(ops.openFile.invoke(filename, end) as MemorySegment)
         val rotated = (ops.orientation.invoke(header) as Int) in 5..8
@@ -58,7 +97,13 @@ internal class VipsPipeline(private val ops: VipsOperations, private val arena: 
         val edge = if (square) size else minOf(size, maxOf(w, h))
         val preview = result(ops.preview.invoke(filename, out, edge, arena.allocateFrom("height"), edge,
             arena.allocateFrom("crop"), if (square) 1 else 0, end) as Int)
-        val rgb = if (square) apply(preview, EditStep.Flatten(Color.WHITE)) else unary(ops.colourspace, preview, SRGB)
+        val image = if (square) apply(preview, EditStep.Flatten(Color.WHITE)) else preview
+        return Preview(toBufferedImage(image), w, h)
+    }
+
+    fun toBufferedImage(input: MemorySegment): BufferedImage {
+        val rgb = unary(ops.colourspace, input, SRGB)
+        checkImageSize(width(rgb), height(rgb))
         val alpha = hasAlpha(rgb)
         val bands = if (alpha) 4 else 3
         val length = arena.allocate(JAVA_LONG)
@@ -79,26 +124,30 @@ internal class VipsPipeline(private val ops: VipsOperations, private val arena: 
                             ((row[i + 1].toInt() and 255) shl 8) or (row[i + 2].toInt() and 255)
                 }
             }
-            return Preview(image, w, h)
+            return image
         } finally {
             ops.free.invoke(data)
         }
     }
 
-    fun writeJpeg(image: BufferedImage, path: Path, quality: Int) {
-        val row = IntArray(image.width)
-        val rgb = ByteArray(image.width * 3)
-        val memory = arena.allocate(rgb.size.toLong() * image.height)
-        for (y in 0 until image.height) {
-            image.getRGB(0, y, image.width, 1, row, 0, image.width)
-            for (x in row.indices) {
-                rgb[3 * x] = (row[x] ushr 16).toByte()
-                rgb[3 * x + 1] = (row[x] ushr 8).toByte()
-                rgb[3 * x + 2] = row[x].toByte()
-            }
-            MemorySegment.copy(rgb, 0, memory, JAVA_BYTE, y.toLong() * rgb.size, rgb.size)
+    fun render(plan: EditPlan): MemorySegment {
+        val image = when (val source = plan.source) {
+            is ImageSource.Encoded -> open(source.bytes)
+            is ImageSource.Raster -> raster(source.image)
+            is ImageSource.Svg -> svg(source)
         }
-        val input = own(ops.fromPixels.invoke(memory, memory.byteSize(), image.width, image.height, 3, UCHAR) as MemorySegment)
+        return plan.steps.fold(image, ::apply)
+    }
+
+    private fun raster(image: BufferedImage, alpha: Boolean = image.colorModel.hasAlpha()): MemorySegment {
+        val bands = if (alpha) 4 else 3
+        val memory = RasterPixels.copy(image, bands, arena)
+        val input = own(ops.fromPixels.invoke(memory, memory.byteSize(), image.width, image.height, bands, UCHAR) as MemorySegment)
+        return unary(ops.copy, input, arena.allocateFrom("interpretation"), SRGB)
+    }
+
+    fun writeJpeg(image: BufferedImage, path: Path, quality: Int) {
+        val input = raster(image, false)
         ops.checkResult(ops.jpegSave.invoke(input, arena.allocateFrom(path.toAbsolutePath().toString()),
             arena.allocateFrom("Q"), quality, end) as Int)
     }
@@ -194,23 +243,102 @@ internal class VipsPipeline(private val ops: VipsOperations, private val arena: 
             val small = resize(image, cols.toDouble() / w, rows.toDouble() / h)
             resize(small, w.toDouble() / cols, h.toDouble() / rows, NEAREST)
         }
-        is EditStep.Overlay -> {
-            val layer = open(step.image)
-            result(ops.overlay.invoke(image, layer, out, OVER, arena.allocateFrom("x"), step.x,
-                arena.allocateFrom("y"), step.y, end) as Int)
+        is EditStep.Overlay -> composite(image, render(step.image), OVER, step.x, step.y)
+        is EditStep.Join -> join(image, step)
+        is EditStep.Mask -> {
+            val layer = render(step.image)
+            require(width(layer) == width(image) && height(layer) == height(image)) { "蒙版尺寸必须与图片一致" }
+            val mask = if (hasAlpha(layer)) layer else {
+                val gray = unary(ops.colourspace, layer, GRAY)
+                result(ops.bandjoin.invoke(gray, gray, out, end) as Int)
+            }
+            composite(image, mask, DEST_IN)
         }
-        is EditStep.Join -> {
-            val first = withAlpha(unary(ops.colourspace, image, SRGB))
-            val second = withAlpha(unary(ops.colourspace, open(step.image), SRGB))
-            result(ops.join.invoke(first, second, out, if (step.vertical) 1 else 0, arena.allocateFrom("expand"), 1, end) as Int)
+        is EditStep.Round -> round(image, step.radius.toDouble())
+        EditStep.Circle -> {
+            val size = min(width(image), height(image))
+            round(unary(ops.crop, image, (width(image) - size) / 2, (height(image) - size) / 2, size, size), size / 2.0)
+        }
+        is EditStep.Border -> composite(image, raster(ImageLayers.border(width(image), height(image), step)), OVER)
+        is EditStep.Gradient -> composite(image, raster(ImageLayers.paint(width(image), height(image), step.paint)), ATOP)
+        is EditStep.Shadow -> shadow(image, step)
+    }
+
+    private fun composite(base: MemorySegment, layer: MemorySegment, mode: Int, x: Int = 0, y: Int = 0) =
+        result(ops.overlay.invoke(base, layer, out, mode, arena.allocateFrom("x"), x,
+            arena.allocateFrom("y"), y, end) as Int)
+
+    private fun round(image: MemorySegment, radius: Double): MemorySegment =
+        composite(image, raster(ImageLayers.round(width(image), height(image), radius)), DEST_IN)
+
+    private fun shadow(image: MemorySegment, step: EditStep.Shadow): MemorySegment {
+        val margin = ceil(step.sigma * 3).toInt()
+        val x = max(0, margin - step.x)
+        val y = max(0, margin - step.y)
+        val w = Math.addExact(width(image), x + max(0, margin + step.x))
+        val h = Math.addExact(height(image), y + max(0, margin + step.y))
+        checkImageSize(w, h)
+        val rgba = withAlpha(unary(ops.colourspace, image, SRGB))
+        val color = step.color
+        val factors = arena.allocateFrom(JAVA_DOUBLE, 0.0, 0.0, 0.0, color.alpha / 255.0)
+        val offsets = arena.allocateFrom(JAVA_DOUBLE, color.red.toDouble(), color.green.toDouble(), color.blue.toDouble(), 0.0)
+        val padded = unary(ops.pad, rgba, x + step.x, y + step.y, w, h)
+        val blurred = unary(ops.blur, padded, step.sigma)
+        val layer = unary(ops.cast, unary(ops.linearBands, blurred, factors, offsets, 4), UCHAR)
+        return composite(layer, rgba, OVER, x, y)
+    }
+
+    private fun join(image: MemorySegment, step: EditStep.Join): MemorySegment {
+        fun normalize(input: MemorySegment) = withAlpha(unary(ops.colourspace, input, SRGB))
+        val images = listOf(normalize(image)) + step.images.map { normalize(render(it)) }
+        val extent = images.maxOf { if (step.vertical) width(it) else height(it) }
+        val length = images.sumOf { (if (step.vertical) height(it) else width(it)).toLong() } +
+                step.gap.toLong() * (images.size - 1)
+        checkImageSize(extent, Math.toIntExact(length))
+        //一次计算全组的对齐基准，避免逐张居中时累积奇数像素的舍入误差
+        fun alignLayer(layer: MemorySegment): MemorySegment {
+            val gap = extent - if (step.vertical) width(layer) else height(layer)
+            if (gap == 0) return layer
+            val offset = when (step.align) {
+                JoinAlign.START -> 0
+                JoinAlign.CENTER -> gap / 2
+                JoinAlign.END -> gap
+            }
+            return if (step.vertical) unary(ops.pad, layer, offset, 0, extent, height(layer))
+            else unary(ops.pad, layer, 0, offset, width(layer), extent)
+        }
+        return images.map(::alignLayer).reduce { first, second ->
+            result(ops.join.invoke(first, second, out, if (step.vertical) 1 else 0, arena.allocateFrom("expand"), 1,
+                arena.allocateFrom("shim"), step.gap, end) as Int)
         }
     }
 
-    fun encode(image: MemorySegment, format: ImageUtils.Format, quality: Int): ByteArray {
+    fun encode(image: MemorySegment, options: EncodeOptions): ByteArray {
+        val limit = options.maxBytes
+        var quality = options.quality
+        var current = image
+        while (true) {
+            val bytes = encode(current, options.format, quality, options.compression)
+            if (limit == null || bytes.size <= limit) return bytes
+            if (quality > 40 && options.format in listOf(ImageUtils.Format.JPEG, ImageUtils.Format.WEBP, ImageUtils.Format.AVIF)) {
+                quality = max(40, quality - 15)
+                continue
+            }
+            val w = width(current)
+            val h = height(current)
+            require(w > 1 || h > 1) { "无法满足指定的文件大小限制" }
+            val scale = min(0.85, sqrt(limit.toDouble() / bytes.size))
+            val targetWidth = max(1, (w * scale).toInt())
+            val targetHeight = max(1, (h * scale).toInt())
+            current = resize(image, targetWidth.toDouble() / width(image), targetHeight.toDouble() / height(image))
+        }
+    }
+
+    private fun encode(image: MemorySegment, format: ImageUtils.Format, quality: Int, compression: Int?): ByteArray {
         val suffix = when (format) {
             ImageUtils.Format.JPEG -> ".jpg[Q=$quality]"
             ImageUtils.Format.WEBP -> ".webp[Q=$quality]"
-            ImageUtils.Format.PNG -> ".png"
+            ImageUtils.Format.PNG -> if (compression == null) ".png" else ".png[compression=$compression]"
             ImageUtils.Format.GIF -> ".gif"
             ImageUtils.Format.TIFF -> ".tif[compression=deflate]"
             ImageUtils.Format.AVIF -> ".avif[Q=$quality]"
@@ -232,6 +360,8 @@ internal class VipsPipeline(private val ops: VipsOperations, private val arena: 
         const val UCHAR = 0
         const val GREATER_OR_EQUAL = 5
         const val OVER = 2
+        const val ATOP = 5
+        const val DEST_IN = 8
         const val NEAREST = 0
         const val LANCZOS3 = 5
     }

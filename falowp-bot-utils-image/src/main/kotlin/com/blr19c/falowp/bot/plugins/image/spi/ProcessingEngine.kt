@@ -1,12 +1,12 @@
 package com.blr19c.falowp.bot.plugins.image.spi
 
 import com.blr19c.falowp.bot.plugins.image.ImageUtils
+import java.awt.image.BufferedImage
 
-internal fun interface ProcessingEngine {
+internal interface ProcessingEngine {
+    fun raster(plan: EditPlan): BufferedImage
 
-    fun process(bytes: ByteArray, steps: List<EditStep>, format: ImageUtils.Format, quality: Int): ByteArray
-}
+    fun process(plan: EditPlan, options: EncodeOptions): ByteArray
 
-internal fun interface ImageInfoReader {
-    fun info(bytes: ByteArray): ImageUtils.Info
+    fun info(plan: EditPlan): ImageUtils.Info
 }
