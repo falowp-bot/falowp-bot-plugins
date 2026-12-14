@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.plugins.image
 
 import com.blr19c.falowp.bot.plugins.image.core.ImageEngines
+import com.blr19c.falowp.bot.plugins.image.engine.codec.QrCodeCodec
 import com.blr19c.falowp.bot.plugins.image.engine.render.FalowpBotLogo
 import com.blr19c.falowp.bot.plugins.image.engine.render.ImageFonts
 import com.blr19c.falowp.bot.plugins.image.engine.render.TextWatermark
@@ -95,6 +96,43 @@ object ImageUtils {
     fun edit(image: BufferedImage): ImageEdit {
         return ImageEdit(ImageSource.Raster(image))
     }
+
+    /**
+     * 生成正方形二维码，返回可继续编辑的图片
+     *
+     * @param content 二维码内容，保留原始空白，非ASCII文本使用UTF-8
+     * @param size 包含边距的总边长，单位为像素
+     * @param foreground 前景颜色，建议与背景保持高对比度
+     * @param background 背景颜色，传入null使用透明背景
+     * @param margin 四周最少保留的空白模块数，默认4个模块
+     * @param logo 中心标识，可使用[ImageLogo.falowpBot]或[loadLogo]加载的标识
+     * @param errorCorrection 纠错等级，普通二维码默认M，带标识时默认H
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun qrCode(
+        content: String,
+        size: Int = 512,
+        foreground: Color = Color.BLACK,
+        background: Color? = Color.WHITE,
+        margin: Int = 4,
+        logo: ImageLogo? = null,
+        errorCorrection: QrErrorCorrection = if (logo == null) QrErrorCorrection.M else QrErrorCorrection.H
+    ): ImageEdit = canvas(size, size, opaque = background?.alpha == 255) {
+        qrCode(content, 0, 0, size, foreground, background, margin, logo, errorCorrection)
+    }
+
+    /**
+     * 读取图片中一个二维码的文本，未识别到时返回null
+     */
+    @JvmStatic
+    fun readQrCode(bytes: ByteArray): String? = edit(bytes).readQrCode()
+
+    /**
+     * 直接识别内存图片中的二维码，不进行中间编码
+     */
+    @JvmStatic
+    fun readQrCode(image: BufferedImage): String? = QrCodeCodec.read(image)
 
     /**
      * 从 falowp-bot 矢量标识生成指定尺寸的正方形透明图片，保留原图比例

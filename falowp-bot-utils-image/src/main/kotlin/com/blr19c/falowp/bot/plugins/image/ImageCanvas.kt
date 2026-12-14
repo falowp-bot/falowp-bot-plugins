@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.plugins.image
 
+import com.blr19c.falowp.bot.plugins.image.engine.codec.QrCodeCodec
 import com.blr19c.falowp.bot.plugins.image.engine.render.FalowpBotLogo
 import com.blr19c.falowp.bot.plugins.image.engine.render.TextWatermark
 import java.awt.*
@@ -175,6 +176,25 @@ class ImageCanvas private constructor(val width: Int, val height: Int, private v
     fun image(image: ImageEdit, x: Int, y: Int, width: Int? = null, height: Int? = null) {
         val source = image.toBufferedImage()
         image(source, x, y, width, height)
+    }
+
+    /**
+     * 从指定左上角直接绘制二维码，参数与[ImageUtils.qrCode]一致
+     * 背景为null时保留画布底色，边距以二维码模块数计
+     */
+    fun qrCode(
+        content: String,
+        x: Int,
+        y: Int,
+        size: Int,
+        foreground: Color = Color.BLACK,
+        background: Color? = Color.WHITE,
+        margin: Int = 4,
+        logo: ImageLogo? = null,
+        errorCorrection: QrErrorCorrection = if (logo == null) QrErrorCorrection.M else QrErrorCorrection.H
+    ) = draw {
+        translate(x, y)
+        QrCodeCodec.draw(this, content, size, foreground, background, margin, logo, errorCorrection)
     }
 
     /**

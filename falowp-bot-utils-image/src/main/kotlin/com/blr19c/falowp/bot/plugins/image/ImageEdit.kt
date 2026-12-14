@@ -381,6 +381,14 @@ class ImageEdit internal constructor(private val source: ImageSource) {
     }
 
     /**
+     * 识别当前编辑结果中的一个二维码，未识别到时返回null，不修改原任务
+     */
+    fun readQrCode(): String? {
+        val image = if (source is ImageSource.Raster && steps.isEmpty()) source.image else toBufferedImage()
+        return ImageUtils.readQrCode(image)
+    }
+
+    /**
      * 读取编辑后的独立像素副本，可作为多个画布的共享素材，不执行图片编码
      */
     fun toBufferedImage(): BufferedImage = ImageEngines.core.raster(plan())

@@ -33,12 +33,18 @@ class ImageLogo internal constructor(private val render: (Int, Int) -> BufferedI
     @JvmOverloads
     fun edit(width: Int, height: Int = width): ImageEdit = ImageUtils.edit(layer(width, height).image)
 
-    internal companion object {
+    companion object {
         private const val MAX_BYTES = 16 * 1024 * 1024
 
-        fun load(stream: InputStream): ImageLogo = stream.use { load(it.readNBytes(MAX_BYTES + 1)) }
+        /**
+         * 内置 falowp-bot 标识，按目标尺寸渲染并复用
+         */
+        @JvmStatic
+        val falowpBot = ImageLogo { width, height -> ImageUtils.logo(minOf(width, height)).toBufferedImage() }
 
-        fun load(bytes: ByteArray): ImageLogo {
+        internal fun load(stream: InputStream): ImageLogo = stream.use { load(it.readNBytes(MAX_BYTES + 1)) }
+
+        internal fun load(bytes: ByteArray): ImageLogo {
             require(bytes.size in 1..MAX_BYTES) { "标识内容为空或超过16 MiB" }
             if (!isRaster(bytes)) {
                 val svg = SvgDocument.checked(bytes)
