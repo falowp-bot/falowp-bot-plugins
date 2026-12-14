@@ -63,7 +63,7 @@ class KtorCioAsyncHttpClient private constructor(defaults: AttributeMap) : SdkAs
             val http = request.request()
             client.prepareRequest {
                 // 使用AWS生成的编码URL，不能按解码后的路径或参数重新构造。
-                url(http.getUri().toASCIIString())
+                url(http.uri.toASCIIString())
                 method = HttpMethod.parse(http.method().name)
                 http.headers().forEach { [name, values] -> headers.appendAll(name, values) }
                 request.requestContentPublisher()?.let { body ->
