@@ -55,10 +55,10 @@ class Repeater : PluginLifecycle, Log, HelpProvider {
 
     private val repeater = message(terminateEvent = false) {
         val current = runtime ?: return@message
-        (val sender, val self, val source, val id, val messageType, val content) = receiveMessage
+        (val sender, val self, val source, val id, val messageType) = receiveMessage
         if (sender.id == self.id) return@message
         process(current, source, sender.id, id.ifBlank { null }) {
-            if (messageType == MessageTypeEnum.MESSAGE) RepeatContent.message(content) else null
+            if (messageType == MessageTypeEnum.MESSAGE) RepeatContent.message(receiveMessage) else null
         }
     }
 
