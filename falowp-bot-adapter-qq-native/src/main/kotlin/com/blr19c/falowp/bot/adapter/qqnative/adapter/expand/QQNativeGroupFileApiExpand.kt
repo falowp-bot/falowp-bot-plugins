@@ -156,6 +156,7 @@ suspend fun QQNativeBotApi.saveGroupFile(fileId: String, groupId: String = recei
 /**
  * 上传本地文件到指定群文件夹
  */
+@Suppress("unused")
 suspend fun QQNativeBotApi.uploadGroupFile(
     file: Path, name: String = file.fileName.toString(), folderId: String = "",
     groupId: String = receiveMessage.source.id
@@ -173,7 +174,7 @@ suspend fun QQNativeBotApi.uploadGroupFile(
     file: URI, name: String, folderId: String = "",
     groupId: String = receiveMessage.source.id
 ) = sendGroup(
-    SendMessage.builder().apply { messageList.addLast(QQNativeFileMessage(file, name, folderId)) }.build(),
+    SendMessage.builder().append(QQNativeFileMessage(file, name, folderId)).build(),
     sourceId = groupId
 )
 
@@ -194,27 +195,32 @@ suspend fun QQNativeBotApi.nextGroupFiles(page: QQNativeGroupFilePage): QQNative
 /**
  * 获取查询到的群文件下载地址
  */
+@Suppress("unused")
 suspend fun QQNativeBotApi.getGroupFileUrl(file: QQNativeGroupFile): String = getGroupFileUrl(file.id, file.groupId)
 
 /**
  * 删除查询到的群文件
  */
+@Suppress("unused")
 suspend fun QQNativeBotApi.deleteGroupFile(file: QQNativeGroupFile) = deleteGroupFile(file.id, file.groupId)
 
 /**
  * 删除查询到的群文件夹
  */
+@Suppress("unused")
 suspend fun QQNativeBotApi.deleteGroupFolder(folder: QQNativeGroupFolder) = deleteGroupFolder(folder.id, folder.groupId)
 
 /**
  * 重命名查询到的群文件
  */
+@Suppress("unused")
 suspend fun QQNativeBotApi.renameGroupFile(file: QQNativeGroupFile, name: String) =
     renameGroupFile(file.id, name, file.folderId, file.groupId)
 
 /**
  * 将查询到的群文件移到同群文件夹
  */
+@Suppress("unused")
 suspend fun QQNativeBotApi.moveGroupFile(file: QQNativeGroupFile, folder: QQNativeGroupFolder) {
     require(file.groupId == folder.groupId) { "群文件不能跨群移动" }
     moveGroupFile(file.id, file.folderId, folder.id, file.groupId)

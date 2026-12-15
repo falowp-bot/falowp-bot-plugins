@@ -44,9 +44,9 @@ internal abstract class TelegramCapabilityGroup(private val session: TelegramSes
     fun available(context: CapabilityContext): Boolean {
         if (!session.online) return false
         val adapterId = session.support.adapterId()
-        val selected = context.target ?: context.botApi?.receiveMessage?.let {
-            if (it.adapter.id != "TG" || it.self.id != session.botId || it.source.id.isBlank()) return false
-            BotTarget(adapterId, it.self.id, it.source.id)
+        val selected = context.target ?: context.botApi?.receiveMessage?.let { (val adapter, val self, val source) ->
+            if (adapter.id != "TG" || self.id != session.botId || source.id.isBlank()) return false
+            BotTarget(adapterId, self.id, source.id)
         }
         fun matches(target: BotTarget): Boolean {
             val chat = target.sourceId.toLongOrNull() ?: return false
@@ -71,11 +71,11 @@ internal abstract class TelegramCapabilityGroup(private val session: TelegramSes
 
     private suspend fun CapabilityContext.current(): TGBotApi {
         val bot = resolveBotApi(TGApplication::class).tg()
-        val source = bot.receiveMessage.source
+        (val id, val type) = bot.receiveMessage.source
         check(bot.client === session.client && session.online) { "Telegram 机器人会话已失效" }
-        val chat = requireNotNull(source.id.toLongOrNull()) { "必须指定 Telegram 会话" }
-        checkTarget(source.id)
-        require(source.type == if (chat < 0) SourceTypeEnum.GROUP else SourceTypeEnum.PRIVATE) { "会话类型不匹配" }
+        val chat = requireNotNull(id.toLongOrNull()) { "必须指定 Telegram 会话" }
+        checkTarget(id)
+        require(type == if (chat < 0) SourceTypeEnum.GROUP else SourceTypeEnum.PRIVATE) { "会话类型不匹配" }
         if (!permits(this, chat)) throw SecurityException("当前调用范围不允许执行此 Telegram 操作")
         return bot
     }

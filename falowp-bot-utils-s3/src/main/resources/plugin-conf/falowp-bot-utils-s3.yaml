@@ -24,5 +24,5 @@ bot:
       temporaryPrefix: "temporary/"
       # 临时对象保留天数，例如1；留空不修改桶生命周期，配置后需要生命周期读写权限
       temporaryRetentionDays: ""
-      # 是否注册ImageUrl转URL方法
-      registerImageUrl: false
+      # 是否注册为默认媒体存储
+      registerMediaStorage: false

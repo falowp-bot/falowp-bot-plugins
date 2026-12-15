@@ -82,3 +82,21 @@
     .audit-list .security-entry { gap: 6px; justify-content: space-between; }
     .security .login-policy { margin-block: 0; }
 }
+.qq-device-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.qq-device-grid > div { display: grid; align-content: start; gap: 5px; }
+.qq-device-grid strong, .qq-device-pending strong { font-size: 15px; font-weight: 550; }
+.qq-device-grid, .qq-device-pending { overflow-wrap: anywhere; }
+.qq-device-pending { padding: 12px 16px; border-radius: 12px; background: var(--accent-soft); }
+.qq-device-pending p { margin-top: 4px; }
+@media (max-width: 780px) {
+    .qq-device-grid { grid-template-columns: 1fr; gap: 12px; }
+    .security-heading .switcher { min-width: 100%; }
+    .security-heading .switcher .button { font-size: 13px; padding-inline: 2px; }
+}
+
+.request-table { overflow-x: auto; min-width: 0; }
+.request-table table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.request-table th, .request-table td { padding: 12px; border-bottom: 1px solid var(--line); }
+.request-table th { font-weight: 500; }
+.request-table thead { color: var(--secondary); background: var(--soft); }
+.request-table tbody tr:hover { background: var(--soft); }

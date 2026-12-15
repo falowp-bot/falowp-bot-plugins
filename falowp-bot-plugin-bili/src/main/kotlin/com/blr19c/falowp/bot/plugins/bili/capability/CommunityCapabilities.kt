@@ -18,7 +18,7 @@ internal fun BiliCapabilities.community(client: BiliClient) {
     val posts = DynamicOperations(dynamic)
     read("dynamic.page", "UP主空间动态", posts::page)
     read("dynamic.detail", "动态详情", posts::detail)
-    read("dynamic.reposts", "动态转发列表", dynamic::reposts)
+    read("dynamic.reposts", "动态转发列表", dynamic::reposts, allowAdminSession = true)
     read("dynamic.vote", "投票详情", dynamic::vote)
     account("dynamic.feed", "登录账号动态首页", posts::feed)
     account("dynamic.updates", "动态更新数量", dynamic::updates)

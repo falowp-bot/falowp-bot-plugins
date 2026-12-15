@@ -31,13 +31,13 @@ import tools.jackson.databind.JsonNode
  * @param card 查询或构建得到的卡片
  */
 fun SendMessage.Builder.customCardMessage(card: QQNativeCardMessage) =
-    apply { messageList.addLast(card) }
+    append(card)
 
 /**
  * 追加自定义 Ark 原始内容
  */
 fun SendMessage.Builder.customCardMessage(json: JsonNode) =
-    apply { messageList.addLast(QQNativeCardMessage(json.deepCopy())) }
+    append(QQNativeCardMessage(json))
 
 /**
  * 获取群分享卡片
@@ -156,88 +156,6 @@ suspend fun QQNativeBotApi.getCustomMiniAppArk(
             )
         )
     )
-
-/**
- * 在当前机器人账号上下文中构建分享消息
- */
-class QQNativeSendMessageScope(val builder: SendMessage.Builder, val api: QQNativeBotApi) {
-    /**
-     * 追加自定义 Ark 卡片；构建器会复制 JSON，避免后续修改影响消息
-     *
-     * @param card 查询或构建得到的卡片
-     */
-    fun customCardMessage(card: QQNativeCardMessage) {
-        builder.customCardMessage(card)
-    }
-
-    /**
-     * 追加自定义 Ark 原始内容
-     */
-    fun customCardMessage(json: JsonNode) {
-        builder.customCardMessage(json)
-    }
-
-    /**
-     * 追加指定用户的分享卡片
-     */
-    suspend fun shareUserMessage(userId: String) {
-        customCardMessage(api.arkSharePeer(userId))
-    }
-
-    /**
-     * 追加指定群的分享卡片
-     */
-    suspend fun shareGroupMessage(groupId: String) {
-        customCardMessage(api.arkShareGroup(groupId))
-    }
-
-    /**
-     * 追加预设类型的小程序分享卡片
-     */
-    suspend fun cardMessage(type: String, title: String, desc: String, picUrl: String, jumpUrl: String) {
-        customCardMessage(api.getMiniAppArk(type, title, desc, picUrl, jumpUrl))
-    }
-
-    /**
-     * 追加 QQ 音乐歌曲卡片，id 为歌曲标识
-     */
-    suspend fun qqMusicCardMessage(id: String, title: String, desc: String, picUrl: String) {
-        customCardMessage(
-            api.getCustomMiniAppArk(
-                "1109523715",
-                title,
-                desc,
-                picUrl,
-                "pages/index/index?songid=$id",
-                "https://y.qq.com/n/ryqq_v2/songDetail/$id",
-                "https://miniapp.gtimg.cn/public/appicon/bf7a9c987edbd7f70b6540a8dd6c4a26_200.jpg"
-            )
-        )
-    }
-
-    /**
-     * 追加哔哩哔哩视频卡片，id 为视频 BV 号
-     */
-    suspend fun biliVideoCardMessage(id: String, title: String, desc: String, picUrl: String) {
-        customCardMessage(
-            api.getCustomMiniAppArk(
-                "1109937557",
-                title,
-                desc,
-                picUrl,
-                "pages/video/video?bvid=$id",
-                "https://www.bilibili.com/video/$id",
-                "https://miniapp.gtimg.cn/public/appicon/51f90239b78a2e4994c11215f4c4ba15_200.jpg"
-            )
-        )
-    }
-}
-
-/**
- * 使用指定账号构建 QQ Native 扩展消息
- */
-suspend fun SendMessage.Builder.qqNative(api: QQNativeBotApi, block: suspend QQNativeSendMessageScope.() -> Unit) =
-    apply { block(QQNativeSendMessageScope(this, api)) }
 
 private fun QQNativeBotApi.context() = mapOf<String, Any?>(
     "group" to (receiveMessage.source.type == SourceTypeEnum.GROUP),
@@ -501,16 +419,20 @@ suspend fun QQNativeBotApi.sendPrivateMsg(vararg chains: SendMessageChain, userI
 )
 @NativeCapabilityPolicy(scope = NativeCapabilityScope.CONVERSATION, defaults = ["userId=sender"])
 suspend fun QQNativeBotApi.sendPoke(groupId: String? = null, userId: String = receiveMessage.sender.id) {
-    val message = SendMessage.builder().nudge(userId).build()
+    val message = SendMessage { nudge(userId) }
     if (groupId == null) sendPrivate(message, sourceId = userId) else sendGroup(message, sourceId = groupId)
 }
 
 /**
  * 限定消息匹配器仅匹配 QQ Native 适配器
  */
-fun MessageMatch.Build.qqNative() = apply {
-    appendCustom { it.adapter.id == "QQNative" }
-}
+fun MessageMatch.Build.qqNative() = adapterId("QQNative")
+
+/**
+ * 按原生消息条件匹配，通知和调度上下文不会触发
+ */
+fun MessageMatch.Build.qqNative(predicate: QQNativeMessage.() -> Boolean) =
+    adapter("QQNative", QQNativeMessage::class, predicate)
 
 /**
  * 限定消息匹配器仅匹配 QQ Native 适配器

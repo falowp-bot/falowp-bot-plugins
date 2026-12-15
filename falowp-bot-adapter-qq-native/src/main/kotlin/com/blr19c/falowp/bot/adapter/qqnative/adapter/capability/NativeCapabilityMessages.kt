@@ -68,7 +68,7 @@ internal object NativeCapabilityMessages {
 
             "sendPoke" -> {
                 val userId = input.optionalText("userId") ?: api.receiveMessage.sender.id
-                val message = SendMessage.builder().nudge(userId).build()
+                val message = SendMessage { nudge(userId) }
                 val groupId = input.optionalText("groupId")
                 if (groupId == null) bot.sendPrivate(message, sourceId = userId)
                 else bot.sendGroup(message, sourceId = groupId)
@@ -84,10 +84,11 @@ internal object NativeCapabilityMessages {
         return value.toList().map { chain ->
             val messages = chain.path("messages")
             require(!messages.isEmpty) { "消息段不能为空" }
-            val builder = SendMessage.builder()
-            val scope = QQNativeSendMessageScope(builder, api)
-            for (message in messages) append(builder, scope, message)
-            builder.build()
+            api.buildMessage {
+                qqNative {
+                    for (message in messages) append(builder, this, message)
+                }
+            }
         }.toTypedArray()
     }
 
@@ -107,12 +108,12 @@ internal object NativeCapabilityMessages {
             "file" -> builder.fileMessage(URI.create(part.text("url")), part.text("name"))
             "card" -> {
                 require(part.path("json").isObject) { "缺少卡片 json" }
-                builder.customCardMessage(part.path("json"))
+                scope.customCardMessage(part.path("json"))
             }
 
             "marketFace" -> {
                 require(part.has("packageId")) { "缺少 packageId" }
-                builder.marketFaceMessage(
+                scope.marketFace(
                     part.text("id"),
                     part.path("packageId").asLong(),
                     part.text("key"),
@@ -120,8 +121,8 @@ internal object NativeCapabilityMessages {
                 )
             }
 
-            "dice" -> builder.diceMessage(part.result(6))
-            "rps" -> builder.rpsMessage(part.result(3))
+            "dice" -> scope.dice(part.result(6))
+            "rps" -> scope.rps(part.result(3))
             else -> appendShare(scope, part)
         }
     }

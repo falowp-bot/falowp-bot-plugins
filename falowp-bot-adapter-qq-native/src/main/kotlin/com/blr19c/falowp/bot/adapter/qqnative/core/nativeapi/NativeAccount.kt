@@ -48,13 +48,13 @@ internal class NativeAccount(
     override suspend fun readForward(
         from: QQNativeConversation, rootId: String, parentId: String
     ): List<QQNativeMessage> = request {
-        delivery.read(peer(from), rootId, parentId).map { messages.decode(it).message() }
+        delivery.read(peer(from), rootId, parentId).map { messages.decode(it).message(messages.attachments) }
     }
 
     override suspend fun resolve(message: QQNativeMessage, reply: QQNativeReceivedPart.Reply): QQNativeMessage? =
         request {
             if (reply.embedded) return@request reply.original
-            messages.reference(message, reply)?.message()
+            messages.reference(message, reply)?.message(messages.attachments)
         }
 
     suspend fun expand(operation: String, parameters: Map<String, Any?>): JsonNode {

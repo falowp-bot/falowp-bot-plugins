@@ -2,6 +2,7 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.notice
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeConversation
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
+import com.blr19c.falowp.bot.system.resource.MediaResource
 
 /**
  * 统一的 QQ 通知，包含会话、操作者、成员资料和事件内容
@@ -68,7 +69,7 @@ sealed interface QQNativeNoticeDetail {
         val size: Long,
         val busId: Long,
         val messageId: String,
-        val url: String? = null
+        val resource: MediaResource
     ) : QQNativeNoticeDetail
 
     /**

@@ -34,7 +34,6 @@ internal fun BiliPluginConfig.helpContent() = help(accent = 0xCC376E) {
         table("指令", "用途", "权限") {
             row("查看B站订阅", "查看订阅列表", "所有成员")
             row("删除B站订阅 UID", "取消指定订阅", "管理员")
-            if (subscriptionsEnabled) row("重试B站推送", "重试失败的推送", "管理员")
         }
     }
     if (summaryEnabled) note("分享哔哩哔哩视频卡片，机器人会尝试获取视频摘要。")

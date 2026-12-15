@@ -26,10 +26,11 @@ const pages = [
 
 type Page = typeof pages[number]['id']
 
-function OnlineWorkspace({session, connected, accountId, page, navigate}: {
+function OnlineWorkspace({session, connected, accountId, changes, page, navigate}: {
+    changes: Record<string, string>,
     session: Session, connected: boolean, accountId: string, page: Page, navigate: (page: Page) => void
 }) {
-    const directory = useDirectory(accountId)
+    const directory = useDirectory(accountId, changes)
     const [target, setTarget] = useState<string>()
     const [visited, setVisited] = useState(page === 'chats')
     useEffect(() => {
@@ -56,7 +57,7 @@ export function Console({onLogout}: {onLogout: () => void}) {
     const [page, navigate] = useState<Page>('overview')
     const [prompt, setPrompt] = useState<'help' | 'logout'>()
     const [error, setError] = useState('')
-    const status = useResource<{access: Access, session?: Session, verified: boolean}>('status', 2000, undefined, true)
+    const status = useResource<{access: Access, session?: Session, verified: boolean, changes: Record<string, string>}>('status', 2000, undefined, true)
     const idle = status.data?.access.idle
     useEffect(() => {
         if (!idle) return
@@ -107,13 +108,13 @@ export function Console({onLogout}: {onLogout: () => void}) {
                 <Suspense fallback={<Loading error=""/>}>
                     <div className="workspace">
                         {active === 'settings' && <SecuritySettings key={access.expiresAt} accountId={accountId} access={access} logout={() => setPrompt('logout')}/>}
-                        {accountId && session && canChat
+                        {accountId && session && !session.restricted && canChat
                             ? <OnlineWorkspace key={accountId + access.expiresAt} session={session} accountId={accountId}
-                                               connected={!status.error} page={active} navigate={navigate}/>
+                                               changes={status.data.changes} connected={!status.error} page={active} navigate={navigate}/>
                             : active === 'capabilities' ? <main className="capabilities"><Capabilities/></main>
                             : active !== 'settings' && <main className="overview">
                                 {access.role === 'OWNER' ? <Offline data={session} error={status.error}/> : <>
-                                    {canChat && <p>QQ 尚未连接，请联系所有者登录 QQ。</p>}
+                                    {canChat && <p>{session?.restricted ? 'QQ 账号受限，请联系所有者完成身份验证。' : 'QQ 尚未连接，请联系所有者登录 QQ。'}</p>}
                                     <System/>
                                 </>}
                             </main>}

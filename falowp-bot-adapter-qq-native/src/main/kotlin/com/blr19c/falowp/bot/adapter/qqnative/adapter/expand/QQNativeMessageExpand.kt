@@ -22,25 +22,25 @@ fun SendMessage.Builder.fileMessage(file: Path, name: String = file.fileName.toS
  * 追加远程离线文件，发送前下载到临时目录
  */
 fun SendMessage.Builder.fileMessage(file: URI, name: String) =
-    apply { messageList.addLast(QQNativeFileMessage(file, name)) }
+    append(QQNativeFileMessage(file, name))
 
 /**
  * 追加商城表情
  */
 fun SendMessage.Builder.marketFaceMessage(id: String, packageId: Long, key: String, name: String = "[商城表情]") =
-    apply { messageList.addLast(QQNativeMarketFaceMessage(id, packageId, key, name)) }
+    append(QQNativeMarketFaceMessage(id, packageId, key, name))
 
 /**
  * 追加骰子，result 可指定 1 到 6，省略时随机
  */
 fun SendMessage.Builder.diceMessage(result: Int? = null) =
-    apply { messageList.addLast(QQNativeGameMessage(true, result)) }
+    append(QQNativeGameMessage(true, result))
 
 /**
  * 追加猜拳，1 为石头、2 为剪刀、3 为布，省略时随机
  */
 fun SendMessage.Builder.rpsMessage(result: Int? = null) =
-    apply { messageList.addLast(QQNativeGameMessage(false, result)) }
+    append(QQNativeGameMessage(false, result))
 
 /**
  * 按消息 ID 追加当前账号已保存的原文，同名 ID 可用群号或 QQ 号指定会话
@@ -54,7 +54,7 @@ suspend fun QQNativeSendMessageScope.appendMessage(messageId: String, groupId: S
         args["group"] = groupId != null
     }
     val message = api.expand("original_message", args)
-    builder.messageList.addLast(QQNativeOriginalMessage(api.nativeAccount().id, message.deepCopy()))
+    builder.append(QQNativeOriginalMessage(api.nativeAccount().id, message.deepCopy()))
 }
 
 /**

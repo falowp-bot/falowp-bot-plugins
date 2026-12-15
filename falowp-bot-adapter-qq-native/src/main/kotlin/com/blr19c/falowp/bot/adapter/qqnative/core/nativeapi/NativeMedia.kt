@@ -8,7 +8,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tools.jackson.databind.JsonNode
 import java.io.IOException
-import java.net.URI
 import java.nio.file.*
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -28,7 +27,12 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
     private val locks = Array(64) { Mutex() }
 
     private val workspace = lazy { Files.createTempDirectory("qq-native-media-").toRealPath() }
+    @Volatile
     private var closed = false
+
+    fun checkActive() {
+        check(!closed) { "QQ 媒体会话已关闭" }
+    }
 
     /**
      * NTQQ和转码工具需要文件路径，数据库模式下仅保留当前会话的工作文件
@@ -50,6 +54,7 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
     override fun close() {
         if (closed) return
         closed = true
+        downloads.values.forEach { it.completeExceptionally(IllegalStateException("QQ 媒体会话已关闭")) }
         if (!workspace.isInitialized()) return
         runCatching {
             Files.newDirectoryStream(workspace.value).use { files -> files.forEach { Files.deleteIfExists(it) } }
@@ -279,19 +284,41 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
         }
     }
 
-    suspend fun read(message: JsonNode, element: JsonNode, data: JsonNode): String = withContext(Dispatchers.IO) {
+    /**
+     * 历史记录只保留重新定位附件所需的字段
+     */
+    fun locator(row: JsonNode, element: JsonNode, data: JsonNode): JsonNode = j(
+        obj(
+            "msgId" to row.s("msgId"), "chatType" to row.i("chatType"), "peerUid" to row.s("peerUid"),
+            "elementId" to element.s("elementId"), "sourcePath" to data.s("sourcePath"),
+            "filePath" to data.s("filePath"), "thumbPath" to data.get("thumbPath")
+        )
+    )
+
+    /**
+     * 旧历史记录中的文件地址同样受当前账号目录限制
+     */
+    fun archived(path: Path): Path {
+        checkActive()
+        val root = Path.of(configuration.s("accountPath")).toRealPath()
+        return checkNotNull(local(root, path)) { "历史媒体文件不可用" }
+    }
+
+    suspend fun read(locator: JsonNode): Path = withContext(Dispatchers.IO) {
+        this@NativeMedia.checkActive()
         val root = Path.of(configuration.s("accountPath")).toRealPath()
         fun local(candidate: String) = runCatching { local(root, Path.of(candidate)) }.getOrNull()
-        local(data.s("sourcePath").ifEmpty { data.s("filePath") })?.let { return@withContext it.toUri().toString() }
-        val key = "${message.s("msgId")}/${element.s("elementId")}"
+        local(locator.s("sourcePath").ifEmpty { locator.s("filePath") })?.let { return@withContext it }
+        val key = "${locator.s("msgId")}/${locator.s("elementId")}"
         locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
-            val hash = digest("SHA-256", "${message.i("chatType")}/${message.s("peerUid")}/$key".toByteArray()).hex()
+            val hash = digest("SHA-256", "${locator.i("chatType")}/${locator.s("peerUid")}/$key".toByteArray()).hex()
             val file = cache(root, "falowp-downloads", hash)
-            local(file.toString())?.let { return@withLock it.toUri().toString() }
+            local(file.toString())?.let { return@withLock it }
             val temp = Path.of("$file.${UUID.randomUUID()}")
             val completed = CompletableDeferred<JsonNode>()
             downloads[key] = completed
             try {
+                this@NativeMedia.checkActive()
                 val reply = bridge.msg(
                     "downloadRichMedia",
                     obj(
@@ -299,10 +326,10 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
                         "downSourceType" to 0,
                         "downloadSourceType" to 0,
                         "triggerType" to 1,
-                        "msgId" to message.s("msgId"),
-                        "chatType" to message.i("chatType"),
-                        "peerUid" to message.s("peerUid"),
-                        "elementId" to element.s("elementId"),
+                        "msgId" to locator.s("msgId"),
+                        "chatType" to locator.i("chatType"),
+                        "peerUid" to locator.s("peerUid"),
+                        "elementId" to locator.s("elementId"),
                         "thumbSize" to 0,
                         "downloadType" to 1,
                         "filePath" to temp.toString()
@@ -310,14 +337,12 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
                 )
                 check(!reply.hasValue("result") || reply.i("result") == 0) { "NTQQ 媒体下载失败" }
                 val event = withTimeout(90_000.milliseconds) { completed.await() }
+                this@NativeMedia.checkActive()
                 check(event.i("fileErrCode") == 0) { "NTQQ 媒体下载未完成" }
-                val actual = checkNotNull(
-                    local(
-                        event.s("filePath").ifEmpty { temp.toString() })
-                ) { "NTQQ 未返回可读取的媒体文件" }
+                val path = event.s("filePath").ifEmpty { temp.toString() }
+                val actual = checkNotNull(local(path)) { "NTQQ 未返回可读取的媒体文件" }
                 if (actual != temp) Files.copy(actual, temp, StandardCopyOption.REPLACE_EXISTING)
                 Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING)
-                file.toUri().toString()
             } finally {
                 downloads.remove(key, completed)
                 Files.deleteIfExists(temp)
@@ -328,7 +353,7 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
     /**
      * 缩略图缺失或损坏时返回空值，保留仍可读取的视频
      */
-    suspend fun videoThumbnail(data: JsonNode, videoUri: String): String? = try {
+    suspend fun videoThumbnail(data: JsonNode, videoPath: suspend () -> Path): Path? = try {
         withContext(Dispatchers.IO) {
             val root = Path.of(configuration.s("accountPath")).toRealPath()
             fun image(path: Path): Path? = local(root, path)?.takeIf {
@@ -348,22 +373,19 @@ internal class NativeMedia(private val bridge: NativeBridge, private val configu
             for ([_, value] in data.path("thumbPath").mapEntries()
                 .sortedBy { it.first.toIntOrNull() ?: Int.MAX_VALUE }) {
                 val path = runCatching { Path.of(value.asString()) }.getOrNull() ?: continue
-                image(path)?.let { return@withContext it.toUri().toString() }
+                image(path)?.let { return@withContext it }
             }
-            val uri = URI(videoUri)
-            if (uri.scheme != "file") return@withContext null
-            val video = local(root, Path.of(uri)) ?: return@withContext null
+            val video = local(root, videoPath()) ?: return@withContext null
             val identity = "thumbnail/$video/${Files.size(video)}/${Files.getLastModifiedTime(video).toMillis()}"
             val key = digest("SHA-256", identity.toByteArray()).hex()
             locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
                 val target = cache(root, "falowp-thumbnails", "$key.png")
-                image(target)?.let { return@withLock it.toUri().toString() }
+                image(target)?.let { return@withLock it }
                 val temporary = Files.createTempFile(target.parent, ".frame-", ".png")
                 try {
                     ffmpeg("-y", "-i", video.toString(), "-frames:v", "1", "-vf", "scale=320:-2", temporary.toString())
                     checkNotNull(image(temporary)) { "视频封面生成结果无效" }
                     Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                    target.toUri().toString()
                 } finally {
                     Files.deleteIfExists(temporary)
                 }

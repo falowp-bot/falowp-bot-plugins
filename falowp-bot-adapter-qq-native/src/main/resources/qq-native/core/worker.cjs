@@ -44,7 +44,7 @@ const allowed = {
     msf: ['getServerTime', 'getMsfStatus'],
     tip: ['getPskey'],
     ticket: ['forceFetchClientKey'],
-    richMedia: ['getGroupFileInfo', 'createGroupFolder', 'deleteGroupFolder', 'deleteGroupFile', 'transGroupFile'],
+    richMedia: ['createGroupFolder', 'deleteGroupFolder', 'transGroupFile'],
     album: ['deleteMedias', 'doQunComment', 'doQunLike', 'getAlbumList', 'getMediaList']
 };
 

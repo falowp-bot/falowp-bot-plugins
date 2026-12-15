@@ -1,6 +1,6 @@
 import {Button, Input, Label, Spinner, TextField} from '@heroui/react'
 import {Eye, EyeOff, Fingerprint, LogIn, ShieldCheck} from 'lucide-react'
-import {useEffect, useRef, useState, type FormEvent} from 'react'
+import {useEffect, useRef, useState, type SubmitEvent} from 'react'
 import landscape from '../../assets/spring.webp'
 import {reason, request, RequestError} from '../../shared/api'
 import {canUsePasskeys, keyError, signInWithLiguang, signInWithPasskey} from '../../shared/auth/auth'
@@ -78,7 +78,7 @@ export function Login({onLogin, message, automatic}: {onLogin: () => void, messa
         }
     }
 
-    async function login(event: FormEvent<HTMLFormElement>) {
+    async function login(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         if (busy || !secure) return
         dismissPrompt()

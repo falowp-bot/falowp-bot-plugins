@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.adapter.qqnative.adapter
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilities
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.message.NativeMessages
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.notice.nativeNotice
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.notice.needsNoticeDetails
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.scheduling.NativeScheduling
 import com.blr19c.falowp.bot.adapter.qqnative.core.QQNativeClient
 import com.blr19c.falowp.bot.adapter.qqnative.ui.registerSessionRoutes
@@ -27,6 +28,6 @@ class QQNativeApplication : BotAdapterInterface {
     internal companion object {
         val client = QQNativeClient({ event, account ->
             PluginManagement.message(NativeMessages.receive(event, account), QQNativeBotApi::class)
-        }, ::nativeNotice)
+        }, ::nativeNotice, ::needsNoticeDetails)
     }
 }

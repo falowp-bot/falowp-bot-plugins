@@ -4,7 +4,6 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeConversation
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessageReceipt
 import tools.jackson.databind.JsonNode
-import java.net.URI
 import java.nio.file.Path
 
 /**
@@ -137,7 +136,7 @@ internal class NativeChats(
         val data = element.path(type.field)
         require(data.l("fileSize") in 0..limit)
         checkActive()
-        val path = Path.of(URI(media.read(row, element, data)))
+        val path = media.read(media.locator(row, element, data))
         checkActive()
         return path
     }

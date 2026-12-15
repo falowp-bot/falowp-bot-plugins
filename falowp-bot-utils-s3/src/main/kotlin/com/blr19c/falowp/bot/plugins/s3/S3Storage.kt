@@ -2,7 +2,7 @@
 
 package com.blr19c.falowp.bot.plugins.s3
 
-import com.blr19c.falowp.bot.system.expand.ImageUrl
+import com.blr19c.falowp.bot.system.resource.MediaResource
 import software.amazon.awssdk.core.async.AsyncRequestBody
 import software.amazon.awssdk.services.s3.model.*
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest
@@ -37,9 +37,9 @@ interface S3Storage {
     ): String
 
     /**
-     * 上传图片并返回可访问URL，根据图片内容识别类型
+     * 上传媒体并返回可访问URL，优先使用资源类型
      */
-    suspend fun uploadImage(image: ImageUrl, key: String, bucket: String = defaultBucket): String
+    suspend fun uploadResource(resource: MediaResource, key: String, bucket: String = defaultBucket): String
 
     /**
      * 上传文件并返回可访问URL，大文件由SDK自动分片
@@ -161,7 +161,7 @@ interface S3Storage {
     fun temporaryKey(suffix: String = ""): String
 
     /**
-     * 上传临时图片并返回可访问URL
+     * 上传临时媒体并返回可访问URL
      */
-    suspend fun uploadTemporaryImage(image: ImageUrl): String
+    suspend fun uploadTemporaryResource(resource: MediaResource): String
 }

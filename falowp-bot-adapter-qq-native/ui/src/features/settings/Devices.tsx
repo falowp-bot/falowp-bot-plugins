@@ -1,6 +1,6 @@
 import {Button} from '@heroui/react'
 import {LogOut, MonitorSmartphone} from 'lucide-react'
-import {useState, type FormEvent} from 'react'
+import {useState, type SubmitEvent} from 'react'
 import {reason, request, RequestError, useResource} from '../../shared/api'
 import {OwnerVerification} from '../../shared/auth/OwnerVerification'
 import type {Access} from '../../shared/auth/auth'
@@ -22,7 +22,7 @@ export function Devices() {
         setTarget(undefined)
         setFailure('')
     }
-    async function terminate(event: FormEvent<HTMLFormElement>) {
+    async function terminate(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         if (busy || !target) return
         setBusy(true)

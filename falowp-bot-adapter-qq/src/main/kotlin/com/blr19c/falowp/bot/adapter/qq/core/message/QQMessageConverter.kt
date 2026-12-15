@@ -1,11 +1,11 @@
 package com.blr19c.falowp.bot.adapter.qq.core.message
 
-import com.blr19c.falowp.bot.adapter.qq.core.user.QQUserAuth
 import com.blr19c.falowp.bot.adapter.qq.core.config.QQGroupMessageMode
+import com.blr19c.falowp.bot.adapter.qq.core.user.QQUserAuth
 import com.blr19c.falowp.bot.system.api.*
-import com.blr19c.falowp.bot.system.expand.ImageUrl
 import com.blr19c.falowp.bot.system.json.safeString
-import java.net.URI
+import com.blr19c.falowp.bot.system.resource.MediaMetadata
+import com.blr19c.falowp.bot.system.resource.MediaResource
 import tools.jackson.databind.JsonNode
 
 /**
@@ -54,7 +54,7 @@ internal object QQMessageConverter {
             ReceiveMessage.Share(
                 ark.path("ark_type").safeString(), "", fields.path("source").safeString(),
                 fields.path("title").safeString().ifBlank { ark.path("prompt").safeString() },
-                ImageUrl(fields.path("preview").safeString()), fields.path("jump_url").safeString()
+                MediaResource.urlOrEmpty(fields.path("preview").safeString()), fields.path("jump_url").safeString()
             )
         ) else emptyList()
         return readAttachments(data).copy(message = data.path("content").safeString(), share = shares)
@@ -109,19 +109,25 @@ internal object QQMessageConverter {
         val mime = attachment.path("content_type").safeString()
         val name = attachment.path("filename").safeString()
         val size = attachment.path("size").asLong(0)
+        val metadata = MediaMetadata(name.ifBlank { null }, mime.ifBlank { null }, size.takeIf { it > 0 })
+        val resource = try {
+            MediaResource.url(url, metadata)
+        } catch (_: IllegalArgumentException) {
+            return content
+        }
         return when {
-            mime.startsWith("image/") -> content.copy(image = content.image + ImageUrl(url))
-            mime.startsWith("audio/") || mime == "voice" -> content.copy(voice = ReceiveMessage.Voice(name, URI(url)))
+            mime.startsWith("image/") -> content.copy(image = content.image + resource)
+            mime.startsWith("audio/") || mime == "voice" -> content.copy(voice = ReceiveMessage.Voice(name, resource))
             mime.startsWith("video/") -> content.copy(
                 video = ReceiveMessage.Video(
                     name,
-                    ImageUrl.empty(),
-                    URI(url),
+                    MediaResource.empty(),
+                    resource,
                     size
                 )
             )
 
-            else -> content.copy(file = content.file + ReceiveMessage.File(name, mime, name, URI(url), size))
+            else -> content.copy(file = content.file + ReceiveMessage.File(name, mime, name, resource, size))
         }
     }
 
@@ -168,7 +174,7 @@ internal object QQMessageConverter {
         return ReceiveMessage.User(
             id,
             node.path("member_nickname").safeString().ifBlank { node.path("username").safeString() },
-            auth, ImageUrl(node.path("avatar").safeString())
+            auth, MediaResource.urlOrEmpty(node.path("avatar").safeString())
         )
     }
 }

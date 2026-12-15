@@ -2,13 +2,9 @@ package com.blr19c.falowp.bot.adapter.tg.message.send
 
 import com.blr19c.falowp.bot.adapter.tg.api.*
 import com.blr19c.falowp.bot.adapter.tg.database.TelegramStore
+import com.blr19c.falowp.bot.adapter.tg.runtime.TelegramMedia
 import com.blr19c.falowp.bot.system.api.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.net.URI
-import java.nio.file.Files
-import java.nio.file.Path
-import java.util.Base64
+import com.blr19c.falowp.bot.system.resource.MediaResource
 
 /**
  * 按链生成发送计划。先检查全部消息及本地附件，再依次请求平台
@@ -33,10 +29,13 @@ internal class TelegramSender(
                 when (part) {
                     is AtSendMessage -> mention(part.at)
                     is TextSendMessage -> append(part.content)
+                    is TelegramLink -> entity(part.label, mapOf("type" to "text_link", "url" to part.url))
+                    is TelegramMediaResource -> media(attachment(part.type, part.resource))
                     is EmojiSendMessage -> emoji(part)
-                    is ImageSendMessage -> media(attachment(TelegramMediaType.PHOTO, part.image.info))
-                    is VideoSendMessage -> media(attachment(TelegramMediaType.VIDEO, part.video.toString()))
-                    is VoiceSendMessage -> media(attachment(TelegramMediaType.VOICE, part.voice.toString()))
+                    is ImageSendMessage -> media(attachment(TelegramMediaType.PHOTO, part.image))
+                    is VideoSendMessage -> media(attachment(TelegramMediaType.VIDEO, part.video))
+                    is VoiceSendMessage -> media(attachment(TelegramMediaType.VOICE, part.voice))
+                    is FileSendMessage -> media(attachment(TelegramMediaType.DOCUMENT, part.resource, part.name))
                     is NudgeSendMessage -> throw UnsupportedOperationException("Telegram 不支持戳一戳")
                     is TelegramKeyboard -> {
                         if (part !is TelegramKeyboard.Inline && target.chatId < 0) {
@@ -47,10 +46,7 @@ internal class TelegramSender(
                         plan[plan.lastIndex] = plan.last().keyboard(part)
                     }
                     is TelegramMediaMessage -> media(part)
-                    is TelegramRequest -> {
-                        flush()
-                        plan += part
-                    }
+                    is TelegramRequest -> standalone(part)
                     else -> throw UnsupportedOperationException("Telegram 不支持消息类型 ${part.javaClass.simpleName}")
                 }
             }
@@ -119,6 +115,14 @@ internal class TelegramSender(
         characters += count
     }
 
+    /**
+     * 独立消息不能并入前一条文本或相册
+     */
+    private fun standalone(request: TelegramRequest) {
+        flush()
+        plan += request
+    }
+
     private fun flush() {
         flushAlbum()
         flushText()
@@ -142,7 +146,7 @@ internal class TelegramSender(
         val type = message.type
         val groupable = type == TelegramMediaType.PHOTO || type == TelegramMediaType.VIDEO
         if (!groupable) flushAlbum()
-        if (characters > CAPTION_LIMIT || message.caption != null || type == TelegramMediaType.VIDEO_NOTE) flushText()
+        if (characters > CAPTION_LIMIT || message.caption != null || !type.supportsCaption) flushText()
         val item = if (text.isBlank()) message else TelegramMediaMessage(
             type, message.source, message.upload, text.toString()
         )
@@ -167,27 +171,16 @@ internal class TelegramSender(
     /**
      * 限制单次预读总量，避免一条消息链将大量本地文件同时加载到堆中
      */
-    private suspend fun attachment(type: TelegramMediaType, source: String): TelegramMediaMessage {
-        if (source.startsWith("https:", true) || source.startsWith("http:", true)) {
+    private suspend fun attachment(
+        type: TelegramMediaType, resource: MediaResource, name: String? = null
+    ): TelegramMediaMessage {
+        val original = resource.source(TelegramMedia.Source::class.java)
+        val source = original?.reusable(client, type) ?: resource.urlOrNull()
+        if (source != null && (name == null || name == resource.metadata.name)) {
             return TelegramMediaMessage(type, source, null, null)
         }
         val limit = minOf(if (type == TelegramMediaType.PHOTO) PHOTO_LIMIT else UPLOAD_LIMIT, MAX_BUFFER - uploadBytes)
-        val upload = withContext(Dispatchers.IO) {
-            if (source.startsWith("file:")) {
-                val path = Path.of(URI(source))
-                require(Files.isRegularFile(path) && Files.size(path) in 1L..limit) { "媒体文件无效或超过上传限制" }
-                val bytes = Files.newInputStream(path).use { it.readNBytes(limit + 1) }
-                require(bytes.size <= limit) { "文件或消息链超过预读限制" }
-                TelegramUpload(path.fileName.toString(), bytes)
-            } else {
-                require(type == TelegramMediaType.PHOTO) { "语音和视频仅支持网络地址或文件 URI" }
-                val data = source.substringAfter("base64,")
-                require(data.length <= (limit + 2) / 3 * 4) { "图片或消息链超过预读限制" }
-                val bytes = Base64.getDecoder().decode(data)
-                require(bytes.size <= limit) { "图片或消息链超过预读限制" }
-                TelegramUpload("photo", bytes)
-            }
-        }
+        val upload = TelegramUpload(name ?: resource.metadata.name ?: type.field, resource.toBytes(limit))
         uploadBytes += upload.bytes.size
         return TelegramMediaMessage(type, null, upload, null)
     }

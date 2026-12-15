@@ -1,7 +1,6 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.history.*
-import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.CancellationException
 import tools.jackson.databind.JsonNode
@@ -17,7 +16,8 @@ internal class NativeEvents(
     private val messages: NativeMessages,
     private val archive: MessageHistory = MemoryMessageHistory(),
     private val onMessage: (JsonNode) -> Unit,
-    private val onNotice: (JsonNode) -> Unit
+    private val onNotice: (JsonNode) -> Unit,
+    private val needsNoticeDetails: (String) -> Boolean = { true }
 ) : Log {
     private val history = linkedMapOf<String, JsonNode>()
     private val notices = linkedSetOf<String>()
@@ -36,21 +36,14 @@ internal class NativeEvents(
             if (transitions.size > 8192) transitions.remove(transitions.keys.first())
         }
         NativeMessageLog.notice(account.s("id"), data)
+        if (!needsNoticeDetails(data.s("kind"))) {
+            onNotice(data)
+            return
+        }
         val enriched = data.deepCopy() as ObjectNode
         val group = data.s("target").takeIf { data.s("source") == "group" }
         if (group != null && data.s("kind") in listOf("groupEssence", "messageReaction")) {
-            val original = optional("通知消息原文") {
-                val sequence = data.s("sequence")
-                val cached =
-                    history.values.firstOrNull { it.s("target") == group && it.s("source") == "group" && it.s("seq") == sequence }
-                cached ?: messages.bridge.msg("getSingleMsg", Peer(2, group), sequence).list("msgList")
-                    .firstOrNull { it.s("msgSeq") == sequence && it.i("chatType") == 2 && it.s("peerUid") == group }
-                    ?.let { row ->
-                        enriched.put("messageId", row.s("msgId"))
-                        archived(HistoryKey(account.s("id"), 2, group, row.s("msgId")))
-                            ?: row.takeIf { it.list("elements").isNotEmpty() }?.let { messages.decode(it) }
-                    }
-            }
+            val original = originalMessage(group, enriched)
             if (original != null) {
                 enriched.set("message", original)
                 enriched.put("messageId", original.s("id"))
@@ -58,29 +51,38 @@ internal class NativeEvents(
                     enriched.put("member", original.s("sender"))
             }
         }
-        if (group != null && data.s("kind") == "groupFileUpload") {
-            val url = optional("群文件下载地址") {
-                NativeGroupFiles(messages.bridge).call(
-                    "group_files_url",
-                    j(obj("group_id" to group, "file_id" to data.s("fileId")))
-                ).asString()
-            }
-            if (url != null) enriched.put("url", url)
-        }
-        enriched.set("actorInfo", contacts.profile(data.s("actor"), group, data.s("actorName")))
+        val actor = contacts.profile(data.s("actor"), group, data.s("actorName"))
+        enriched.set("actorInfo", actor)
         if (enriched.s("member").isNotBlank()) enriched.set(
             "memberInfo",
-            contacts.profile(enriched.s("member"), group, data.s("memberName"))
+            if (enriched.s("member") == data.s("actor")) actor
+            else contacts.profile(enriched.s("member"), group, data.s("memberName"))
         )
         onNotice(enriched)
     }
 
-    private suspend fun <T> optional(name: String, block: suspend () -> T): T? = try {
-        block()
-    } catch (error: Exception) {
-        if (error is CancellationException) throw error
-        log().warn("QQNative {}查询失败，保留通知基本信息", name, error)
-        null
+    /**
+     * 表情回应和精华通知仅携带序列号，优先复用已解析的群消息
+     */
+    private suspend fun originalMessage(group: String, notice: ObjectNode): JsonNode? {
+        val sequence = notice.s("sequence")
+        if (sequence.isBlank()) return null
+        history.values.firstOrNull {
+            it.s("target") == group && it.s("source") == "group" && it.s("seq") == sequence
+        }?.let { return it }
+        return try {
+            val reply = messages.bridge.msg("getSingleMsg", Peer(2, group), sequence)
+            val row = reply.list("msgList").firstOrNull {
+                it.s("msgSeq") == sequence && it.i("chatType") == 2 && it.s("peerUid") == group
+            } ?: return null
+            notice.put("messageId", row.s("msgId"))
+            archived(HistoryKey(account.s("id"), 2, group, row.s("msgId")))
+                ?: row.takeIf { it.list("elements").isNotEmpty() }?.let { messages.decode(it) }
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            log().warn("QQNative 通知消息原文查询失败，保留基本信息，原因={}", error.javaClass.simpleName)
+            null
+        }
     }
 
     /**
@@ -196,14 +198,12 @@ internal class NativeEvents(
         if (data.list("parts").isNotEmpty() && data.s("target").isNotBlank() && data.s("sender").isNotBlank()) {
             history[key] = data
             if (history.size > 8192) history.remove(history.keys.first())
-            //数据库模式下媒体路径只在当前会话有效，跨会话读取时从原文重新解析
-            if (!NativeStorage.current.shared || data.list("parts").none { it.hasValue("uri") }) {
-                try {
-                    archive.put(storageKey, j(obj("raw" to row, "decoded" to data)))
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    log().error("QQNative 解析结果写入失败，保留此前保存的原始回调和当前内存记录", error)
-                }
+            //持久化可重新解析的附件索引，读取时绑定当前会话
+            try {
+                archive.put(storageKey, j(obj("raw" to row, "decoded" to data)))
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                log().error("QQNative 解析结果写入失败，保留此前保存的原始回调和当前内存记录", error)
             }
             if (!own) onMessage(data)
         }

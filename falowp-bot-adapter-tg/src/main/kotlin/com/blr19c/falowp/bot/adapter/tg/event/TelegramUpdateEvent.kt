@@ -13,5 +13,6 @@ import com.blr19c.falowp.bot.system.plugin.Plugin
 class TelegramUpdateEvent(
     override val source: ReceiveMessage.Source,
     override val actor: ReceiveMessage.User,
+    @Suppress("unused")
     val update: TelegramUpdate
 ) : Plugin.Listener.Event

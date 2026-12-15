@@ -1,6 +1,8 @@
 package com.blr19c.falowp.bot.adapter.qqnative.ui
 
+import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
+import com.blr19c.falowp.bot.adapter.qqnative.ui.chat.chatAccount
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleLogin
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleRole
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleSessions
@@ -22,7 +24,7 @@ internal fun registerSessionRoutes(status: () -> QQNativeStatus) {
         get("/qq-native") { call.respondRedirect("qq-native/") }
         route("/qq-native") {
             loginRoutes(sessions, login)
-            settingsRoutes(sessions, login)
+            settingsRoutes(sessions, login, status)
             capabilityRoutes(sessions, login, status)
             chatRoutes(sessions, status)
             get("/status") {
@@ -34,7 +36,18 @@ internal fun registerSessionRoutes(status: () -> QQNativeStatus) {
                         ConsoleRole.VIEWER -> null
                         else -> current.copy(qr = null, message = "")
                     }
-                    respond(mapOf("access" to access, "session" to session, "verified" to sessions.verified(this)))
+                    val changes = if (session?.phase == QQNativeSessionPhase.ONLINE && !session.restricted) {
+                        val permissions = sessions.permissions(this)
+                        session.chatAccount(session.accountId).changes.snapshot().filterKeys { key ->
+                            permissions.permits(session.accountId, key.substringBefore('/'), key.substringAfter('/'))
+                        }
+                    } else emptyMap()
+                    respond(
+                        mapOf(
+                            "access" to access, "session" to session,
+                            "verified" to sessions.verified(this), "changes" to changes
+                        )
+                    )
                 }
             }
             get("/api/system") {

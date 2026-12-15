@@ -14,6 +14,8 @@ import java.time.Instant
  * 动态空间、首页和详情,不自动遍历历史或产生订阅行为
  */
 class DynamicApi internal constructor(private val request: BiliRequestExecutor) {
+    private val repostsGuard = BiliQueryGuard()
+
     /**
      * 查询UP空间动态
      */
@@ -68,11 +70,13 @@ class DynamicApi internal constructor(private val request: BiliRequestExecutor) 
      */
     suspend fun reposts(id: String, offset: String? = null): DynamicRepostPage {
         requireId(id)
-        val data = request.read(
-            "/dynamic_repost/v1/dynamic_repost/repost_detail",
-            parameters("dynamic_id" to id, "offset" to offset),
-            service = BiliService.DYNAMIC
-        )
+        val data = repostsGuard.query {
+            request.read(
+                "/x/polymer/web-dynamic/v1/detail/forward",
+                parameters("id" to id, "offset" to offset?.takeIf { it.isNotBlank() }),
+                signed = true, device = true
+            )
+        }
         return DynamicParser.reposts(data)
     }
 

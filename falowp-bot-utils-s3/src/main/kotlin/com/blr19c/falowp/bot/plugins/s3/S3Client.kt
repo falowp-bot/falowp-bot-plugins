@@ -2,7 +2,7 @@
 
 package com.blr19c.falowp.bot.plugins.s3
 
-import com.blr19c.falowp.bot.system.expand.ImageUrl
+import com.blr19c.falowp.bot.system.resource.MediaResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
@@ -92,14 +92,14 @@ class S3Client(private val config: S3Config) : S3Storage, Closeable {
     }
 
     /**
-     * 上传图片并返回可访问URL，根据图片内容识别类型
+     * 上传媒体并返回可访问URL，优先使用资源类型
      */
-    override suspend fun uploadImage(image: ImageUrl, key: String, bucket: String): String {
-        val bytes = image.toBytes()
-        val contentType = withContext(Dispatchers.IO) {
-            bytes.inputStream().use { URLConnection.guessContentTypeFromStream(it) }
-        } ?: "application/octet-stream"
-        return uploadBytes(bytes, key, contentType, bucket = bucket)
+    override suspend fun uploadResource(resource: MediaResource, key: String, bucket: String): String {
+        val file = resource.toFile()
+        val contentType = resource.metadata.contentType ?: withContext(Dispatchers.IO) {
+            file.inputStream().buffered().use { URLConnection.guessContentTypeFromStream(it) }
+        }
+        return uploadFile(file, key, contentType, bucket = bucket)
     }
 
     /**
@@ -334,10 +334,10 @@ class S3Client(private val config: S3Config) : S3Storage, Closeable {
     }
 
     /**
-     * 上传临时图片并返回可访问URL
+     * 上传临时媒体并返回可访问URL
      */
-    override suspend fun uploadTemporaryImage(image: ImageUrl): String {
-        return uploadImage(image, temporaryKey())
+    override suspend fun uploadTemporaryResource(resource: MediaResource): String {
+        return uploadResource(resource, temporaryKey())
     }
 
     /**

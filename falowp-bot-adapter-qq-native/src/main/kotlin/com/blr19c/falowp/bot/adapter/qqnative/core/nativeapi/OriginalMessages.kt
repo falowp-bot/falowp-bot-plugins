@@ -3,8 +3,6 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeOutgoingPart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.net.URI
-import java.nio.file.Path
 import javax.imageio.ImageIO
 
 /**
@@ -65,7 +63,7 @@ internal class OriginalMessages(private val media: NativeMedia, private val cont
                         .firstOrNull { element.hasValue(it) }
                         ?: error("原始消息包含尚不能发送的元素：${element.i("elementType")}")
                     val data = element.path(type)
-                    val path = Path.of(URI(media.read(row, element, data)))
+                    val path = media.read(media.locator(row, element, data))
                     when (type) {
                         "fileElement" -> QQNativeOutgoingPart.File(path, data.s("fileName"))
                         "pttElement" -> QQNativeOutgoingPart.Voice(path)

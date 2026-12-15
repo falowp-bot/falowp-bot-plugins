@@ -43,31 +43,26 @@ internal object DynamicParser {
     }
 
     /**
-     * 转发列表中的card是单独编码的JSON字符串
+     * Web转发列表只提供展示时间，保留原文，避免将相对时间推算成精确时间戳
      */
     fun reposts(data: JsonNode): DynamicRepostPage {
-        val more = when (data.path("has_more").asString("")) {
-            "true", "1" -> true
-            "false", "0" -> false
-            else -> throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
-        }
+        val more = data.path("has_more")
         val nodes = data.path("items")
-        if (!nodes.isArray && !nodes.isNull) throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
-        val items = nodes.toList().map { item ->
-            val desc = item.path("desc")
-            val user = desc.path("user_profile").path("info")
-            val author =
-                DynamicAuthor(desc.requiredText("uid"), user.path("uname").asString(""), user.path("face").asString(""))
-            val card = try {
-                Json.readJsonNode(item.requiredText("card"))
-            } catch (_: Exception) {
-                throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
-            }
-            val id = desc.path("dynamic_id_str").asString("").ifBlank { desc.requiredText("dynamic_id") }
-            DynamicRepost(id, author, card.path("item").path("content").asString(""), desc.path("timestamp").asLong(0))
-        }
         val offset = data.path("offset").asString("").takeIf { it.isNotBlank() }
-        return DynamicRepostPage(items, more, offset, data.requiredInt("total"))
+        if (!more.isBoolean || !nodes.isArray && !nodes.isNull || more.asBoolean() && offset == null) {
+            throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
+        }
+        val items = nodes.toList().map { item ->
+            val user = item.path("user")
+            val author = DynamicAuthor(
+                user.requiredText("mid"), user.path("name").asString(""), user.path("face").asString("")
+            )
+            DynamicRepost(
+                item.requiredText("id_str"), author, item.path("desc").path("text").asString(""),
+                item.path("pub_ts").asLong(0), item.path("pub_time").asString("")
+            )
+        }
+        return DynamicRepostPage(items, more.asBoolean(), offset, data.requiredInt("total"))
     }
 
     private fun content(node: JsonNode, type: String): DynamicContent {

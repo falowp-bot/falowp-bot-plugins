@@ -20,7 +20,7 @@ internal object RepeatContent {
             content.at.size > 20 || content.emoji.size > 20 || content.voice != null || content.video != null ||
             content.file.isNotEmpty() || content.share.isNotEmpty()
         ) return null
-        val images = content.image.map { it.toSummary() }
+        val images = content.image.map { it.contentKey() }
         val fields = buildList {
             addAll(listOf("message", content.message, content.at.size.toString()))
             content.at.mapTo(this) { it.id }
@@ -32,7 +32,7 @@ internal object RepeatContent {
         val message = SendMessage.builder()
             .at(content.at.map { it.id })
             .text(content.message)
-            .image(content.image.map { it.info })
+            .image(content.image)
             .emoji(content.emoji.map { EmojiSendMessage(it.id, it.type, it.display) })
             .build()
         return RepeatMessage(signature(fields), message)

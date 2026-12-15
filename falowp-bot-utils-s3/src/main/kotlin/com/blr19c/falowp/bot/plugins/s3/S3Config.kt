@@ -53,9 +53,9 @@ class S3Config(
      */
     val temporaryRetentionDays: Int? = null,
     /**
-     * 是否注册ImageUrl转URL方法
+     * 是否注册为默认媒体存储
      */
-    val registerImageUrl: Boolean = false,
+    val registerMediaStorage: Boolean = false,
 ) {
 
     init {
@@ -93,7 +93,7 @@ class S3Config(
                 presignDuration = Duration.ofSeconds(configProperty("bot.plugin.s3.presignExpiresSeconds") { "3600" }.toLong()),
                 temporaryPrefix = configProperty("bot.plugin.s3.temporaryPrefix") { "temporary/" },
                 temporaryRetentionDays = optional("temporaryRetentionDays")?.toInt(),
-                registerImageUrl = configProperty("bot.plugin.s3.registerImageUrl") { "false" }.toBooleanStrict(),
+                registerMediaStorage = configProperty("bot.plugin.s3.registerMediaStorage") { "false" }.toBooleanStrict(),
             )
         }
 

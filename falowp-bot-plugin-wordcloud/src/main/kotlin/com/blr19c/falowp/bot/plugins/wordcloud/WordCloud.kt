@@ -6,7 +6,6 @@ import com.blr19c.falowp.bot.plugins.wordcloud.service.*
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.api.*
-import com.blr19c.falowp.bot.system.expand.encodeToBase64String
 import com.blr19c.falowp.bot.system.listener.events.GreetingEvent
 import com.blr19c.falowp.bot.system.listener.hooks.ReceiveMessageHook
 import com.blr19c.falowp.bot.system.plugin.Plugin
@@ -17,6 +16,7 @@ import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.hook.beforeHook
 import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
 import com.blr19c.falowp.bot.system.pluginConfigListProperty
+import com.blr19c.falowp.bot.system.resource.toMediaResource
 import kotlinx.coroutines.*
 import java.time.LocalDate
 import java.util.UUID
@@ -140,16 +140,19 @@ class WordCloud : PluginLifecycle, Log, HelpProvider {
         }
         val words = countedWords.toMutableMap()
         withPluginHook(this, WordCloudSegmentHook(words)) {
-            pluginConfigListProperty("blockWords").forEach(words::remove)
+            pluginConfigListProperty("blockWords") { emptyList() }.forEach(words::remove)
         }
         val image = withContext(Dispatchers.Default) {
             val context = currentCoroutineContext()
-            WordCloudRenderer.render(words) { context.ensureActive() }?.encodeToBase64String()
+            WordCloudRenderer.render(words) { context.ensureActive() }?.toMediaResource()
         } ?: return false
         val target = BotTarget(session.adapter, session.bot, session.source)
         val bot = AdapterApplication.resolveBot(target, WordCloud::class)
         val title = if (limited) "$day 词云（消息较多，已截取部分内容统计）" else "$day 词云"
-        val message = SendMessage.builder(title).image(image).build()
+        val message = SendMessage {
+            text(title)
+            image(image)
+        }
         if (session.type == SourceTypeEnum.GROUP) {
             bot.sendGroup(message, sourceId = session.source)
         } else {

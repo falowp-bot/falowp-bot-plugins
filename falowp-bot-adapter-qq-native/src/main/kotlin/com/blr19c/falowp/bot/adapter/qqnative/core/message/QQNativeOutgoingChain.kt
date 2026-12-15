@@ -7,6 +7,7 @@ import tools.jackson.databind.JsonNode
  * 按发送顺序组织的原生消息元素链
  */
 data class QQNativeOutgoingChain(val parts: List<QQNativeOutgoingPart>) {
+    @Suppress("unused")
     constructor(vararg parts: QQNativeOutgoingPart) : this(parts.toList())
 }
 

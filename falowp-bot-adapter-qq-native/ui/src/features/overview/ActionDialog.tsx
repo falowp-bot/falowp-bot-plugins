@@ -1,10 +1,10 @@
 import {Button} from '@heroui/react'
 import {Check, CircleStop, ImagePlus, Play, Plus, ShieldCheck} from 'lucide-react'
-import {createContext, useContext, useState, type FormEvent} from 'react'
+import {createContext, useContext, useState, type SubmitEvent} from 'react'
 import {reason, request, RequestError, useResource} from '../../shared/api'
 import {OwnerVerification} from '../../shared/auth/OwnerVerification'
 import {IsOwner} from '../../shared/auth/auth'
-import {requiresTarget, type Capability} from '../../shared/capabilityCatalog'
+import {type Capability} from '../../shared/capabilityCatalog'
 import {ChoiceField} from '../../shared/ui/Controls'
 import {Form, FormActions, FieldError} from '../../shared/ui/Form'
 import {Loading} from '../../shared/ui/Page'
@@ -49,7 +49,7 @@ function TaskFields() {
     if (!data) return <Loading error={error}/>
     return <>
         <TaskPicker tools={tools} selected={selected} select={select}/>
-        {tool && requiresTarget(tool.id) && <label>会话目标<input required name="sourceId" placeholder="群号或好友 QQ 号"/><FieldError name="sourceId" message="请输入会话目标"/></label>}
+        {tool?.requiresTarget && <label>会话目标<input required name="sourceId" placeholder="群号或好友 QQ 号"/><FieldError name="sourceId" message="请输入会话目标"/></label>}
         <label>调度表达式<input name="cron" placeholder="0 30 8 * * *" required/>
             <FieldError name="cron" message="请输入调度表达式"/>
             <small>按服务端时区依次填写秒、分、时、日、月、星期。</small></label>
@@ -96,7 +96,7 @@ export function ActionDialog({action, accountId, close, done}: {
     const [image, setImage] = useState('')
     const [encoding, setEncoding] = useState(false)
     const {id, title, detail} = action
-    async function submit(event: FormEvent<HTMLFormElement>) {
+    async function submit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         if (busy || encoding) return
         const form = new FormData(event.currentTarget)

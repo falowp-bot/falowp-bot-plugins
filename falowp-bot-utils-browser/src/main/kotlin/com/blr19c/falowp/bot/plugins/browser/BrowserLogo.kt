@@ -38,6 +38,7 @@ class BrowserLogo private constructor(internal val resource: HtmlResource) {
     /**
      * 等比居中绘制到指定尺寸的透明画布，返回 PNG 字节
      */
+    @Suppress("unused")
     suspend fun render(width: Int, height: Int = width): ByteArray {
         val html = """
             <body style="margin:0">
@@ -129,6 +130,8 @@ class BrowserLogo private constructor(internal val resource: HtmlResource) {
          */
         private fun checkSvg(bytes: ByteArray) {
             val factory = SAXParserFactory.newDefaultNSInstance().apply {
+                //SAX 特性标识不会触发网络访问
+                @Suppress("HttpUrlsUsage")
                 setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
             }
             try {

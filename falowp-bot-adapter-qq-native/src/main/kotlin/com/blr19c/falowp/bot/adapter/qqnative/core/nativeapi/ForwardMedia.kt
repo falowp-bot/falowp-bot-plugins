@@ -7,8 +7,6 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.m
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.n
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.s
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.Wire.u
-import com.blr19c.falowp.bot.system.Log
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tools.jackson.databind.JsonNode
@@ -20,7 +18,7 @@ internal class EncodedPart(val elements: List<ByteArray>, val preview: String, v
 /**
  * 为合并转发准备媒体数据与上传凭据
  */
-internal class ForwardMedia(private val bridge: NativeBridge, private val media: NativeMedia, uin: String) : Log {
+internal class ForwardMedia(private val bridge: NativeBridge, private val media: NativeMedia, uin: String) {
     private val highway = Highway(bridge, uin)
     private fun business(kind: String) = when (kind) {
         "image" -> 1
@@ -181,39 +179,28 @@ internal class ForwardMedia(private val bridge: NativeBridge, private val media:
         )
     }
 
-    suspend fun resolve(peer: Peer, kind: String, info: ByteArray): JsonNode {
+    /**
+     * 只解析转发资源索引，正文和缩略图各自在使用时申请下载地址
+     */
+    fun describe(peer: Peer, kind: String, info: ByteArray): JsonNode {
         val entries = all(info, 1)
         val node = b(entries.firstOrNull() ?: byteArrayOf(), 1)
         check(node.isNotEmpty()) { "转发媒体缺少资源索引" }
-        suspend fun url(index: ByteArray): String {
-            val body = cat(head(peer, kind, 200), m(3, m(1, index), m(2, m(2, n(1, 0), n(2, 0)))))
-            val reply = b(bridge.oidb(command(kind, peer.chatType == 2), 200, body), 3)
-            val download = b(reply, 3)
-            check(s(download, 1).isNotEmpty()) { "QQ 未返回转发媒体地址" }
-            return "https://${s(download, 1)}${s(download, 2)}${s(reply, 1)}"
-        }
-
-        val uri = url(node)
-        val thumbnail = if (kind == "video") {
-            val cover = entries.drop(1).firstOrNull { u(it, 2) == 100uL || u(b(b(b(it, 1), 1), 5), 1) == 1uL }
-            if (cover == null) null else try {
-                url(b(cover, 1))
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                log()
-                    .warn("QQ 转发视频缩略图解析失败，保留视频正文：{}", error.javaClass.simpleName)
-                null
-            }
+        val cover = if (kind == "video") entries.drop(1).firstOrNull {
+            u(it, 2) == 100uL || u(b(b(b(it, 1), 1), 5), 1) == 1uL
         } else null
-        return j(
-            obj(
-                "kind" to kind,
-                "uri" to uri,
-                "thumbnail" to thumbnail,
-                "id" to s(node, 2),
-                "name" to s(b(node, 1), 4),
-                "size" to u(b(node, 1), 1).toString()
-            )
-        )
+        return j(obj(
+            "kind" to kind, "chatType" to peer.chatType, "peerUid" to peer.peerUid,
+            "index" to binary(node), "cover" to cover?.let { binary(b(it, 1)) },
+            "id" to s(node, 2), "name" to s(b(node, 1), 4), "size" to u(b(node, 1), 1).toString()
+        ))
+    }
+
+    suspend fun url(peer: Peer, kind: String, index: ByteArray): String {
+        val body = cat(head(peer, kind, 200), m(3, m(1, index), m(2, m(2, n(1, 0), n(2, 0)))))
+        val reply = b(bridge.oidb(command(kind, peer.chatType == 2), 200, body), 3)
+        val download = b(reply, 3)
+        check(s(download, 1).isNotEmpty()) { "QQ 未返回转发媒体地址" }
+        return "https://${s(download, 1)}${s(download, 2)}${s(reply, 1)}"
     }
 }

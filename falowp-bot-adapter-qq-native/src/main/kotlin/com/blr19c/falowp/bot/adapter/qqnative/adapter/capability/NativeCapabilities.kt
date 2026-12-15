@@ -71,7 +71,7 @@ internal object NativeCapabilities {
             else Json.readJsonNode(metadata.inputSchema),
             if (metadata.outputSchema.isBlank()) NativeCapabilitySchema.output(function.returnType)
             else Json.readJsonNode(metadata.outputSchema),
-            metadata.auth, metadata.readOnly, category = category
+            metadata.auth, metadata.readOnly, category = category, requiresTarget = true
         )
         return CapabilityRegister(info, { input ->
             val bot = resolveBotApi(QQNativeApplication::class)

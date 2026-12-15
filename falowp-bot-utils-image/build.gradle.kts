@@ -1,5 +1,5 @@
 dependencies {
-    implementation("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
+    api("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
     implementation("com.google.zxing:core:3.5.4")
     implementation("org.apache.commons:commons-compress:1.28.0") {
         exclude(group = "commons-codec", module = "commons-codec")

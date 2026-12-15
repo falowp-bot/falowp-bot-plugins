@@ -9,9 +9,9 @@ import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCards
 import com.blr19c.falowp.bot.plugins.bili.plugin.subscription.target
 import com.blr19c.falowp.bot.plugins.image.ImageUtils
 import com.blr19c.falowp.bot.system.api.*
-import com.blr19c.falowp.bot.system.expand.encodeToBase64String
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
 import com.blr19c.falowp.bot.system.plugin.message.*
+import com.blr19c.falowp.bot.system.resource.toMediaResource
 import kotlinx.coroutines.*
 
 /**
@@ -55,7 +55,7 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
             handle {
                 val qr = service.client.auth.createQrCode()
                 val image = withContext(Dispatchers.Default) {
-                    ImageUtils.qrCode(qr.url, 320).encodePng(compression = 1).encodeToBase64String()
+                    ImageUtils.qrCode(qr.url, 320).encodePng(compression = 1).toMediaResource()
                 }
                 sendReply(
                     SendMessage.builder().text("B站账号登录\n请使用哔哩哔哩APP扫码并确认,三分钟内有效").image(image)
@@ -85,13 +85,6 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
                 失败待处理：${service.store.count(true)}
                 """.trimIndent()
             )
-        }
-    },
-    message(Regex("^重试[bB]站推送$"), auth = ApiAuth.MANAGER) {
-        handle {
-            if (!service.config.subscriptionsEnabled) return@handle sendReply("当前未开启推送")
-            val count = service.store.retry(target())
-            sendReply("已安排重试 $count 条推送")
         }
     }
 ) + if (service.config.summaryEnabled) listOf(summary(service)) else emptyList()

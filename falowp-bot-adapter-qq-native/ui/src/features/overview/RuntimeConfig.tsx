@@ -1,6 +1,6 @@
 import {Button} from '@heroui/react'
 import {ChevronRight, LockKeyhole, RefreshCw, SlidersHorizontal} from 'lucide-react'
-import {useState, type FormEvent} from 'react'
+import {useState, type SubmitEvent} from 'react'
 import {reason, request, RequestError, useResource} from '../../shared/api'
 import {OwnerVerification} from '../../shared/auth/OwnerVerification'
 import {ChoiceField} from '../../shared/ui/Controls'
@@ -35,6 +35,7 @@ function display(raw: string) {
 function Edit({item, back, saved}: {item: Setting, back: () => void, saved: () => void}) {
     const raw = item.value!
     const string = raw.startsWith('"')
+    const autoRead = item.key === 'bot.adapter.qqNative.autoRead'
     const boolean = raw === 'true' || raw === 'false'
     const [draft, setDraft] = useState(() => string ? JSON.parse(raw) as string : display(raw))
     const [proposal, setProposal] = useState<string>()
@@ -58,7 +59,7 @@ function Edit({item, back, saved}: {item: Setting, back: () => void, saved: () =
             setError(cause instanceof SyntaxError ? '请输入有效的 JSON 值。' : (cause as Error).message)
         }
     }
-    async function submit(event: FormEvent<HTMLFormElement>) {
+    async function submit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         if (busy || conflict) return
         if (!reviewing) return compare()
@@ -71,7 +72,7 @@ function Edit({item, back, saved}: {item: Setting, back: () => void, saved: () =
             })
             saved()
         } catch (cause) {
-            if (cause instanceof RequestError && cause.status === 409) {
+            if (cause instanceof RequestError && cause.status === 409 && !cause.failureReason) {
                 setConflict(true)
                 setError('配置已被其他操作修改。请返回列表刷新后重新比对。')
             } else setError(cause instanceof RequestError && cause.status === 403 ? '请检查管理密码或配置权限。' : reason(cause))
@@ -97,7 +98,10 @@ function Edit({item, back, saved}: {item: Setting, back: () => void, saved: () =
                 {!conflict && <OwnerVerification/>}
             </> : <>
                 <div className="config-source"><small>当前生效值</small><pre>{display(raw)}</pre></div>
-                {boolean ? <ChoiceField label="新值" value={draft} change={setDraft} options={[
+                {autoRead ? <ChoiceField label="会话已读时机" value={draft} change={setDraft} options={[
+                    {value: boolean ? 'false' : 'ON_REPLY', label: '回复成功后已读'},
+                    {value: boolean ? 'true' : 'IMMEDIATE', label: '收到消息立即已读'},
+                ]}/> : boolean ? <ChoiceField label="新值" value={draft} change={setDraft} options={[
                     {value: 'true', label: '开启 · true'}, {value: 'false', label: '关闭 · false'},
                 ]}/> : <label>{string ? '新值（文本）' : '新值（JSON）'}
                     <textarea spellCheck={false} rows={string ? 2 : 5} value={draft} onChange={e => setDraft(e.target.value)}/>

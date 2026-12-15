@@ -1,7 +1,7 @@
 import {Button, Spinner} from '@heroui/react'
 import {ArrowDown, ArrowLeft, RefreshCw, Search, SendHorizontal, Ellipsis, AtSign, Smile, X} from 'lucide-react'
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
-import {clock, day, nameOf, type Directory, type Peer} from '../../shared/contacts'
+import {clock, day, keyOf, nameOf, type Directory, type Peer} from '../../shared/contacts'
 import {Avatar} from '../../shared/ui/Avatar'
 import {CopyButton} from '../../shared/ui/CopyButton'
 import {IconButton} from '../../shared/ui/IconButton'
@@ -11,6 +11,7 @@ import {AttachmentPreview, Picker, prepare, validate, type Attachment} from './C
 import {MessageBody} from './ChatMedia'
 import {MessageSearch} from './MessageSearch'
 import {useHistory, type Message} from './useHistory'
+import {useReadReceipt} from './useReadReceipt'
 
 export type Draft = {
     reply?: Message, mention?: Mention, text: string, attachments?: Attachment[], sending?: boolean, progress?: string, error?: string, receipt?: Message
@@ -23,7 +24,9 @@ type WindowProps = {
 }
 
 export function ChatWindow({active, peer, accountId, connected, draft, back, change, send, directory, pinned, pin, muted, mute}: WindowProps) {
-    const {items, error, more, older, olderError, loading, refresh} = useHistory(accountId, peer.kind, peer.id, active, draft.receipt)
+    const {items, error, more, older, olderError, loading, refresh, visibleId} = useHistory(
+        accountId, peer.kind, peer.id, active, directory.changes[keyOf(peer)], draft.receipt
+    )
     const group = peer.kind === 'groups'
     const view = useRef<HTMLDivElement>(null)
     const input = useRef<HTMLTextAreaElement>(null)
@@ -34,6 +37,9 @@ export function ChatWindow({active, peer, accountId, connected, draft, back, cha
     const anchor = useRef<{node: Element, top: number} | null>(null)
     const [menu, setMenu] = useState<Message | 'details' | 'mention' | 'emoji'>()
     const [note, setNote] = useState('')
+    const recent = directory.recent.data?.find(item => item.kind === peer.kind && item.id === peer.id)
+    const readable = active && connected && !error && (recent?.unread || !items?.at(-1)?.own)
+    useReadReceipt(view, accountId, peer, readable ? visibleId : undefined, directory.recent.refresh, setNote)
     useEffect(() => {
         if (!note) return
         const timer = setTimeout(() => setNote(''), 2200)
@@ -230,7 +236,10 @@ export function ChatWindow({active, peer, accountId, connected, draft, back, cha
                               add(prepare(event.clipboardData.files))
                           }}
                           onKeyDown={event => {
-                              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+                              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+                              // 部分输入法在确认候选词时先结束组合，再触发键码为 229 的回车
+                              //noinspection JSDeprecatedSymbols
+                              if (event.keyCode === 229) return
                               event.preventDefault()
                               if (!event.repeat) send()
                           }}/>

@@ -8,7 +8,7 @@ export type Schema = {
     items?: Schema, properties?: Record<string, Schema>, default?: unknown, enum?: unknown[]
 }
 export type Capability = {
-    id: string, name: string, category?: string, desc: string, readOnly: boolean, auth: string,
+    id: string, name: string, category?: string, desc: string, readOnly: boolean, auth: string, requiresTarget: boolean,
     inputSchema: Schema, outputSchema: Schema
 }
 
@@ -24,10 +24,6 @@ export const all = {key: '', name: '全部能力', icon: LayoutGrid}
 
 export function titleOf(tool: Capability) {
     return tool.name.replace(/^adapter-qq-native（本地 QQ \/ QQNT）：/, '')
-}
-
-export function requiresTarget(id: string) {
-    return id.startsWith('qqnative.') || id.startsWith('system.bot.') && id !== 'system.bot.list'
 }
 
 export function catalog(tools: Capability[]) {

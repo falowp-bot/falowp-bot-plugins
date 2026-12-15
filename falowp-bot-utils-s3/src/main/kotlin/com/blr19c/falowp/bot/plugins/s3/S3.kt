@@ -4,10 +4,9 @@ package com.blr19c.falowp.bot.plugins.s3
 
 import com.blr19c.falowp.bot.plugins.s3.capability.S3Capabilities
 import com.blr19c.falowp.bot.system.Log
-import com.blr19c.falowp.bot.system.expand.ImageUrl
-import com.blr19c.falowp.bot.system.expand.registerImageUrlToUrlFun
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 import com.blr19c.falowp.bot.system.plugin.PluginUtils
+import com.blr19c.falowp.bot.system.resource.MediaStorage
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,14 +20,7 @@ internal object S3 : S3Capabilities(), PluginLifecycle, Log {
     private val lock = Any()
     private val lifecycle = Mutex()
     private var client: S3Client? = null
-    private var imageUrlEnabled = false
-    private val imageUrlConverter: suspend (ImageUrl) -> String = { image ->
-        val storage = synchronized(lock) {
-            check(imageUrlEnabled) { "S3图片转换未启用" }
-            client ?: throw IllegalStateException("对象存储未启用")
-        }
-        storage.uploadTemporaryImage(image)
-    }
+    private var registration: AutoCloseable? = null
 
     init {
         runBlocking { configure() }
@@ -49,11 +41,10 @@ internal object S3 : S3Capabilities(), PluginLifecycle, Log {
                 }
                 currentCoroutineContext().ensureActive()
                 synchronized(lock) {
-                    if (config.registerImageUrl) {
-                        registerImageUrlToUrlFun(imageUrlConverter)
+                    if (config.registerMediaStorage) {
+                        registration = MediaStorage.register(newClient::uploadTemporaryResource)
                     }
                     client = newClient
-                    imageUrlEnabled = config.registerImageUrl
                 }
             } catch (ex: Exception) {
                 withContext(NonCancellable + Dispatchers.IO) {
@@ -91,7 +82,8 @@ internal object S3 : S3Capabilities(), PluginLifecycle, Log {
     override suspend fun onDisable() {
         lifecycle.withLock {
             val previous = synchronized(lock) {
-                imageUrlEnabled = false
+                registration?.close()
+                registration = null
                 client.also { client = null }
             }
             withContext(NonCancellable + Dispatchers.IO) { previous?.close() }

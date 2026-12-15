@@ -199,10 +199,9 @@ class VideoApi internal constructor(private val request: BiliRequestExecutor) {
         cid?.let(::requireId)
         (val bvid, val defaultCid = cid, val owner) = video
         val data = request.read(
-            "/x/web-interface/view/conclusion/get", parameters(
-                "bvid" to bvid, "cid" to (cid ?: defaultCid), "up_mid" to owner.mid,
-                "web_location" to "333.788"
-            ), signed = true
+            "/x/web-interface/view/conclusion/get",
+            parameters("bvid" to bvid, "cid" to (cid ?: defaultCid), "up_mid" to owner.mid),
+            signed = true, authenticated = true
         )
         val code = data.requiredInt("code")
         val result = data.path("model_result")

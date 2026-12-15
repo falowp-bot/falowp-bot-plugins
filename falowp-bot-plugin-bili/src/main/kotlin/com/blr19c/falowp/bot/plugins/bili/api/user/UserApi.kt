@@ -9,6 +9,8 @@ import com.blr19c.falowp.bot.plugins.bili.api.model.PageResult
  * 用户资料接口
  */
 class UserApi internal constructor(private val request: BiliRequestExecutor) {
+    private val videosGuard = BiliQueryGuard()
+
     /**
      * 空间播放、阅读和获赞统计
      */
@@ -74,15 +76,11 @@ class UserApi internal constructor(private val request: BiliRequestExecutor) {
     /**
      * 分页查询UP主的视频投稿
      */
-    suspend fun videos(options: UserVideoRequest): PageResult<UserVideo> {
-        val data = request.read(
-            "/x/space/wbi/arc/search",
-            options.parameters(),
-            signed = true, device = true
-        )
+    suspend fun videos(options: UserVideoRequest): PageResult<UserVideo> = videosGuard.query {
+        val data = request.read("/x/space/wbi/arc/search", options.parameters(), signed = true, device = true)
         val items = data.path("list").path("vlist")
         val total = data.path("page").requiredInt("count").toLong()
-        return PageResult(if (items.isNull) emptyList() else decodeResponse(items), options.page, total)
+        PageResult(if (items.isNull) emptyList() else decodeResponse(items), options.page, total)
     }
 }
 

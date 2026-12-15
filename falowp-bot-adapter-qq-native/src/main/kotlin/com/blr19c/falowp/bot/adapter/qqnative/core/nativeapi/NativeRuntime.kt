@@ -23,25 +23,31 @@ internal class NativeRuntime(
     onNotice: (QQNativeNotice) -> Unit,
     history: MessageHistory = MemoryMessageHistory(),
     private val inbox: NativeEventInbox = FileEventInbox(),
-    startImmediately: Boolean = true
+    startImmediately: Boolean = true,
+    needsNoticeDetails: (String) -> Boolean = { true }
 ) : AutoCloseable, Log {
-    private val bridge = NativeBridge(call)
+    val diagnostics = NativeRequests()
+    val changes = NativeChatChanges()
+    private val bridge = NativeBridge(call, diagnostics)
     private val contacts = NativeContacts(bridge)
-    private val sends = NativeSendRetry(account.s("id"))
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val readReceipts = NativeReadReceipts(bridge, scope, account) { diagnostics.restriction == null }
+    private val sends = NativeSendRetry(account.s("id"), delivered = readReceipts::replied)
     private val extensions = NativeExtensions(bridge, contacts, account, history, sends)
     private val media = NativeMedia(bridge, account.path("paths"))
     private val delivery = NativeDelivery(bridge, account, sends)
     private val messages = NativeMessages(bridge, account, contacts, media, delivery, history)
     private val events = NativeEvents(
         account, contacts, messages, history,
-        { onMessage(it.message()) }, { data -> data.notice()?.let(onNotice) })
+        { onMessage(it.message(messages.attachments)) },
+        { it.notice(messages.attachments)?.let(onNotice) },
+        needsNoticeDetails
+    )
 
     @Volatile
     private var closed = false
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val requests = NativeRequestQueue(scope)
     private val incoming = Channel<NativeEventInbox.Entry>(Channel.UNLIMITED)
-    private val readReceipts = NativeReadReceipts(bridge, scope)
     private val processing: Job
 
     init {
@@ -49,54 +55,8 @@ internal class NativeRuntime(
         processing = scope.launch(start = CoroutineStart.LAZY) {
             for (entry in incoming) {
                 val name = entry.event.s("name")
-                val args = entry.event.list("arguments")
                 try {
-                    val successful = when (name) {
-                        "onRecvMsg", "onMsgInfoListUpdate" -> args.firstOrNull()?.toList().orEmpty()
-                            .fold(true) { successful, row ->
-                                val received =
-                                    try {
-                                        events.receive(row, name == "onMsgInfoListUpdate")
-                                        true
-                                    } catch (error: Exception) {
-                                        if (error is CancellationException) throw error
-                                        log().error(
-                                            "QQNative-消息处理失败 账号={} 会话={} 消息={}，继续处理同批其他消息",
-                                            account.s("id"), row.s("peerUid"), row.s("msgId"), error
-                                        )
-                                        false
-                                    }
-                                successful && received
-                            }
-
-                        "onRecvSysMsg" -> {
-                            args.firstOrNull()?.let { data ->
-                                events.system(if (data.isArray) data.toList().map { it.asInt().toByte() }
-                                    .toByteArray() else data.binary())
-                            }
-                            true
-                        }
-
-                        "onGroupNotifiesUpdated" -> {
-                            args.getOrNull(1)?.forEach { events.request("groupRequest", it) }
-                            true
-                        }
-
-                        "onBuddyReqChange" -> {
-                            args.firstOrNull()?.list("buddyReqs")?.forEach { events.request("friendRequest", it) }
-                            true
-                        }
-
-                        else -> {
-                            events.callback(
-                                name,
-                                args,
-                                "callback/" + (entry.id ?: System.nanoTime().toString())
-                            )
-                            true
-                        }
-                    }
-                    if (successful) inbox.acknowledge(entry)
+                    if (process(entry, name)) inbox.acknowledge(entry)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     log().warn("QQ 原生事件解析失败：{}", name, error)
@@ -104,6 +64,49 @@ internal class NativeRuntime(
             }
         }
         if (startImmediately) start()
+    }
+
+    /**
+     * 整批回调处理成功后才能确认收件箱记录
+     */
+    private suspend fun process(entry: NativeEventInbox.Entry, name: String): Boolean {
+        val args = entry.event.list("arguments")
+        when (name) {
+            "onRecvMsg", "onMsgInfoListUpdate" -> {
+                val rows = args.firstOrNull()?.toList().orEmpty()
+                return receive(rows, name == "onMsgInfoListUpdate")
+            }
+
+            "onRecvSysMsg" -> args.firstOrNull()?.let { data ->
+                val bytes = if (data.isArray) data.toList().map { it.asInt().toByte() }.toByteArray() else data.binary()
+                events.system(bytes)
+            }
+
+            "onGroupNotifiesUpdated" -> args.getOrNull(1)?.forEach { events.request("groupRequest", it) }
+            "onBuddyReqChange" -> args.firstOrNull()?.list("buddyReqs")?.forEach { events.request("friendRequest", it) }
+            else -> events.callback(name, args, "callback/" + (entry.id ?: System.nanoTime().toString()))
+        }
+        return true
+    }
+
+    /**
+     * 单条消息解析失败时继续处理同批消息，保留原始回调供下次恢复
+     */
+    private suspend fun receive(rows: List<JsonNode>, updatesOnly: Boolean): Boolean {
+        var successful = true
+        for (row in rows) {
+            try {
+                events.receive(row, updatesOnly)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                successful = false
+                log().error(
+                    "QQNative-消息处理失败 账号={} 会话={} 消息={}",
+                    account.s("id"), row.s("peerUid"), row.s("msgId"), error
+                )
+            }
+        }
+        return successful
     }
 
     /**
@@ -133,7 +136,12 @@ internal class NativeRuntime(
                 "onMemberInfoChange"
             )
         ) inbox.append(event) else null
-        if (name == "onRecvMsg") readReceipts.receive(args.firstOrNull()?.toList().orEmpty())
+        if (name == "onRecvMsg" || name == "onMsgInfoListUpdate") {
+            val rows = args.firstOrNull()?.toList().orEmpty()
+            if (name == "onRecvMsg") rows.forEach(contacts::received)
+            changes.update(rows)
+            if (name == "onRecvMsg" && diagnostics.restriction == null) readReceipts.receive(rows)
+        }
         extensions.callbacks.event(event)
         //优先处理操作完成回调，避免被消息解码或媒体下载阻塞
         when (name) {
@@ -156,10 +164,13 @@ internal class NativeRuntime(
         val active = {
             check(!closed) { "QQ 会话已关闭" }
             checkActive()
+            if (diagnostics.restriction != null) throw AccountRestricted()
         }
         val operations = NativeAccount(contacts, messages, delivery, extensions, requests, active)
         val chats = NativeChats(bridge, contacts, account, media, requests, active)
-        return QQNativeAccount(account.s("id"), operations, operations, nickname, chats, operations::expand)
+        return QQNativeAccount(
+            account.s("id"), operations, operations, nickname, chats, diagnostics, changes, operations::expand
+        )
     }
 
     @Synchronized

@@ -4,8 +4,8 @@ import com.blr19c.falowp.bot.adapter.qq.expand.*
 import com.blr19c.falowp.bot.adapter.qq.expand.model.QQMediaType
 import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.json.safeString
-import kotlin.reflect.KClass
 import tools.jackson.databind.JsonNode
+import kotlin.reflect.KClass
 
 /**
  * 适配框架的单聊和群聊发送接口
@@ -94,8 +94,11 @@ class QQBotApi(receiveMessage: ReceiveMessage, originalClass: KClass<*>) : BotAp
         require(target.isNotBlank()) { "QQ 消息目标不能为空" }
         require(!forward) { "QQ 官方接口不支持合并转发" }
         val parts = chains.flatMap { it.messageList }
-        require(parts.all { it is TextSendMessage || it is ImageSendMessage || it is VideoSendMessage || it is VoiceSendMessage }) {
-            "QQ 适配器支持文本、图片、视频和语音；不支持的消息元素不会被静默丢弃"
+        for (part in parts) {
+            require(part is TextSendMessage || part is ImageSendMessage || part is VideoSendMessage ||
+                    part is VoiceSendMessage || part is FileSendMessage || part is QQMarkdownMessage) {
+                "QQ 官方接口不支持消息类型 ${part.javaClass.simpleName}"
+            }
         }
         targetPath(target, type)
         sendParts(parts, target, type, reference)
@@ -111,7 +114,11 @@ class QQBotApi(receiveMessage: ReceiveMessage, originalClass: KClass<*>) : BotAp
                 text.append(part.content)
             } else {
                 flushText(text, target, type, reference)
-                sendAttachment(part, target, type, reference)
+                if (part is QQMarkdownMessage) {
+                    sendMarkdown(part.content, target, type, part.keyboard, reference, part.forceVerifyImageResource)
+                } else {
+                    sendAttachment(part, target, type, reference)
+                }
             }
         }
         flushText(text, target, type, reference)
@@ -125,12 +132,21 @@ class QQBotApi(receiveMessage: ReceiveMessage, originalClass: KClass<*>) : BotAp
     }
 
     private suspend fun sendAttachment(part: SendMessage, target: String, type: SourceTypeEnum, reference: Boolean) {
-        val [fileType, url] = when (part) {
-            is ImageSendMessage -> QQMediaType.IMAGE to part.image.toUrl()
-            is VideoSendMessage -> QQMediaType.VIDEO to part.video.toString()
-            is VoiceSendMessage -> QQMediaType.VOICE to part.voice.toString()
+        val [fileType, resource] = when (part) {
+            is ImageSendMessage -> QQMediaType.IMAGE to part.image
+            is VideoSendMessage -> QQMediaType.VIDEO to part.video
+            is VoiceSendMessage -> QQMediaType.VOICE to part.voice
+            is FileSendMessage -> QQMediaType.FILE to part.resource
             else -> error("不支持的 QQ 消息")
         }
-        sendMedia(url, fileType, target, type, reference = reference)
+        val url = resource.urlOrNull()
+        val name = (part as? FileSendMessage)?.name
+        if (url != null) {
+            val fields = if (name == null) mapOf("url" to url) else mapOf("url" to url, "file_name" to name)
+            sendMedia(uploadMediaPayload(fields, fileType, target, type), reference = reference)
+        } else {
+            val path = resource.toFile().toPath()
+            sendMedia(path, fileType, target, type, reference = reference, fileName = name ?: path.fileName.toString())
+        }
     }
 }

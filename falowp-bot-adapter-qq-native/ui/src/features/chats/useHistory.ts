@@ -21,8 +21,9 @@ function merge(previous: Message[], incoming: Message[]) {
 /**
  * 组件按账号、会话类型和号码重新挂载，切换时停止上一会话的请求
  */
-export function useHistory(accountId: string, kind: Kind, id: string, active: boolean, receipt?: Message) {
+export function useHistory(accountId: string, kind: Kind, id: string, active: boolean, version?: string, receipt?: Message) {
     const [items, setItems] = useState<Message[]>()
+    const [latest, setLatest] = useState<{id: string, version?: string}>()
     const [error, setError] = useState('')
     const [olderError, setOlderError] = useState('')
     const [more, setMore] = useState(false)
@@ -35,21 +36,23 @@ export function useHistory(accountId: string, kind: Kind, id: string, active: bo
     useEffect(() => () => controller.abort(), [controller])
 
     useEffect(() => {
+        setLatest(undefined)
         if (!active) return
         if (receipt && !lastPage.current.some(item => item.id === receipt.id)) {
             setItems(current => merge(current ?? [], [receipt]))
         }
-        const poll = new AbortController()
-        let timer: number
+        const currentRequest = new AbortController()
         async function load() {
             try {
-                const page = await request<Message[]>('api/chats/messages', {kind, id}, poll.signal, accountId)
-                if (poll.signal.aborted) return
+                const page = await request<Message[]>('api/chats/messages', {kind, id}, currentRequest.signal, accountId)
+                if (currentRequest.signal.aborted) return
                 // 后台停留过久时两次快照可能不相交，重新从最新一页向前翻，避免拼接出缺失的记录
                 const ids = new Set(page.map(item => item.id))
                 const gap = lastPage.current.length > 0 && !lastPage.current.some(item => ids.has(item.id))
                 if (gap) exhausted.current = false
                 lastPage.current = page
+                const last = page.at(-1)
+                setLatest(last ? {id: last.id, version} : undefined)
                 setItems(current => {
                     const previous = current ?? []
                     const start = previous.findIndex(item => ids.has(item.id))
@@ -60,23 +63,19 @@ export function useHistory(accountId: string, kind: Kind, id: string, active: bo
                 setMore(!exhausted.current && page.length === 30)
                 setError('')
             } catch (cause) {
-                if (!poll.signal.aborted) setError(reason(cause))
-            } finally {
-                if (!poll.signal.aborted && !document.hidden) timer = window.setTimeout(load, 4000)
+                if (!currentRequest.signal.aborted) setError(reason(cause))
             }
         }
         function visibility() {
-            clearTimeout(timer)
             if (!document.hidden) refresh()
         }
         document.addEventListener('visibilitychange', visibility)
-        void load()
+        if (!document.hidden) void load()
         return () => {
             document.removeEventListener('visibilitychange', visibility)
-            clearTimeout(timer)
-            poll.abort()
+            currentRequest.abort()
         }
-    }, [accountId, kind, id, active, revision, receipt, refresh])
+    }, [accountId, kind, id, active, revision, version, receipt, refresh])
 
     async function older(beforeInsert: () => void, until?: number) {
         const before = items?.[0]?.id
@@ -105,5 +104,6 @@ export function useHistory(accountId: string, kind: Kind, id: string, active: bo
             setLoading(false)
         }
     }
-    return {items, error, refresh, older, olderError, more, loading}
+    const visibleId = latest && latest.version === version && latest.id === items?.at(-1)?.id ? latest.id : undefined
+    return {items, error, refresh, older, olderError, more, loading, visibleId}
 }

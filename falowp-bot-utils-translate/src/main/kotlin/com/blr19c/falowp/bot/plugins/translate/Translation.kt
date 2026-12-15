@@ -72,7 +72,6 @@ data class TranslationFailure(val sourceId: String, val kind: TranslationFailure
  * 翻译异常
  * 保留失败类型和来源记录供调用方处理
  */
-@Suppress("CanBeParameter")
 class TranslationException(
     val kind: TranslationFailureKind,
     val failures: List<TranslationFailure> = emptyList(),

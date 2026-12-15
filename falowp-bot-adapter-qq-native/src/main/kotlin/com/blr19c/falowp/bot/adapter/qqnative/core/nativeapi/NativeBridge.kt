@@ -13,9 +13,15 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * 封装 Kotlin 与 Electron 的唯一调用边界，无损传递原生数据
  */
-internal class NativeBridge(private val call: WorkerCall) {
-    suspend fun invoke(service: String, method: String, vararg args: Any?): JsonNode =
-        call("native", mapOf("service" to service, "method" to method, "arguments" to args.toList()))
+internal class NativeBridge(private val call: WorkerCall, private val requests: NativeRequests? = null) {
+    /**
+     * 业务调用按服务与方法聚合，不向诊断记录传递参数
+     */
+    suspend fun invoke(service: String, method: String, vararg args: Any?): JsonNode {
+        val input = mapOf("service" to service, "method" to method, "arguments" to args.toList())
+        if (requests == null) return call("native", input)
+        return requests.execute(service, method) { call("native", input) }
+    }
 
     suspend fun msg(method: String, vararg args: Any?) = invoke("msg", method, *args)
     suspend fun packet(command: String, payload: ByteArray): ByteArray = withTimeout(30_000.milliseconds) {

@@ -84,5 +84,10 @@ data class DynamicRepostPage(
 
 /**
  * 转发动态
+ *
+ * @param publishedAt 发布时间戳，平台只提供展示时间时为0
+ * @param publishTime 平台返回的展示时间
  */
-data class DynamicRepost(val id: String, val author: DynamicAuthor, val text: String, val publishedAt: Long)
+data class DynamicRepost(
+    val id: String, val author: DynamicAuthor, val text: String, val publishedAt: Long, val publishTime: String = ""
+)

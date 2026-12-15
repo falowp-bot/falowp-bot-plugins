@@ -67,7 +67,7 @@ internal class ForwardFiles(private val bridge: NativeBridge, private val accoun
      * 按转发记录中的文件凭据换取下载地址
      */
     @Suppress("HttpUrlsUsage") // 私聊文件服务返回 HTTP 端口
-    suspend fun resolve(file: JsonNode): JsonNode {
+    suspend fun resolve(file: JsonNode): String {
         val group = file.s("group")
         val url = if (group.isNotBlank() && group != "0") {
             val result = checked(
@@ -115,15 +115,7 @@ internal class ForwardFiles(private val bridge: NativeBridge, private val accoun
             check(host.matches(Regex("[A-Za-z0-9.-]+")) && port in 1..65535 && path.startsWith("/")) { "QQ 未返回私聊文件下载地址" }
             "http://$host:$port$path${if (location.rawQuery == null) "?" else "&"}isthumb=0"
         }
-        return j(
-            obj(
-                "kind" to "file",
-                "uri" to url,
-                "id" to file.s("id"),
-                "name" to file.s("name"),
-                "size" to file.l("size")
-            )
-        )
+        return url
     }
 
     suspend fun encode(part: QQNativeOutgoingPart.File, peer: Peer): EncodedPart {

@@ -4,8 +4,8 @@ bot:
       - "com.blr19c.falowp.bot.plugins"
   plugin:
     wordcloud:
-      # 只统计收到的用户消息，不记录机器人发言
-      blockWords: |
+      # 不参与词云统计的词语
+      blockWords: []
       # 待写入队列上限，队列满时丢弃新记录并输出告警
       queueCapacity: 2000
       # 保留天数，包含今天；旧版表不自动清理

@@ -9,6 +9,7 @@ import com.blr19c.falowp.bot.adapter.qqnative.ui.capability.ConsoleCapabilities
 import com.blr19c.falowp.bot.adapter.qqnative.ui.capability.ConsoleConfig
 import com.blr19c.falowp.bot.adapter.qqnative.ui.http.jsonBody
 import com.blr19c.falowp.bot.adapter.qqnative.ui.http.text
+import com.blr19c.falowp.bot.system.web.respondCapability
 import io.ktor.http.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -53,12 +54,13 @@ internal fun Route.capabilityRoutes(sessions: ConsoleSessions, login: ConsoleLog
             }
             if (!sessions.valid(this)) throw SecurityException()
             val input = invocation.path("input")
-            if (invocation.path("id").asString() == "system.config.update") {
-                val expected = invocation.get("expected")
-                if (expected != null) ConsoleCapabilities.checkConfigAccess(sessions, this)
-                val result = config.update(action, input, expected)
-                if (result == null) respond(HttpStatusCode.Conflict) else respond(result)
-            } else respond(action.run(input))
+            respondCapability {
+                if (invocation.path("id").asString() == "system.config.update") {
+                    val expected = invocation.get("expected")
+                    if (expected != null) ConsoleCapabilities.checkConfigAccess(sessions, this)
+                    config.update(action, input, expected) ?: return@consoleRequest respond(HttpStatusCode.Conflict)
+                } else action.run(input)
+            }
         }
     }
 }

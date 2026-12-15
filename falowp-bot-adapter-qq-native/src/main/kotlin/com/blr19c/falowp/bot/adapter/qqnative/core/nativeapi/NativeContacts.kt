@@ -4,8 +4,6 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tools.jackson.databind.JsonNode
-import tools.jackson.databind.node.ObjectNode
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -14,21 +12,20 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class NativeContacts(private val bridge: NativeBridge) {
     private val groups = linkedSetOf<String>()
     private val groupLock = Mutex()
+    private val friendLock = Mutex()
+    private var categories = emptyList<JsonNode>()
+    private var expires = 0L
     private val ready = CompletableDeferred<Unit>()
     private val identities = linkedMapOf<String, String>()
     private val uins = linkedMapOf<String, String>()
 
-    private data class Member(val role: Int, val expires: Long)
-
-    private val members = linkedMapOf<String, Member>()
-    private val memberProfiles = linkedMapOf<String, JsonNode>()
-    private val pending = ConcurrentHashMap<String, CompletableDeferred<Int>>()
+    private val profiles = NativeProfiles(bridge)
 
     @Synchronized
     fun remember(uin: String, uid: String) {
         if (uin.isEmpty() || uin == "0" || uid.isEmpty()) return
-        identities[uin] = uid
-        uins[uid] = uin
+        identities.put(uin, uid)?.takeIf { it != uid }?.let { uins.remove(it) }
+        uins.put(uid, uin)?.takeIf { it != uin }?.let { identities.remove(it) }
         if (identities.size > 8192) {
             val first = identities.keys.first()
             uins.remove(identities.remove(first))
@@ -39,11 +36,7 @@ internal class NativeContacts(private val bridge: NativeBridge) {
         if (!id.startsWith("u_")) return id
         synchronized(this) { uins[id] }?.let { return it }
         val result = runCatching {
-            bridge.invoke(
-                "group",
-                "getUinByUids",
-                listOf(id)
-            )
+            bridge.invoke("group", "getUinByUids", listOf(id))
         }.onFailure { if (it is CancellationException) throw it }.getOrNull()
         val uin = result?.path("uins")?.mapEntries()?.firstOrNull { it.first == id }?.second?.asString().orEmpty()
         remember(uin, id)
@@ -86,70 +79,64 @@ internal class NativeContacts(private val bridge: NativeBridge) {
     suspend fun isFriend(id: String, fresh: Boolean = true): Boolean {
         val uid =
             runCatching { uid(id) }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return false
-        val result = bridge.invoke("buddy", "getBuddyListV2", "0", fresh, 0)
-        check(result.path("data").isArray) { "NTQQ 好友列表读取失败" }
-        return result.list("data").any { row -> row.list("buddyUids").any { it.asString() == uid } }
+        return friends(fresh).any { row -> row.list("buddyUids").any { it.asString() == uid } }
     }
 
-    @Synchronized
+    /**
+     * 复用刚读取的好友分组，显式刷新仍直接查询原生服务
+     */
+    suspend fun friends(fresh: Boolean): List<JsonNode> = friendLock.withLock {
+        if (!fresh && System.currentTimeMillis() < expires) return@withLock categories
+        val result = bridge.invoke("buddy", "getBuddyListV2", "0", fresh, 0)
+        check(result.path("data").isArray) { "NTQQ 好友列表读取失败" }
+        categories = result.list("data")
+        expires = System.currentTimeMillis() + 15_000
+        categories
+    }
+
+    /**
+     * 列表已携带的 QQ 号和昵称可直接用于后续消息和通知
+     */
+    fun friend(uid: String, core: JsonNode) {
+        remember(core.s("uin"), uid)
+        profiles.friend(uid, core.s("remark").ifBlank { core.s("nick") })
+    }
+
+    fun received(row: JsonNode) {
+        remember(row.s("senderUin"), row.s("senderUid"))
+        if (row.i("chatType") == 1) remember(row.s("peerUin"), row.s("peerUid"))
+        profiles.received(row)
+    }
+
     fun memberUpdate(group: String, rows: JsonNode) {
         for ([uid, member] in rows.mapEntries()) {
             remember(member.s("uin"), uid)
-            val profileKey = "$group/$uid"
-            val old = memberProfiles[profileKey]
-            val merged = if (old?.isObject == true) old.deepCopy() as ObjectNode else mapper.createObjectNode()
-            member.properties().forEach { [name, value] ->
-                if (!value.isNull && (!value.isString || value.asString()
-                        .isNotBlank() || name == "cardName")
-                ) merged.set(name, value)
-            }
-            memberProfiles.remove(profileKey)
-            memberProfiles[profileKey] = merged
-            if (memberProfiles.size > 4096) memberProfiles.remove(memberProfiles.keys.first())
-            val key = "$group/$uid"
-            val role = if (member.path("isDelete").asBoolean(false)) 0 else merged.i("role")
-            members.remove(key)
-            members[key] = Member(role, System.currentTimeMillis() + 60_000)
-            if (members.size > 4096) members.remove(members.keys.first())
-            pending[key]?.complete(role)
+            profiles.update(group, uid, member)
         }
     }
 
-    suspend fun profile(id: String, group: String? = null, hint: String = ""): JsonNode {
-        if (id.isBlank() || id == "0") return j(obj("id" to "0", "nickname" to hint, "role" to 0))
+    /**
+     * 保留事件已知的昵称，资料补全失败时不阻止消息分发
+     */
+    suspend fun profile(id: String, group: String?, hint: String): JsonNode {
         var name = hint
         var role = 0
-        try {
-            val uid = uid(id)
-            if (group != null) {
-                role = role(group, uid)
-                val cached = synchronized(this) { memberProfiles["$group/$uid"] }
-                name = cached?.s("cardName").orEmpty().ifBlank { cached?.s("nick").orEmpty() }.ifBlank { name }
+        if (id.isNotBlank() && id != "0" && (group != null || name.isBlank())) {
+            try {
+                val uid = uid(id)
+                if (group != null) role = profiles.role(group, uid)
+                name = profiles.nickname(uid, group, hint)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
             }
-            if (group == null || name.isBlank()) {
-                val profiles = bridge.invoke("profile", "getCoreAndBaseInfo", "nodeStore", listOf(uid))
-                val core = profiles.mapEntries().firstOrNull { it.first == uid }?.second?.path("coreInfo")
-                name = core?.s("remark").orEmpty().ifBlank { core?.s("nick").orEmpty() }.ifBlank { name }
-            }
-        } catch (error: Exception) {
-            if (error is CancellationException) throw error
         }
         return j(obj("id" to id, "nickname" to name.ifBlank { id }, "role" to role))
     }
 
-    suspend fun role(group: String, uid: String): Int {
-        val key = "$group/$uid"
-        synchronized(this) { members[key]?.takeIf { it.expires > System.currentTimeMillis() } }?.let { return it.role }
-        val completion = CompletableDeferred<Int>()
-        val previous = pending.putIfAbsent(key, completion)
-        if (previous != null) return withTimeoutOrNull(1000.milliseconds) { previous.await() } ?: 0
-        try {
-            return withTimeoutOrNull(1000.milliseconds) {
-                val reply = bridge.invoke("group", "getMemberInfo", group, listOf(uid), false)
-                if (reply.i("result") != 0) 0 else completion.await()
-            } ?: 0
-        } finally {
-            pending.remove(key, completion)
-        }
+    suspend fun role(group: String, uid: String): Int = try {
+        profiles.role(group, uid)
+    } catch (_: AccountRestricted) {
+        //无法确认管理员权限时按普通成员处理
+        0
     }
 }

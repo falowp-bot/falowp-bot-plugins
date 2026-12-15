@@ -4,7 +4,7 @@ import com.blr19c.falowp.bot.plugins.image.ImageUtils
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.SendMessage
 import com.blr19c.falowp.bot.system.api.SendMessageChain
-import com.blr19c.falowp.bot.system.expand.encodeToBase64String
+import com.blr19c.falowp.bot.system.resource.toMediaResource
 import kotlinx.coroutines.*
 import java.awt.image.BufferedImage
 
@@ -16,19 +16,22 @@ internal class BiliRenderer(
     private val picture: suspend (String) -> ByteArray
 ) : Log {
     suspend fun message(card: BiliCard): SendMessageChain {
-        if (!imageEnabled) return SendMessage.builder(card.text()).build()
+        if (!imageEnabled) return SendMessage { text(card.text()) }
         return try {
             val image = withContext(Dispatchers.Default) {
                 val pictures = card.pictures.filter { it.isNotBlank() }.distinct().take(3)
                     .map { async { load(it) } }.awaitAll().filterNotNull()
-                BiliCardCanvas(card, pictures).render().encodeToBase64String()
+                BiliCardCanvas(card, pictures).render().toMediaResource()
             }
-            SendMessage.builder().image(image).text(card.url).build()
+            SendMessage {
+                image(image)
+                text(card.url)
+            }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
             log().warn("B站卡片生成失败，使用文字消息", ex)
-            SendMessage.builder(card.text()).build()
+            SendMessage { text(card.text()) }
         }
     }
 

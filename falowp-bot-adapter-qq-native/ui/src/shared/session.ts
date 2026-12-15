@@ -13,6 +13,7 @@ export const phases = {
 export type Session = {
     phase: keyof typeof phases
     message: string
+    restricted: boolean
     qr?: string
     accountId?: string
     nickname?: string

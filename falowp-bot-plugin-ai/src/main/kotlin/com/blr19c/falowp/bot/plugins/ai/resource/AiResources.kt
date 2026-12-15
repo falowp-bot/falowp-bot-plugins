@@ -23,27 +23,12 @@ internal object AiResources {
         AiRuntime.configure()
         (val image, val voice, val video, val file, val text = message) = message.content
         val sources = buildList {
-            image.forEachIndexed { index, (val info) ->
-                add(
-                    AiResourceSource(
-                        "image",
-                        "图片${index + 1}",
-                        info
-                    )
-                )
+            image.forEachIndexed { index, resource ->
+                add(AiResourceSource("image", "图片${index + 1}", resource))
             }
-            voice?.let { (val src) -> add(AiResourceSource("voice", "语音", src.toString())) }
-            video?.let { (val src, val size) -> add(AiResourceSource("video", "视频", src.toString(), size)) }
-            file.forEach { (val name, val src, val size) ->
-                add(
-                    AiResourceSource(
-                        "file",
-                        name,
-                        src.toString(),
-                        size
-                    )
-                )
-            }
+            voice?.let { add(AiResourceSource("voice", "语音", it.resource)) }
+            video?.let { add(AiResourceSource("video", "视频", it.resource)) }
+            file.forEach { (val name, val resource) -> add(AiResourceSource("file", name, resource)) }
         }
         val maxBytes = AiConfig.resourceMaxBytes()
         val lifetime = AiConfig.resourceCacheMillis()

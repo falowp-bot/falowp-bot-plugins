@@ -7,7 +7,7 @@ import com.blr19c.falowp.bot.plugins.bili.plugin.subscription.target
 import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
 
 /**
- * 订阅按真实消息会话隔离,能力输入不允许指定任意推送目标
+ * 订阅按已校验的会话隔离,能力输入不允许指定任意推送目标
  */
 internal fun BiliCapabilities.subscriptions(runtime: BiliRuntime) {
     val subscriptions = SubscriptionOperations(runtime)
@@ -22,7 +22,7 @@ internal fun BiliCapabilities.subscriptions(runtime: BiliRuntime) {
 internal data class SubscriptionInfo(val uid: String, val name: String, val dynamic: Boolean, val live: Boolean)
 
 internal class SubscriptionOperations(private val runtime: BiliRuntime) {
-    private suspend fun CapabilityContext.destination() = resolveMessageBotApi(BiliPlugin::class).target()
+    private suspend fun CapabilityContext.destination() = resolveConversationBotApi(BiliPlugin::class).target()
 
     suspend fun list(context: CapabilityContext): List<SubscriptionInfo> {
         val selected = context.destination()

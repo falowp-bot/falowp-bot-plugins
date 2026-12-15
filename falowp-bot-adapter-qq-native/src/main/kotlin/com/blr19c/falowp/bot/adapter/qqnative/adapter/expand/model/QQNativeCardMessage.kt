@@ -20,6 +20,7 @@ class QQNativeCardMessage(json: JsonNode) : SendMessage {
     /**
      * 会话列表显示的卡片提示文本，接口未返回时为空
      */
+    @Suppress("unused")
     val prompt: String? = json.get("prompt")?.asString()
 
     /**

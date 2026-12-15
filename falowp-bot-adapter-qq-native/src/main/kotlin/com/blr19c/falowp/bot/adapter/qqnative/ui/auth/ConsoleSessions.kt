@@ -159,7 +159,9 @@ internal class ConsoleSessions {
     fun terminate(call: ApplicationCall, id: String?) {
         if (access(call)?.role != ConsoleRole.OWNER) throw SecurityException()
         val current = token(call)
-        sessions.entries.removeIf { it.key != current && (id == null || it.value.id == id) }
+        sessions.entries.removeIf { (val key, val session = value) ->
+            key != current && (id == null || session.id == id)
+        }
     }
 
     @Synchronized

@@ -63,16 +63,14 @@ class QQNativeBotApi(message: ReceiveMessage, originalClass: KClass<*>) : BotApi
         val sender = account
         val messages = sender.messages
         val replyTo = if (reference) receiveMessage.adapter.data as? QQNativeMessage else null
-        OutboundMedia().use { media ->
-            val outgoing =
-                chains.map { chain -> QQNativeOutgoingChain(chain.messageList.map { media.encode(it) }) }.toTypedArray()
-            for (target in targets) {
-                if (forward) {
-                    messages.send(target, *outgoing, replyTo = replyTo, forward = true)
-                } else {
-                    for (chain in outgoing) {
-                        messages.send(target, chain, replyTo = replyTo)
-                    }
+        val outgoing =
+            chains.map { chain -> QQNativeOutgoingChain(chain.messageList.map { OutboundMedia.encode(it) }) }.toTypedArray()
+        for (target in targets) {
+            if (forward) {
+                messages.send(target, *outgoing, replyTo = replyTo, forward = true)
+            } else {
+                for (chain in outgoing) {
+                    messages.send(target, chain, replyTo = replyTo)
                 }
             }
         }

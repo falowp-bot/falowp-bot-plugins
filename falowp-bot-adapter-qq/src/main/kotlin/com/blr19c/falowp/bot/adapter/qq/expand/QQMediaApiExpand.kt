@@ -151,6 +151,7 @@ suspend fun QQBotApi.sendMedia(
  * @param reply 回复模式，默认沿用当前消息或事件
  * @return 平台原始 JSON 响应
  */
+@Suppress("unused")
 suspend fun QQBotApi.sendMedia(
     data: ByteArray,
     fileName: String,

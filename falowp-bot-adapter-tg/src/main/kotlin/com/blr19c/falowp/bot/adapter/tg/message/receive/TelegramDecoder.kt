@@ -4,7 +4,7 @@ import com.blr19c.falowp.bot.adapter.tg.api.*
 import com.blr19c.falowp.bot.adapter.tg.database.TelegramStore
 import com.blr19c.falowp.bot.adapter.tg.runtime.TelegramMedia
 import com.blr19c.falowp.bot.system.api.*
-import com.blr19c.falowp.bot.system.expand.ImageUrl
+import com.blr19c.falowp.bot.system.resource.MediaResource
 import com.blr19c.falowp.bot.system.systemConfigListProperty
 import tools.jackson.databind.JsonNode
 import java.util.concurrent.ConcurrentHashMap
@@ -28,16 +28,17 @@ internal class TelegramDecoder(
         val reply = raw.get("reply_to_message")?.takeUnless { quoted }
         if (reply?.path("from")?.path("id")?.asLong() == me.id) mentions += me.user()
         val photo = raw.path("photo").maxByOrNull { it.path("width").asLong() * it.path("height").asLong() }
-        val image = photo?.let { media.file(it) }?.let { ImageUrl(it.toString()) }
+        val image = photo?.let { media.file(it, TelegramMediaType.PHOTO) }
         val voice = raw.get("voice")?.let { node ->
-            media.file(node)?.let { ReceiveMessage.Voice(node.path("file_id").asString(), it) }
+            media.file(node, TelegramMediaType.VOICE)?.let { ReceiveMessage.Voice(node.path("file_id").asString(), it) }
         }
         val content = ReceiveMessage.Content.empty().copy(
             message = text,
             at = mentions.distinctBy { it.id },
             image = listOfNotNull(image),
             voice = voice,
-            video = (raw.get("video") ?: raw.get("video_note"))?.let { video(it) },
+            video = raw.get("video")?.let { video(it, TelegramMediaType.VIDEO) }
+                ?: raw.get("video_note")?.let { video(it, TelegramMediaType.VIDEO_NOTE) },
             file = listOfNotNull(attachment(raw)),
             reference = { reply?.let { decode(TelegramMessage(it), true) } }
         )
@@ -102,8 +103,8 @@ internal class TelegramDecoder(
         val chat = message.raw.get("sender_chat")?.decode<TelegramChat>()
         val sender = message.sender
         if (chat != null || sender == null) {
-            val source = chat ?: message.chat
-            return ReceiveMessage.User.empty().copy(id = source.id.toString(), nickname = source.title.orEmpty())
+            (val id, val title) = chat ?: message.chat
+            return ReceiveMessage.User.empty().copy(id = id.toString(), nickname = title.orEmpty())
         }
         if (quoted || sender.bot) return sender.user()
         return actor(sender, message.chat)
@@ -143,21 +144,30 @@ internal class TelegramDecoder(
         ordinary.remove(chatId to userId)
     }
 
-    private suspend fun video(node: JsonNode): ReceiveMessage.Video? {
-        val uri = media.file(node) ?: return null
-        val thumbnail = node.get("thumbnail")?.let { media.file(it) }?.let { ImageUrl(it.toString()) }
+    private fun video(node: JsonNode, type: TelegramMediaType): ReceiveMessage.Video? {
+        val resource = media.file(node, type) ?: return null
+        val thumbnail = node.get("thumbnail")?.let { media.file(it) }
         return ReceiveMessage.Video(
-            node.path("file_id").asString(), thumbnail ?: ImageUrl.empty(), uri, node.path("file_size").asLong(0)
+            node.path("file_id").asString(), thumbnail ?: MediaResource.empty(), resource, node.path("file_size").asLong(0)
         )
     }
 
-    private suspend fun attachment(raw: JsonNode): ReceiveMessage.File? {
-        val type = listOf("animation", "document", "audio", "sticker").firstOrNull { raw.has(it) } ?: return null
-        val node = raw.path(type)
-        val uri = media.file(node) ?: return null
+    /**
+     * 动画可能同时带有 document，优先保留原始媒体类型和可复用的文件标识
+     */
+    private fun attachment(raw: JsonNode): ReceiveMessage.File? {
+        val type = when {
+            raw.hasNonNull("animation") -> TelegramMediaType.ANIMATION
+            raw.hasNonNull("audio") -> TelegramMediaType.AUDIO
+            raw.hasNonNull("sticker") -> TelegramMediaType.STICKER
+            raw.hasNonNull("document") -> TelegramMediaType.DOCUMENT
+            else -> return null
+        }
+        val node = raw.path(type.field)
+        val resource = media.file(node, type) ?: return null
         return ReceiveMessage.File(
-            node.path("file_id").asString(), node.path("mime_type").asString(type),
-            node.path("file_name").asString(uri.path.substringAfterLast('/')), uri, node.path("file_size").asLong(0)
+            node.path("file_id").asString(), node.path("mime_type").asString(type.field),
+            resource.metadata.name ?: type.field, resource, node.path("file_size").asLong(0)
         )
     }
 }

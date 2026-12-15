@@ -40,7 +40,7 @@ class UserSync : PluginLifecycle, Log, HelpProvider {
             identity,
             conversation,
             message.sender.nickname.take(256),
-            message.sender.avatar.info.takeIf(::validAvatarUrl),
+            message.sender.avatar.urlOrNull()?.takeIf(::validAvatarUrl),
             message.sender.auth,
             Instant.now()
         )

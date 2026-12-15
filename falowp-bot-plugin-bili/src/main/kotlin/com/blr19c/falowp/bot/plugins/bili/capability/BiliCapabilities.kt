@@ -1,12 +1,16 @@
 package com.blr19c.falowp.bot.plugins.bili.capability
 
 import com.blr19c.falowp.bot.plugins.bili.api.auth.GuestRequest
+import com.blr19c.falowp.bot.plugins.bili.api.client.BiliApiException
+import com.blr19c.falowp.bot.plugins.bili.api.client.BiliErrorKind
 import com.blr19c.falowp.bot.plugins.bili.api.submission.SubmissionRequest
 import com.blr19c.falowp.bot.plugins.bili.api.video.VideoId
 import com.blr19c.falowp.bot.plugins.bili.plugin.BiliPlugin
 import com.blr19c.falowp.bot.plugins.bili.plugin.BiliRuntime
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
+import com.blr19c.falowp.bot.system.capability.core.CapabilityException
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailure.Reason
 import com.blr19c.falowp.bot.system.capability.core.CapabilityIdentity
 import com.blr19c.falowp.bot.system.capability.core.CapabilityInfo
 import com.blr19c.falowp.bot.system.capability.core.CapabilityRegister
@@ -39,8 +43,12 @@ internal fun biliCapabilities(runtime: BiliRuntime): List<CapabilityRegister> {
 internal class BiliCapabilities {
     val entries = mutableListOf<CapabilityRegister>()
 
-    fun read(id: String, name: String, method: KFunction<*>, desc: String = "") =
-        register(id, name, method, desc, ApiAuth.ORDINARY_MEMBER, true)
+    /**
+     * 公开查询默认隔离登录态，只有明确允许的查询才可在超级管理员调用时使用账号
+     */
+    fun read(
+        id: String, name: String, method: KFunction<*>, desc: String = "", allowAdminSession: Boolean = false
+    ) = register(id, name, method, desc, ApiAuth.ORDINARY_MEMBER, true, allowAdminSession)
 
     fun account(id: String, name: String, method: KFunction<*>, desc: String = "") =
         register(id, name, method, desc, ApiAuth.ADMINISTRATOR, true)
@@ -52,7 +60,8 @@ internal class BiliCapabilities {
         register(id, name, method, "仅操作当前会话", ApiAuth.MANAGER, false)
 
     private fun register(
-        id: String, name: String, method: KFunction<*>, desc: String, auth: ApiAuth, readOnly: Boolean
+        id: String, name: String, method: KFunction<*>, desc: String, auth: ApiAuth, readOnly: Boolean,
+        allowAdminSession: Boolean = false
     ) {
         val parameters = method.valueParameters
         val context = parameters.singleOrNull { it.type.classifier == CapabilityContext::class }
@@ -64,7 +73,8 @@ internal class BiliCapabilities {
         val info = CapabilityInfo(
             "bili.$id", "B站$name", desc,
             options?.let { BiliSchema.input(it.type) } ?: BiliSchema.parameters(inputs),
-            BiliSchema.output(method.returnType), auth, readOnly, category = "哔哩哔哩"
+            BiliSchema.output(method.returnType), auth, readOnly, category = "哔哩哔哩",
+            requiresTarget = context != null
         )
         entries.add(CapabilityRegister(info, { input ->
             val arguments = mutableMapOf<KParameter, Any?>()
@@ -73,18 +83,38 @@ internal class BiliCapabilities {
                 val value = if (parameter == options) input else input.path(requireNotNull(parameter.name))
                 if (!value.isMissingNode) arguments[parameter] = decode(parameter, value)
             }
+            val guest = readOnly && info.auth == ApiAuth.ORDINARY_MEMBER &&
+                    !(allowAdminSession && this.auth == ApiAuth.ADMINISTRATOR)
             val result = try {
-                if (readOnly && auth == ApiAuth.ORDINARY_MEMBER) {
-                    withContext(GuestRequest()) { method.callSuspendBy(arguments) }
-                } else method.callSuspendBy(arguments)
+                if (guest) withContext(GuestRequest()) { method.callSuspendBy(arguments) }
+                else method.callSuspendBy(arguments)
             } catch (ex: InvocationTargetException) {
-                throw ex.targetException
+                throw ex.targetException.asCapabilityError()
+            } catch (ex: BiliApiException) {
+                throw ex.asCapabilityError()
             }
             if (result == null || result == Unit) Json.readJsonNode("null")
             else Json.readJsonNode(Json.toJsonString(result))
         }, BiliPlugin::class, { (val botApi, val message, val identity) ->
             context == null || botApi != null || message != null || identity.type == CapabilityIdentity.Type.SERVICE
         }))
+    }
+
+    private fun Throwable.asCapabilityError(): Throwable {
+        if (this !is BiliApiException) return this
+        val reason = when (kind) {
+            BiliErrorKind.AUTHENTICATION -> Reason.AUTHENTICATION
+            BiliErrorKind.FORBIDDEN -> Reason.FORBIDDEN
+            BiliErrorKind.RISK_CONTROL -> Reason.RISK_CONTROL
+            BiliErrorKind.RATE_LIMIT -> Reason.RATE_LIMIT
+            BiliErrorKind.NOT_FOUND -> Reason.NOT_FOUND
+            BiliErrorKind.INVALID_RESPONSE -> Reason.INVALID_RESPONSE
+            BiliErrorKind.BUSINESS -> Reason.BUSINESS
+            BiliErrorKind.NETWORK -> Reason.NETWORK
+            BiliErrorKind.TIMEOUT -> Reason.SERVICE_TIMEOUT
+            BiliErrorKind.SERVER -> Reason.UNAVAILABLE
+        }
+        return CapabilityException(reason, (code ?: status)?.toLong())
     }
 
     private fun decode(parameter: KParameter, value: JsonNode): Any? {

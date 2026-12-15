@@ -105,7 +105,7 @@ function ComponentRow({item}: {item: Component}) {
     ].filter(Boolean).join(' · ')
     return <details>
         <summary>
-            <span className="module-icon"><Icon/></span>
+            <span className="module-icon" data-kind={item.kind}><Icon/></span>
             <span className="module-name"><strong>{item.name || item.id.split('.').pop()}</strong>
                 <small>{[label, item.tag].filter(Boolean).join(' · ')}</small>
             </span>

@@ -6,7 +6,13 @@ import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
+import com.blr19c.falowp.bot.system.capability.core.CapabilityException
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailure.Reason
+import com.blr19c.falowp.bot.system.web.serviceFailure
 import software.amazon.awssdk.core.async.AsyncRequestBody
+import software.amazon.awssdk.core.exception.ApiCallTimeoutException
+import software.amazon.awssdk.core.exception.SdkClientException
+import software.amazon.awssdk.services.s3.model.S3Exception
 import java.time.Duration
 import java.util.Base64
 import java.util.UUID
@@ -19,6 +25,19 @@ internal abstract class S3Capabilities {
     private val S3Client.prefix get() = temporaryPrefix + "capability/"
 
     private val objectId = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+
+    /**
+     * 仅在能力入口转换SDK异常,保留对象存储工具自身的异常约定
+     */
+    private suspend fun <T> storage(block: suspend S3Client.() -> T): T = try {
+        block.invoke(S3.client())
+    } catch (ex: S3Exception) {
+        throw CapabilityException(serviceFailure(ex.statusCode()))
+    } catch (_: ApiCallTimeoutException) {
+        throw CapabilityException(Reason.SERVICE_TIMEOUT)
+    } catch (_: SdkClientException) {
+        throw CapabilityException(Reason.UNAVAILABLE)
+    }
 
     private fun S3Client.objectKey(id: String): String {
         require(objectId.matches(id)) { "临时对象编号无效" }
@@ -37,23 +56,22 @@ internal abstract class S3Capabilities {
         val bytes = Base64.getDecoder().decode(base64)
         require(bytes.size in 1..limit) { "临时对象过大或为空" }
         val id = UUID.randomUUID().toString()
-        val storage = S3.client()
-        storage.putObject(storage.objectKey(id), AsyncRequestBody.fromBytes(bytes))
+        storage { putObject(objectKey(id), AsyncRequestBody.fromBytes(bytes)) }
         return id
     }
 
     @Capability(id = "s3.exists", name = "查询临时对象是否存在", auth = ApiAuth.ADMINISTRATOR, readOnly = true)
     suspend fun exists(@CapabilityParam("s3.upload返回的对象编号") id: String): Boolean =
-        S3.client().run { exists(objectKey(id)) }
+        storage { exists(objectKey(id)) }
 
     @Capability(id = "s3.metadata", name = "查询临时对象信息", auth = ApiAuth.ADMINISTRATOR, readOnly = true)
-    suspend fun metadata(id: String): TemporaryObject = S3.client().run {
+    suspend fun metadata(id: String): TemporaryObject = storage {
         val head = metadata(objectKey(id))
         TemporaryObject(id, head.contentLength(), head.contentType(), head.lastModified()?.toString())
     }
 
     @Capability(id = "s3.list", name = "分页查询能力上传的临时对象", auth = ApiAuth.ADMINISTRATOR, readOnly = true)
-    suspend fun listTemporary(cursor: String? = null, limit: Int = 20): TemporaryPage = S3.client().run {
+    suspend fun listTemporary(cursor: String? = null, limit: Int = 20): TemporaryPage = storage {
         require(limit in 1..100)
         val page = listObjects(prefix, cursor, limit)
         val items = page.contents().mapNotNull {
@@ -69,10 +87,10 @@ internal abstract class S3Capabilities {
         id = "s3.downloadUrl", name = "签发临时下载地址", desc = "仅用于能力上传的对象,链接在有效期内可直接访问",
         auth = ApiAuth.ADMINISTRATOR
     )
-    suspend fun downloadUrl(id: String, seconds: Long = 300): String = S3.client().run {
+    suspend fun downloadUrl(id: String, seconds: Long = 300): String = storage {
         require(seconds in 1..900) { "链接有效期为1到900秒" }
         val key = objectKey(id)
-        require(exists(key)) { "临时对象不存在" }
+        if (!exists(key)) throw CapabilityException(Reason.NOT_FOUND)
         presignedGetUrl(key, minOf(Duration.ofSeconds(seconds), defaultPresignDuration))
     }
 }

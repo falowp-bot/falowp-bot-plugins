@@ -17,10 +17,11 @@ import kotlin.time.Duration.Companion.seconds
  * 按平台配置上传文件分片，完成确认后交由调用方合并
  */
 internal class QQChunkUploader(private val client: QQClient) {
-    suspend fun upload(path: Path, target: String, type: Int): String = withContext(Dispatchers.IO) {
+    suspend fun upload(path: Path, target: String, type: Int, fileName: String): String = withContext(Dispatchers.IO) {
+        require(fileName.isNotBlank() && fileName.none { it.isISOControl() || it in "/\\" }) { "无效的文件名" }
         val size = Files.size(path)
         require(size in 1..200L * 1024 * 1024) { "文件大小必须在 1 字节至 200 MiB 之间" }
-        val prepared = client.request("$target/upload_prepare", metadata(path, size, type))
+        val prepared = client.request("$target/upload_prepare", metadata(path, size, type, fileName))
         val id = prepared.path("upload_id").safeString()
         check(id.isNotBlank()) { "预上传响应缺少 upload_id" }
         val parts = readParts(prepared, size)
@@ -36,7 +37,7 @@ internal class QQChunkUploader(private val client: QQClient) {
         id
     }
 
-    private fun metadata(path: Path, size: Long, type: Int): Map<String, Any> {
+    private fun metadata(path: Path, size: Long, type: Int, fileName: String): Map<String, Any> {
         val md5 = MessageDigest.getInstance("MD5")
         val sha1 = MessageDigest.getInstance("SHA-1")
         val prefix = MessageDigest.getInstance("MD5")
@@ -55,7 +56,7 @@ internal class QQChunkUploader(private val client: QQClient) {
         }
         check(total == size) { "上传期间文件大小发生变化" }
         return mapOf(
-            "file_type" to type, "file_size" to size.toString(), "file_name" to path.fileName.toString(),
+            "file_type" to type, "file_size" to size.toString(), "file_name" to fileName,
             "md5" to hex(md5.digest()), "sha1" to hex(sha1.digest()), "md5_10m" to hex(prefix.digest())
         )
     }

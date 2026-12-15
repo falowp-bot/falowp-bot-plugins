@@ -1,10 +1,9 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeConversation
-import com.blr19c.falowp.bot.adapter.qqnative.core.message.*
-import com.blr19c.falowp.bot.adapter.qqnative.core.history.MessageHistory
 import com.blr19c.falowp.bot.adapter.qqnative.core.history.MemoryMessageHistory
-import kotlinx.coroutines.CancellationException
+import com.blr19c.falowp.bot.adapter.qqnative.core.history.MessageHistory
+import com.blr19c.falowp.bot.adapter.qqnative.core.message.*
 import tools.jackson.databind.JsonNode
 
 /**
@@ -20,6 +19,7 @@ internal class NativeMessages(
 ) {
     private val forwardMedia = ForwardMedia(bridge, media, account.s("id"))
     private val forwardFiles = ForwardFiles(bridge, account)
+    val attachments = NativeAttachments(media, forwardMedia, forwardFiles, NativeGroupFiles(bridge))
     private val originals = OriginalMessages(media, contacts)
     private val references = NativeReferences(bridge, history, account.s("id"))
     private val upload = ForwardUpload(
@@ -44,20 +44,16 @@ internal class NativeMessages(
             when {
                 e.hasValue("packetFile") -> {
                     val file = e.path("packetFile")
-                    parts.add(
-                        try {
-                            forwardFiles.resolve(file)
-                        } catch (error: Exception) {
-                            if (error is CancellationException) throw error
-                            j(obj("kind" to "unavailable", "mediaKind" to "file", "id" to file.s("id")))
-                        }
-                    )
+                    parts.add(j(obj(
+                        "kind" to "file", "id" to file.s("id"), "name" to file.s("name"),
+                        "size" to file.l("size"), "packetFile" to file
+                    )))
                 }
 
                 e.hasValue("packetMedia") -> {
                     val packet = e.path("packetMedia")
                     parts.add(
-                        forwardMedia.resolve(
+                        forwardMedia.describe(
                             Peer(row.i("chatType"), row.s("peerUid")),
                             packet.s("kind"),
                             packet.path("info").binary()
@@ -165,24 +161,12 @@ internal class NativeMessages(
                         "file" to "fileElement"
                     ).firstOrNull { e.hasValue(it.second) } ?: continue
                     val data = e.path(element)
-                    parts.add(
-                        try {
-                            val uri = media.read(row, e, data)
-                            j(
-                                obj(
-                                    "kind" to kind,
-                                    "uri" to uri,
-                                    "id" to data.s("fileUuid").ifEmpty { e.s("elementId") },
-                                    "name" to data.s("fileName"),
-                                    "size" to data.s("fileSize"),
-                                    "thumbnail" to if (kind == "video") media.videoThumbnail(data, uri) else null
-                                )
-                            )
-                        } catch (error: Exception) {
-                            if (error is CancellationException) throw error
-                            j(obj("kind" to "unavailable", "mediaKind" to kind, "id" to e.s("elementId")))
-                        }
-                    )
+                    parts.add(j(obj(
+                        "kind" to kind, "locator" to media.locator(row, e, data),
+                        "id" to data.s("fileUuid").ifEmpty { e.s("elementId") },
+                        "name" to data.s("fileName"), "size" to data.s("fileSize"),
+                        "md5" to data.s("md5HexStr").ifBlank { data.s("videoMd5") }
+                    )))
                 }
             }
         }
@@ -196,11 +180,11 @@ internal class NativeMessages(
                 "peerUid" to row.s("peerUid"),
                 "sender" to sender,
                 "nickname" to row.s("sendMemberName").ifEmpty { row.s("sendNickName").ifEmpty { sender } },
-                "role" to if (group) row.i("roleType").takeIf { it != 0 } ?: contacts.role(
-                    target,
-                    row.s("senderUid")
-                ) else 0,
-                "parts" to parts))
+                "role" to if (group) row.i("roleType").takeIf { it != 0 }
+                    ?: contacts.role(target, row.s("senderUid")) else 0,
+                "parts" to parts
+            )
+        )
     }
 
     private suspend fun element(part: QQNativeOutgoingPart): JsonNode = when (part) {

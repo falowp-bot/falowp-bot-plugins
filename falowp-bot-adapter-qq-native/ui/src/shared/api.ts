@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useState} from 'react'
 
 export class RequestError extends Error {
-    constructor(readonly status: number) {
-        super(({
+    constructor(readonly status: number, detail?: string, readonly failureReason?: string) {
+        super(detail ?? ({
             400: '参数不正确，请检查输入的内容。',
             401: '管理密码不正确，请重试。',
             413: '附件超过大小限制。',
@@ -39,6 +39,12 @@ export async function fetchConsole(path: string, body?: unknown, signal?: AbortS
     if (res.status === 401 && path !== 'api/login' && !signal?.aborted) {
         window.dispatchEvent(new Event('session-expired'))
     }
+    if (!res.ok && path === 'api/invoke' && res.headers.get('Content-Type')?.startsWith('application/json')) {
+        const failure = await res.json().catch(() => null)
+        if (typeof failure?.error === 'string' && typeof failure.reason === 'string') {
+            throw new RequestError(res.status, failure.error, failure.reason)
+        }
+    }
     if (!res.ok) throw new RequestError(res.status)
     return res
 }
@@ -53,7 +59,7 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
 /**
  * 切换页面、账号或手动刷新时取消未完成的请求
  */
-export function useResource<T>(path: string, interval?: number, accountId?: string, keepOnError = false) {
+export function useResource<T>(path: string, interval?: number, accountId?: string, keepOnError = false, version?: string) {
     const [data, setData] = useState<T>()
     const [updated, setUpdated] = useState<Date>()
     const [error, setError] = useState('')
@@ -89,6 +95,6 @@ export function useResource<T>(path: string, interval?: number, accountId?: stri
             controller.abort()
             clearTimeout(timer)
         }
-    }, [path, interval, accountId, revision, keepOnError])
+    }, [path, interval, accountId, revision, keepOnError, version])
     return {data, updated, error, busy, refresh}
 }

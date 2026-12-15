@@ -40,7 +40,11 @@ enum class TelegramMediaType(internal val method: String, @get:JsonValue interna
     AUDIO("sendAudio", "audio"),
     DOCUMENT("sendDocument", "document"),
     ANIMATION("sendAnimation", "animation"),
-    VIDEO_NOTE("sendVideoNote", "video_note")
+    STICKER("sendSticker", "sticker"),
+    VIDEO_NOTE("sendVideoNote", "video_note");
+
+    internal val supportsCaption: Boolean
+        get() = this != VIDEO_NOTE && this != STICKER
 }
 
 /**

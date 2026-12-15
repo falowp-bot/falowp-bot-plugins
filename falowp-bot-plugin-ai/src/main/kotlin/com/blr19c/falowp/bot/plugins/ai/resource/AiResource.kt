@@ -1,6 +1,8 @@
 package com.blr19c.falowp.bot.plugins.ai.resource
 
-internal data class AiResourceSource(val type: String, val name: String, val value: String, val size: Long = 0)
+import com.blr19c.falowp.bot.system.resource.MediaResource
+
+internal data class AiResourceSource(val type: String, val name: String, val resource: MediaResource)
 
 internal class ResourceRejected(message: String) : IllegalStateException(message)
 

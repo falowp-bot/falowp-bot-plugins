@@ -2,7 +2,6 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
-import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
 import tools.jackson.databind.JsonNode
@@ -19,16 +18,13 @@ internal class NativeSession(
     private val onStatus: (QQNativeStatus) -> Unit,
     private val onReady: (JsonNode) -> Unit,
     private val beforeOnline: suspend () -> Unit = {},
-    private val requireScan: Boolean = false
+    private val requireScan: Boolean = false,
+    private val devices: NativeDeviceStore = NativeDeviceStore.current
 ) : AutoCloseable, Log {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val version = host.s("version")
-    private val appid = nativeAppId(version, host.s("arch"))
     private val accountPath = host.path("paths").s("accountPath")
-    private val deviceRecord = NativeStorage.current.record(
-        "falowp-device.json", Path.of(host.s("home"), "falowp-device.json")
-    )
-    private lateinit var device: JsonNode
+    private lateinit var device: NativeDevice
+    private lateinit var guid: String
 
     @Volatile
     private var account: JsonNode? = null
@@ -46,7 +42,10 @@ internal class NativeSession(
     }
 
     fun start() = launch {
-        withContext(Dispatchers.IO) { Files.createDirectories(Path.of(accountPath)) }
+        device = withContext(Dispatchers.IO) {
+            Files.createDirectories(Path.of(accountPath))
+            devices.prepare(host)
+        }
         bridge.invoke(
             "engine",
             "initWithDeskTopConfig",
@@ -54,9 +53,9 @@ internal class NativeSession(
                 "base_path_prefix" to "",
                 "platform_type" to 5,
                 "app_type" to 4,
-                "app_version" to version,
-                "os_version" to host.s("release"),
-                "qua" to "V1_LNX_NQ_${version.replace('-', '_')}_GW_B",
+                "app_version" to device.version,
+                "os_version" to device.release,
+                "qua" to "V1_LNX_NQ_${device.version.replace('-', '_')}_GW_B",
                 "use_xlog" to false,
                 "global_path_config" to obj("desktopGlobalPath" to accountPath),
                 "thumb_config" to obj("maxSide" to 324, "minSide" to 48, "longLimit" to 6, "density" to 2)
@@ -64,39 +63,23 @@ internal class NativeSession(
             listener()
         )
         val nativeGuid = bridge.invoke("login", "getMachineGuid").asString("")
-        check(nativeGuid.isNotBlank()) { "NTQQ 未提供设备标识" }
-        val saved = withContext(Dispatchers.IO) { deviceRecord.read() }
-        device =
-            if (saved != null) mapper.readTree(saved).also {
-                check(
-                    it.i("version") == 1 && it.s("hostname").isNotBlank() && it.s("guid").isNotBlank()
-                ) { "设备记录不完整" }
-            } else {
-                j(
-                    obj(
-                        "version" to 1,
-                        "hostname" to host.s("hostname"),
-                        "guid" to nativeGuid,
-                        "lastAccount" to null
-                    )
-                ).also { save(it) }
-            }
+        currentCoroutineContext().ensureActive()
+        guid = devices.attach(device, nativeGuid)
+        if (!scope.isActive) {
+            devices.detach(device)
+            return@launch
+        }
         log().info(
-            "QQNative 设备记录：{}，原生 GUID 与已保存 GUID 一致={}，宿主名称一致={}",
-            if (saved != null) "复用" else "首次创建",
-            nativeGuid == device.s("guid"),
-            host.s("hostname") == device.s("hostname")
+            "QQNative 设备记录：{}，原生GUID一致={}，宿主名称一致={}，内核版本一致={}",
+            if (device.savedGuid.isBlank()) "首次创建" else "复用",
+            device.matchesGuid(nativeGuid), device.hostNameAtStart == device.hostname, device.hostRelease == device.release
         )
         bridge.invoke(
             "login",
             "initConfig",
-            obj(
-                "machineId" to "",
-                "appid" to appid,
-                "platVer" to host.s("release"),
+            device.clientConfig() + obj(
                 "commonPath" to accountPath,
-                "clientVer" to version,
-                "hostName" to device.s("hostname"),
+                "hostName" to device.hostname,
                 "externalVersion" to false
             )
         )
@@ -110,24 +93,34 @@ internal class NativeSession(
         if (requireScan) requestQr(reason = "短时间内多次被强制下线，请扫码确认登录") else restore()
     }
 
-    private fun save(value: JsonNode) {
-        deviceRecord.write(mapper.writeValueAsBytes(value))
-    }
-
+    /**
+     * 取码调用和图片回调分别可能超时。收到图片后改由过期回调或兜底计时器触发下一次取码
+     */
+    @Synchronized
     private fun requestQr(delayMs: Long = 0, reason: String = "等待手机确认登录") {
         qr?.cancel()
-        if (account == null) qr = launch {
+        if (account != null) return
+        qr = launch {
             delay(delayMs.milliseconds)
-            while (account == null) {
+            while (true) {
+                val context = currentCoroutineContext()
+                synchronized(this@NativeSession) {
+                    context.ensureActive()
+                    if (account != null) return@launch
+                    onStatus(QQNativeStatus(QQNativeSessionPhase.WAITING_QR, "正在刷新二维码"))
+                }
                 try {
-                    log().info("QQNative 显示登录二维码：{}", reason)
-                    bridge.invoke("login", "getQRCodePicture")
-                    return@launch
+                    log().info("QQNative 请求登录二维码：{}", reason)
+                    withTimeoutOrNull(15_000.milliseconds) {
+                        bridge.invoke("login", "getQRCodePicture")
+                        awaitCancellation()
+                    }
+                    log().warn("QQNative 未收到二维码，稍后重试")
                 } catch (error: Exception) {
                     currentCoroutineContext().ensureActive()
                     log().warn("QQNative 二维码获取失败，稍后重试：{}", error.javaClass.simpleName)
-                    delay(5000.milliseconds)
                 }
+                delay(5000.milliseconds)
             }
         }
     }
@@ -137,7 +130,7 @@ internal class NativeSession(
         try {
             val list = bridge.invoke("login", "getLoginList")
             val rows = list.list("LocalLoginInfoList").ifEmpty { list.list("localLoginInfoList") }
-            val last = device.s("lastAccount")
+            val last = device.lastAccount
             val row = if (last.isNotBlank()) rows.firstOrNull { it.s("uin") == last } else rows.singleOrNull()
             log().info(
                 "QQNative 登录恢复：列表结果={}，账号记录数={}，目标记录存在={}，允许快速登录={}",
@@ -163,6 +156,7 @@ internal class NativeSession(
         requestQr(reason = "自动登录不可用，详见前面的登录恢复诊断")
     }
 
+    @Synchronized
     fun event(event: JsonNode) {
         val data = event.list("arguments").firstOrNull() ?: j(null)
         when (event.s("name")) {
@@ -171,6 +165,7 @@ internal class NativeSession(
                 ?.let {
                     val message = if (requireScan) "多次被强制下线，已暂停自动登录。请扫码重新登录。"
                     else "请用手机 QQ 扫码并确认登录"
+                    requestQr(90_000, "二维码长时间未收到登录结果")
                     onStatus(QQNativeStatus(QQNativeSessionPhase.SCAN, message, it))
                 }
 
@@ -207,15 +202,10 @@ internal class NativeSession(
 
     private suspend fun open(user: JsonNode) {
         onStatus(QQNativeStatus(QQNativeSessionPhase.CONNECTING, "认证成功，正在建立消息会话"))
-        val guid = device.s("guid").replace(Regex("^(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})$"), "$1-$2-$3-$4-$5")
-        val config = obj(
+        val config = device.clientConfig() + obj(
             "selfUin" to user.s("uin"),
             "selfUid" to user.s("uid"),
-            "appid" to appid,
-            "clientVer" to version,
             "platform" to 5,
-            "platVer" to host.s("release"),
-            "machineId" to "",
             "a2" to "",
             "d2" to "",
             "d2Key" to "",
@@ -223,12 +213,12 @@ internal class NativeSession(
             "defaultFileDownloadPath" to System.getProperty("java.io.tmpdir"),
             "deviceInfo" to obj(
                 "guid" to guid,
-                "buildVer" to version,
+                "buildVer" to device.version,
                 "localId" to 2052,
-                "devName" to device.s("hostname"),
+                "devName" to device.hostname,
                 "devType" to "Linux",
                 "vendorName" to "",
-                "osVer" to host.s("release"),
+                "osVer" to device.release,
                 "vendorOsName" to "Linux",
                 "setMute" to false,
                 "vendorType" to 0
@@ -244,7 +234,7 @@ internal class NativeSession(
                 "sdkVersion" to "",
                 "userId" to "",
                 "appVersion" to "",
-                "osVersion" to "",
+                "osVersion" to device.release,
                 "bundleId" to "",
                 "serverUrl" to "",
                 "fixedAfterHitKeys" to emptyList<String>()
@@ -304,12 +294,12 @@ internal class NativeSession(
                 break
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
+                //受限时保留消息连接和管理台入口，等待所有者确认恢复
+                if (error is AccountRestricted) break
                 log().warn("QQNative 联系人初始化失败，稍后重试：{}", error.javaClass.simpleName)
                 delay(5000.milliseconds)
             }
         }
-        device = j(mapper.convertValue(device, Map::class.java) + obj("lastAccount" to user.s("uin")))
-        save(device)
         val online = QQNativeStatus(
             QQNativeSessionPhase.ONLINE, "QQ ${user.s("uin")} 已上线",
             accountId = user.s("uin"), nickname = user.s("nickName").ifEmpty { user.s("nick") })
@@ -317,6 +307,7 @@ internal class NativeSession(
         withTimeout(20_000.milliseconds) {
             while (connectionState() != MSF_CONNECTED) delay(1000.milliseconds)
         }
+        devices.rememberAccount(device, user.s("uin"))
         onStatus(online)
         val profile = runCatching {
             withTimeout(3000.milliseconds) {
@@ -372,6 +363,7 @@ internal class NativeSession(
 
     override fun close() {
         scope.cancel()
+        if (::device.isInitialized) devices.detach(device)
     }
 }
 

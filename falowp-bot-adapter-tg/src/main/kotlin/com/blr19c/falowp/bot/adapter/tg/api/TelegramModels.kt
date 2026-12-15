@@ -1,5 +1,9 @@
 package com.blr19c.falowp.bot.adapter.tg.api
 
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailure
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailure.Reason
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailureSource
+import com.blr19c.falowp.bot.system.web.serviceFailure
 import com.fasterxml.jackson.annotation.JsonProperty
 import tools.jackson.databind.JsonNode
 
@@ -33,6 +37,22 @@ class TelegramMessage(val raw: JsonNode) {
     val text: String = raw.get("text")?.asString() ?: raw.path("caption").asString("")
     val threadId: Long? = raw.path("message_thread_id").takeIf { it.isIntegralNumber }?.asLong()
     val directTopicId: Long? = raw.path("direct_messages_topic").path("topic_id").takeIf { it.isIntegralNumber }?.asLong()
+
+    /**
+     * 按需读取原文或媒体说明中的链接
+     */
+    @Suppress("unused")
+    val links: List<TelegramLink> by lazy { readLinks() }
+
+    /**
+     * 地点与场所共用坐标，场所额外保留名称和地址
+     */
+    val location: TelegramLocation? by lazy { readLocation(raw) }
+
+    /**
+     * 联系人名片
+     */
+    val contact: TelegramContact? by lazy { raw.get("contact")?.let { readContact(it) } }
 
     /**
      * 仅论坛话题沿用消息线程，普通引用消息不创建话题
@@ -98,9 +118,12 @@ class TelegramException internal constructor(
     val method: String,
     val code: Int,
     val retryAfter: Long? = null,
+    @Suppress("unused")
     val migrateToChatId: Long? = null,
     val reason: String? = null
-) : RuntimeException() {
+) : RuntimeException(), CapabilityFailureSource {
+    override val failure = if (code == 0) CapabilityFailure(Reason.NETWORK) else serviceFailure(code)
+
     override val message: String
         get() = "Telegram $method 调用失败，状态码 $code" + (reason?.let { "，$it" } ?: "")
 }

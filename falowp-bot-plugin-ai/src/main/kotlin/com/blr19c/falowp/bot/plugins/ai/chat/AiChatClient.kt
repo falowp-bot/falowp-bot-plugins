@@ -3,12 +3,13 @@ package com.blr19c.falowp.bot.plugins.ai.chat
 import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
 import com.blr19c.falowp.bot.plugins.ai.resource.AiResourceMessage
 import com.blr19c.falowp.bot.system.api.BotApi
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailure
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.web.webclient
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import tools.jackson.databind.JsonNode
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 本轮聊天与工具调用流程,模型传输和工具执行分别处理
@@ -53,7 +54,7 @@ internal object AiChatClient {
                         } catch (ex: CancellationException) {
                             throw ex
                         } catch (ex: Exception) {
-                            Json.toJsonString(mapOf("error" to (ex.message ?: "工具执行失败")))
+                            Json.toJsonString(CapabilityFailure.from(ex))
                         }
                         messages.add(
                             Json.readJsonNode(

@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tools.jackson.databind.JsonNode
@@ -33,22 +34,27 @@ internal class NativeDelivery(
     private val forwards = ConcurrentHashMap<String, Channel<JsonNode>>()
     private val locks = Array(64) { Mutex() }
     private val reader = ForwardReader(bridge, account.s("uid"))
+
     fun update(rows: List<JsonNode>) {
         for (row in rows) {
             val entry = pending[row.s("guildId")]
             if (entry != null && row.s("peerUid") == entry.peer) {
                 entry.messageId = row.s("msgId")
+                confirm(entry.result, row)
             }
-            if (entry != null && row.s("peerUid") == entry.peer && row.path("sendStatus").asInt(-1) in listOf(0, 2, 3)) {
-                if (row.i("sendStatus") == 0) entry.result.completeExceptionally(NativeSendFailedException()) else entry.result.complete(
-                    row
-                )
+            if (row.s("senderUid") == account.s("uid") && row.i("sendStatus") == 2 && cardData(row) != null) {
+                forwards["${row.i("chatType")}/${row.s("peerUid")}"]?.trySend(row)
             }
-            if (row.s("senderUid") == account.s("uid") && row.i("sendStatus") == 2 && cardData(row) != null) forwards["${
-                row.i(
-                    "chatType"
-                )
-            }/${row.s("peerUid")}"]?.trySend(row)
+        }
+    }
+
+    /**
+     * 实时回执和补查结果使用相同的终态判断，缺少状态时继续等待
+     */
+    private fun confirm(completion: CompletableDeferred<JsonNode>, row: JsonNode) {
+        when (row.path("sendStatus").asInt(-1)) {
+            0 -> completion.completeExceptionally(NativeSendFailedException())
+            2, 3 -> completion.complete(row)
         }
     }
 
@@ -73,11 +79,11 @@ internal class NativeDelivery(
         pending[marker] = Pending(peer.peerUid, completion)
         try {
             val row = try {
-                checkSendResult(bridge.msg("sendMsg", "0", peer.copy(guildId = marker), elements, nativeMap()))
-                withTimeout(receiptTimeout) { completion.await() }
+                submitMessage(peer.copy(guildId = marker), elements, completion)
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
                 if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                if (error is AccountRestricted) throw error
                 if (error is NativeSendRejectedException || error is NativeSendFailedException) throw error
                 recover(peer, marker, completion, error)
             }
@@ -94,6 +100,32 @@ internal class NativeDelivery(
     }
 
     /**
+     * 文件上传的最终回执可能早于原生提交返回。按发送标识和会话匹配成功后，不再等待迟到的提交结果
+     */
+    private suspend fun submitMessage(
+        peer: Peer, elements: List<JsonNode>, completion: CompletableDeferred<JsonNode>
+    ): JsonNode = supervisorScope {
+        val submission = async { bridge.msg("sendMsg", "0", peer, elements, nativeMap()) }
+        try {
+            select {
+                completion.onAwait {
+                    submission.cancel(SendReceiptReceived(successful = true))
+                    it
+                }
+                submission.onAwait { result ->
+                    checkSendResult(result)
+                    withTimeout(receiptTimeout) { completion.await() }
+                }
+            }
+        } catch (error: NativeSendFailedException) {
+            submission.cancel(SendReceiptReceived(successful = false))
+            throw error
+        } finally {
+            submission.cancel()
+        }
+    }
+
+    /**
      * 提交结果不明确时查询已知消息，并留出迟到回执的等待时间
      */
     private suspend fun recover(
@@ -106,10 +138,7 @@ internal class NativeDelivery(
                 try {
                     val rows = bridge.msg("getMsgsByMsgId", peer, listOf(id)).list("msgList")
                     rows.firstOrNull { it.s("msgId") == id && it.s("peerUid") == peer.peerUid }?.let {
-                        when (it.path("sendStatus").asInt(-1)) {
-                            0 -> completion.completeExceptionally(NativeSendFailedException())
-                            2, 3 -> completion.complete(it)
-                        }
+                        confirm(completion, it)
                     }
                 } catch (error: Exception) {
                     currentCoroutineContext().ensureActive()
@@ -224,6 +253,7 @@ internal class NativeDelivery(
                 } catch (error: Exception) {
                     currentCoroutineContext().ensureActive()
                     if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                    if (error is AccountRestricted) throw error
                     if (error is NativeSendRejectedException) throw error
                     submissionError = error
                 }

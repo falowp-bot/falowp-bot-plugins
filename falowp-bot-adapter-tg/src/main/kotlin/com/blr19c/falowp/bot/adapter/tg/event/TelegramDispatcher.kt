@@ -123,7 +123,9 @@ internal class TelegramDispatcher(
         if (sender?.bot == true || sender?.id == me.id) return
         if (message.directTopicId == null) store.remember(chat, sender?.takeUnless { it.id == departed?.id })
         val received = decoder.decode(message) ?: return
-        if (received.messageType != MessageTypeEnum.OTHER) PluginManagement.message(received, TGBotApi::class)
+        if (received.messageType != MessageTypeEnum.OTHER || message.location != null || message.contact != null) {
+            PluginManagement.message(received, TGBotApi::class)
+        }
         if (!received.group()) return
         if (!raw.has("new_chat_members") && !raw.has("left_chat_member")) return
         val api = TGBotApi(received, TGApplication::class)

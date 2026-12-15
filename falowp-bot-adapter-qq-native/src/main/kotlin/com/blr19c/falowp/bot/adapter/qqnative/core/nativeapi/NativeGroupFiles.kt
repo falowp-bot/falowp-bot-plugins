@@ -22,10 +22,14 @@ internal class NativeGroupFiles(private val bridge: NativeBridge) {
     private suspend fun invoke(method: String, vararg args: Any?): JsonNode = bridge.invoke("richMedia", method, *args)
         .also { checkResult(it, method) }
 
-    private fun file(row: JsonNode) = obj(
-        "id" to row.s("fileId"), "name" to row.s("fileName"),
-        "size" to row.l("fileSize"), "busId" to row.l("busId"), "folderId" to row.s("parentFolderId"),
-        "uploader" to row.s("uploaderUin"), "uploadedAt" to row.l("uploadTime"), "downloads" to row.l("downloadTimes")
+    /**
+     * 列表中的文件编号可能以斜杠开头，详情和管理接口使用不带斜杠的编号。目录编号保留原值
+     */
+    private fun file(row: ByteArray) = obj(
+        "id" to s(row, 1).removePrefix("/"), "name" to s(row, 2), "size" to u(row, 3).toLong(),
+        "busId" to u(row, 4).toLong(), "folderId" to s(row, 16),
+        "uploader" to u(row, 15).toString(), "uploadedAt" to u(row, 6).toLong(),
+        "downloads" to u(row, 9).toLong()
     )
 
     private fun folder(row: JsonNode) = obj(
@@ -36,8 +40,10 @@ internal class NativeGroupFiles(private val bridge: NativeBridge) {
 
     private suspend fun info(group: String, id: String): JsonNode {
         require(id.isNotBlank()) { "缺少文件 ID" }
-        return checked(invoke("getGroupFileInfo", group, id).path("groupFileInfoResult")).path("fileInfo")
-            .also { check(it.s("fileId") == id && it.l("busId") in 1..0xffffffffL) { "QQ 未返回目标文件详情" } }
+        val result = packet(0, 1, cat(n(1, group.toLong()), n(2, 0), m(4, id)), 0x6d8)
+        val detail = j(file(b(result, 4)))
+        check(detail.s("id") == id && detail.l("busId") in 1..0xffffffffL) { "QQ 未返回目标文件详情" }
+        return detail
     }
 
     private suspend fun packet(sub: Int, field: Int, body: ByteArray, command: Int = 0x6d6): ByteArray {
@@ -55,7 +61,7 @@ internal class NativeGroupFiles(private val bridge: NativeBridge) {
     suspend fun call(operation: String, args: JsonNode): JsonNode {
         val group = args.s("group_id")
         require(group.toLongOrNull()?.let { it > 0 } == true) { "需要有效群号" }
-        val id = args.s("file_id")
+        val id = args.s("file_id").removePrefix("/")
         return when (operation) {
             "group_files_list" -> {
                 val count = args.i("count")
@@ -73,15 +79,7 @@ internal class NativeGroupFiles(private val bridge: NativeBridge) {
                 val items = all(result, 5)
                 j(
                     obj(
-                        "files" to items.filter { u(it, 1) == 1uL }.map {
-                            val row = b(it, 3)
-                            obj(
-                                "id" to s(row, 1), "name" to s(row, 2), "size" to u(row, 3).toLong(),
-                                "busId" to u(row, 4).toLong(), "folderId" to s(row, 16),
-                                "uploader" to u(row, 15).toString(), "uploadedAt" to u(row, 6).toLong(),
-                                "downloads" to u(row, 9).toLong()
-                            )
-                        },
+                        "files" to items.filter { u(it, 1) == 1uL }.map { file(b(it, 3)) },
                         "folders" to items.filter { u(it, 1) == 2uL }.map {
                             val row = b(it, 2)
                             obj(
@@ -106,7 +104,7 @@ internal class NativeGroupFiles(private val bridge: NativeBridge) {
                 )
             }
 
-            "group_files_info" -> j(file(info(group, id)))
+            "group_files_info" -> info(group, id)
             "group_files_create_folder" -> {
                 require(args.s("name").isNotBlank()) { "目录名不能为空" }
                 val created = invoke("createGroupFolder", group, args.s("name")).path("resultWithGroupItem")
@@ -125,14 +123,8 @@ internal class NativeGroupFiles(private val bridge: NativeBridge) {
 
             "group_files_delete" -> {
                 val detail = info(group, id)
-                val result =
-                    invoke("deleteGroupFile", group, listOf(detail.l("busId")), listOf(id)).path("transGroupFileResult")
-                checked(result.path("result"))
-                check(
-                    result.list("failFileIdList").isEmpty() && result.list("successFileIdList")
-                        .any { it.asString() == id }) {
-                    "QQ 未确认删除目标群文件"
-                }
+                val folder = detail.s("folderId").ifBlank { "/" }
+                packet(3, 4, cat(n(1, group.toLong()), n(2, 3), n(3, detail.l("busId")), m(4, folder), m(5, id)))
                 j(null)
             }
 

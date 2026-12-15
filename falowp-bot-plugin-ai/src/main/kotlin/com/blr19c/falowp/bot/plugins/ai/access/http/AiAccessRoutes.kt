@@ -8,8 +8,8 @@ import com.blr19c.falowp.bot.plugins.ai.resource.AiResources
 import com.blr19c.falowp.bot.plugins.ai.resource.ResourceRejected
 import com.blr19c.falowp.bot.system.capability.core.CapabilityManagement
 import com.blr19c.falowp.bot.system.capability.core.CapabilityOptions
-import com.blr19c.falowp.bot.system.capability.core.CapabilityTimeoutException
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
+import com.blr19c.falowp.bot.system.web.respondCapability
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
@@ -60,14 +60,9 @@ internal class AiAccessRoutes {
                         it in setOf("input", "target", "message", "timeoutMillis")
                     }) { "调用参数不正确" }
                     val context = caller.invocation(body)
-                    call.json(
-                        AiCapabilities.invoke(
-                            id,
-                            context,
-                            body.path("input"),
-                            options(body)
-                        )
-                    )
+                    call.respondCapability {
+                        AiCapabilities.invoke(id, context, body.path("input"), options(body))
+                    }
                 }
             }
             post("/executions") {
@@ -79,10 +74,11 @@ internal class AiAccessRoutes {
                                 it in setOf("capabilityId", "input", "target", "message", "timeoutMillis")
                             }) { "调用参数不正确" }
                     val context = caller.invocation(body)
-                    val execution = AiExecutions.submit(
-                        body.path("capabilityId").asString(), context, body.path("input"), options(body)
-                    )
-                    call.json(execution, HttpStatusCode.Accepted)
+                    call.respondCapability(HttpStatusCode.Accepted) {
+                        AiExecutions.submit(
+                            body.path("capabilityId").asString(), context, body.path("input"), options(body)
+                        )
+                    }
                 }
             }
             get("/executions") {
@@ -145,8 +141,6 @@ internal class AiAccessRoutes {
             throw ex
         } catch (_: SecurityException) {
             call.json(mapOf("error" to "没有访问权限"), HttpStatusCode.Forbidden)
-        } catch (_: CapabilityTimeoutException) {
-            call.json(mapOf("error" to "能力执行超时"), HttpStatusCode.GatewayTimeout)
         } catch (_: IllegalArgumentException) {
             call.json(mapOf("error" to "请求参数不正确"), HttpStatusCode.BadRequest)
         } catch (_: IllegalStateException) {

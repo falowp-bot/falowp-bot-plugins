@@ -12,6 +12,7 @@ import com.blr19c.falowp.bot.system.api.SourceTypeEnum
  * @param reply 回复模式，默认沿用当前消息或事件
  * @return 流式会话，调用 append 或 replace 开始发送
  */
+@Suppress("unused")
 fun QQBotApi.stream(
     sourceId: String = receiveMessage.source.id,
     markdown: Boolean = true,

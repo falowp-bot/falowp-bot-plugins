@@ -15,14 +15,14 @@ class TelegramMediaMessage internal constructor(
         require((source == null) != (upload == null)) { "必须指定一种媒体来源" }
         if (source != null) checkSource(source, allowUrl = type != TelegramMediaType.VIDEO_NOTE)
         if (type == TelegramMediaType.PHOTO) require((upload?.bytes?.size ?: 0) <= PHOTO_LIMIT) { "图片超过 10 MiB" }
-        if (type == TelegramMediaType.VIDEO_NOTE) require(caption == null) { "视频便笺不支持说明" }
+        if (!type.supportsCaption) require(caption == null) { "贴纸和视频便笺不支持说明" }
         caption?.checkLength(CAPTION_LIMIT, "媒体说明")
     }
 
     internal fun request(
         entities: List<Map<String, Any>> = emptyList(), format: TelegramFormat? = null
     ): TelegramRequest {
-        require(format == null || type != TelegramMediaType.VIDEO_NOTE) { "视频便笺不支持格式化" }
+        require(type.supportsCaption || format == null && entities.isEmpty()) { "贴纸和视频便笺不支持格式化" }
         val fields = mapOf(
             "caption" to caption, "caption_entities" to entities.ifEmpty { null }, "parse_mode" to format?.value
         )

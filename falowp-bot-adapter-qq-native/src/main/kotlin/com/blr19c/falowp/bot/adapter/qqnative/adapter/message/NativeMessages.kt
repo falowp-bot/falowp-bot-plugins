@@ -10,7 +10,7 @@ import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotSelf
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
-import com.blr19c.falowp.bot.system.expand.ImageUrl
+import com.blr19c.falowp.bot.system.resource.MediaResource
 import com.blr19c.falowp.bot.system.systemConfigListProperty
 import com.blr19c.falowp.bot.system.systemConfigProperty
 
@@ -20,7 +20,7 @@ import com.blr19c.falowp.bot.system.systemConfigProperty
 internal object NativeMessages {
     private val administrators by lazy { systemConfigListProperty("administrator") { emptyList() }.toSet() }
     private fun avatar(id: String) = if (id.matches(Regex("[0-9]+")))
-        ImageUrl("https://q1.qlogo.cn/g?b=qq&nk=$id&s=640") else ImageUrl.empty()
+        MediaResource.url("https://q1.qlogo.cn/g?b=qq&nk=$id&s=640") else MediaResource.empty()
 
     fun self(account: QQNativeAccount) = BotSelf.Default(account.id, account.nickname, avatar(account.id))
 
@@ -85,27 +85,27 @@ internal object NativeMessages {
         val media = parts.filterIsInstance<QQNativeReceivedPart.Attachment>().groupBy { it.type }
         val content = ReceiveMessage.Content(
             parts.filterIsInstance<QQNativeReceivedPart.Text>().joinToString("") { it.value }.trim(),
-            media[QQNativeMediaType.VOICE]?.firstOrNull()?.let { (val id, val uri) -> ReceiveMessage.Voice(id, uri) },
+            media[QQNativeMediaType.VOICE]?.firstOrNull()?.let { (val id, val resource) -> ReceiveMessage.Voice(id, resource) },
             parts.filterIsInstance<QQNativeReceivedPart.Mention>().map { (val id, val name, val role) -> user(id, name, role) },
-            media[QQNativeMediaType.IMAGE].orEmpty().map { ImageUrl(it.uri.toString()) } +
+            media[QQNativeMediaType.IMAGE].orEmpty().map { it.resource } +
                     parts.filterIsInstance<QQNativeReceivedPart.MarketFace>()
-                        .mapNotNull { it.url.takeIf(String::isNotBlank)?.let(::ImageUrl) },
+                        .mapNotNull { it.url.takeIf(String::isNotBlank)?.let(MediaResource::urlOrEmpty) },
             parts.filterIsInstance<QQNativeReceivedPart.Emoji>().map { (val id, val style, val name) -> Face(id, style, name) } +
                     parts.filterIsInstance<QQNativeReceivedPart.MarketFace>()
                         .map { (val id, val packageId, val name) -> Face(id, packageId, name) },
-            media[QQNativeMediaType.VIDEO]?.firstOrNull()?.let { (val id, val thumbnail, val uri, val size) ->
+            media[QQNativeMediaType.VIDEO]?.firstOrNull()?.let { (val id, val thumbnail, val resource, val size) ->
                 ReceiveMessage.Video(
                     id,
-                    thumbnail?.let { ImageUrl(it.toString()) } ?: ImageUrl.empty(),
-                    uri,
+                    thumbnail ?: MediaResource.empty(),
+                    resource,
                     size
                 )
             },
             parts.filterIsInstance<QQNativeReceivedPart.Share>().map { (val app, val appId, val appName, val title, val preview, val url) ->
-                ReceiveMessage.Share(app, appId, appName, title, ImageUrl(preview), url)
+                ReceiveMessage.Share(app, appId, appName, title, MediaResource.urlOrEmpty(preview), url)
             },
-            media[QQNativeMediaType.FILE].orEmpty().map { (val id, val name, val uri, val size) ->
-                ReceiveMessage.File(id, name.substringAfterLast('.', ""), name, uri, size)
+            media[QQNativeMediaType.FILE].orEmpty().map { (val id, val name, val resource, val size) ->
+                ReceiveMessage.File(id, name.substringAfterLast('.', ""), name, resource, size)
             }
         ) {
             parts.filterIsInstance<QQNativeReceivedPart.Reply>().firstOrNull()?.let { reply ->

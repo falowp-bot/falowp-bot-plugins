@@ -4,7 +4,7 @@ import {useState} from 'react'
 import {reason, request, useResource} from '../../shared/api'
 import {OwnerVerification} from '../../shared/auth/OwnerVerification'
 import {verifyInvocation, keyError} from '../../shared/auth/auth'
-import {all, catalog, requiresTarget, titleOf, type Capability} from '../../shared/capabilityCatalog'
+import {all, catalog, titleOf, type Capability} from '../../shared/capabilityCatalog'
 import type {Directory} from '../../shared/contacts'
 import {usePreferences} from '../../shared/preferences'
 import {Check, ChoiceField} from '../../shared/ui/Controls'
@@ -70,7 +70,7 @@ function Runner({tool, templates, update, accountId, directory, allowed, verify,
     const [error, setError] = useState('')
     const [pending, setPending] = useState<Record<string, unknown>>()
     const [docs, setDocs] = useState(false)
-    const needsTarget = requiresTarget(tool.id)
+    const needsTarget = tool.requiresTarget
     function clear() {
         setError('')
         setResult(undefined)
@@ -242,7 +242,7 @@ function Browser({data, accountId, directory}: Account & {data: Inventory}) {
                 </div>}
             </div>
         </div>
-        {current && <Runner key={current.id + (requiresTarget(current.id) ? accountId : '')} tool={current}
+        {current && <Runner key={current.id + (current.requiresTarget ? accountId : '')} tool={current}
                            templates={templates} update={update}
                            allowed={allowed.has(current.id)} accountId={accountId} directory={directory}
                            starred={favorites.values.includes(current.id)} star={() => favorites.toggle(current.id)}

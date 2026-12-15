@@ -7,4 +7,4 @@ internal data object MessagePartition : SendMessage
 /**
  * 在同一条消息链中开始下一条记录
  */
-fun SendMessage.Builder.partition() = apply { messageList.add(MessagePartition) }
+fun SendMessage.Builder.partition() = append(MessagePartition)

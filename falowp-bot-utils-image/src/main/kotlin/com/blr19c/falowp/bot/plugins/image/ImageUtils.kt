@@ -8,6 +8,7 @@ import com.blr19c.falowp.bot.plugins.image.engine.render.TextWatermark
 import com.blr19c.falowp.bot.plugins.image.engine.svg.SvgDocument
 import com.blr19c.falowp.bot.plugins.image.spi.ImageSource
 import com.blr19c.falowp.bot.plugins.image.spi.checkImageSize
+import com.blr19c.falowp.bot.system.resource.MediaResource
 import java.awt.Color
 import java.awt.Font
 import java.awt.image.BufferedImage
@@ -74,6 +75,12 @@ object ImageUtils {
     ): ImageEdit {
         return ImageEdit.fromText(text, font, color)
     }
+
+    /**
+     * 读取媒体内容并创建编辑任务
+     */
+    @JvmStatic
+    suspend fun edit(resource: MediaResource): ImageEdit = edit(resource.toBytes())
 
     /**
      * 创建编辑任务，可连续缩放、裁剪、调色或叠加水印

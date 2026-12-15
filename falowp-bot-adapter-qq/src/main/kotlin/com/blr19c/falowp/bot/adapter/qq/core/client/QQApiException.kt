@@ -1,5 +1,8 @@
 package com.blr19c.falowp.bot.adapter.qq.core.client
 
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailureSource
+import com.blr19c.falowp.bot.system.web.serviceFailure
+
 /**
  * QQ REST 请求失败
  * @property status HTTP 状态码
@@ -7,4 +10,6 @@ package com.blr19c.falowp.bot.adapter.qq.core.client
  * @property traceId 平台链路追踪 ID
  */
 class QQApiException(val status: Int, val code: Long?, val traceId: String?, detail: String) :
-    RuntimeException("QQ API 失败: HTTP=$status, code=$code, traceId=$traceId, $detail")
+    RuntimeException("QQ API 失败: HTTP=$status, code=$code, traceId=$traceId, $detail"), CapabilityFailureSource {
+    override val failure = serviceFailure(status, code)
+}

@@ -50,7 +50,8 @@ internal typealias WorkerCall = suspend (String, Map<String, Any>) -> JsonNode
  */
 internal class WorkerProcess(
     private val onMessage: (QQNativeMessage, QQNativeAccount) -> Unit,
-    private val onNotice: (QQNativeNotice, QQNativeAccount) -> Unit
+    private val onNotice: (QQNativeNotice, QQNativeAccount) -> Unit,
+    private val needsNoticeDetails: (String) -> Boolean = { true }
 ) : Log {
     private val json = JsonMapper.builder().build()
     private val terminal = setOf(QQNativeSessionPhase.KICKED, QQNativeSessionPhase.ERROR)
@@ -325,7 +326,7 @@ internal class WorkerProcess(
             raw, event,
             { message -> onMessage(message, boundAccount(id, active)) },
             { notice -> onNotice(notice, boundAccount(id, active)) },
-            history, inbox, startImmediately = false
+            history, inbox, startImmediately = false, needsNoticeDetails = needsNoticeDetails
         )
         runtime?.close()
         runtime = active
@@ -338,6 +339,9 @@ internal class WorkerProcess(
             check(account == id && runtime === active) { "QQ 会话已离线或账号已变更" }
         }
     }
+
+    @Synchronized
+    fun snapshot(): QQNativeStatus = status.copy(restricted = runtime?.diagnostics?.restriction != null)
 
     fun account(id: String): QQNativeAccount = boundAccount(id, checkNotNull(runtime) { "QQ 会话尚未就绪" })
 

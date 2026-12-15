@@ -1,7 +1,7 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.message
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeConversation
-import java.net.URI
+import com.blr19c.falowp.bot.system.resource.MediaResource
 
 /**
  * 统一的 QQ 接收消息，包含会话、发送回执、消息元素及原文可用状态
@@ -53,8 +53,8 @@ sealed interface QQNativeReceivedPart {
     ) : QQNativeReceivedPart
 
     data class Attachment(
-        val type: QQNativeMediaType, val uri: URI, val id: String, val name: String, val size: Long,
-        val thumbnail: URI? = null
+        val type: QQNativeMediaType, val resource: MediaResource, val id: String, val name: String, val size: Long,
+        val thumbnail: MediaResource? = null
     ) : QQNativeReceivedPart
 
     data class Unavailable(val type: QQNativeMediaType, val id: String) : QQNativeReceivedPart

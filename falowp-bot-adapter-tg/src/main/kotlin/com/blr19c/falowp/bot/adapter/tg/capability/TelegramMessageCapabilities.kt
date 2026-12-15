@@ -67,7 +67,9 @@ internal class TelegramMessageCapabilities(session: TelegramSession) : TelegramC
     suspend fun CapabilityContext.sendAlbum(@CapabilityParam("按顺序提供 2 到 10 项媒体") items: List<AlbumItem>): List<Long> =
         sendTelegram {
             require(items.size in 2..10) { "相册必须包含 2 到 10 个媒体" }
-            album(items.map { TelegramAlbumItem(it.type.media, mediaSource(it.source), it.caption) })
+            album(items.map { (val type, val source, val caption) ->
+                TelegramAlbumItem(type.media, mediaSource(source), caption)
+            })
         }
 
     @Capability(id = "tg.message.sendSticker", name = "发送贴纸", auth = ApiAuth.ADMINISTRATOR)

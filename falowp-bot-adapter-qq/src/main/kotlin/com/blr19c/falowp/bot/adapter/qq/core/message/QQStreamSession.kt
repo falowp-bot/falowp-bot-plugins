@@ -27,6 +27,7 @@ class QQStreamSession internal constructor(
      * @param finished 是否结束生成，默认继续生成
      * @return 平台原始 JSON 响应
      */
+    @Suppress("unused")
     suspend fun append(content: String, finished: Boolean = false): JsonNode =
         send(content, "append", finished)
 
@@ -36,6 +37,7 @@ class QQStreamSession internal constructor(
      * @param finished 是否结束生成，默认继续生成
      * @return 平台原始 JSON 响应
      */
+    @Suppress("unused")
     suspend fun replace(content: String, finished: Boolean = false): JsonNode =
         send(content, "replace", finished)
 

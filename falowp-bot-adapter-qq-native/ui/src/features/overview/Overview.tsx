@@ -41,6 +41,14 @@ function OnlineTime({seconds, since}: {seconds: number, since: number}) {
 }
 
 function Pairing({data}: {data: Session}) {
+    if (data.restricted) return <section className="pair">
+        <div>
+            <span className="pill warning"><CircleAlert/>账号受限</span>
+            <h2>QQ 业务请求已暂停</h2>
+            <p>请在 QQ 官方客户端完成身份验证，确认限制解除后，在「设置」的「请求诊断」中恢复请求。</p>
+        </div>
+        <ShieldCheck className="failed"/>
+    </section>
     const failed = data.phase === 'ERROR' || data.phase === 'RETRYING' || data.phase === 'KICKED'
     return <section className="pair">
         <div>

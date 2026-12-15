@@ -1,5 +1,5 @@
 import {Fingerprint, KeyRound, Settings2, Trash2, UserRoundCheck} from 'lucide-react'
-import {useState, type FormEvent} from 'react'
+import {useState, type SubmitEvent} from 'react'
 import {reason, request, RequestError} from '../../shared/api'
 import {OwnerVerification} from '../../shared/auth/OwnerVerification'
 import {keyError, registerPasskey, type Registration} from '../../shared/auth/auth'
@@ -35,7 +35,7 @@ export function EditDialog({edit: {action, entry, binding}, data, close, saved, 
     const destructive = action === 'remove' || action === 'reset' || action === 'disconnect'
     const adding = action === 'allow' || action === 'register'
 
-    async function submit(event: FormEvent<HTMLFormElement>) {
+    async function submit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         if (busy || changeBlocked) return
         const form = event.currentTarget

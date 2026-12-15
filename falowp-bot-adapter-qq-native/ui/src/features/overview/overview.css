@@ -123,7 +123,7 @@
 .items summary::-webkit-details-marker { display: none; }
 .items summary > svg { width: 16px; color: var(--secondary); transition: transform .2s; }
 .items details[open] summary > svg { transform: rotate(180deg); }
-.items .module-icon:has(.lucide-puzzle) { color: #9360e3; background: #a381f61c; }
+.items .module-icon[data-kind="plugin"] { color: #9360e3; background: #a381f61c; }
 .module-detail { font-size: 12px; padding: 7px 8px 7px 14px; margin: 0 8px 10px; background: var(--soft); border-radius: 10px; animation: enter .2s ease; }
 .module-detail code { flex: 1; }
 .module-detail svg { width: 16px; }

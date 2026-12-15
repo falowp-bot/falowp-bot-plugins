@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.plugins.ai.access.mcp
 import com.blr19c.falowp.bot.plugins.ai.access.AiAccessCaller
 import com.blr19c.falowp.bot.plugins.ai.access.schema
 import com.blr19c.falowp.bot.plugins.ai.capability.AiCapabilities
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailure
 import com.blr19c.falowp.bot.system.capability.core.CapabilityInfo
 import com.blr19c.falowp.bot.system.json.Json
 import tools.jackson.databind.JsonNode
@@ -34,7 +35,7 @@ internal object AiMcpTools {
     }
 
     fun failure(exception: Exception): Map<String, Any> =
-        content("能力执行失败:${exception.javaClass.simpleName}; 可通过HTTP执行记录查询详情", true)
+        content(Json.toJsonString(CapabilityFailure.from(exception)), true)
 
     private fun content(text: String, failed: Boolean): Map<String, Any> = mapOf(
         "content" to listOf(mapOf("type" to "text", "text" to text)), "isError" to failed

@@ -1,5 +1,3 @@
-@file:Suppress("unused")
-
 package com.blr19c.falowp.bot.adapter.qq.expand
 
 import com.blr19c.falowp.bot.adapter.qq.api.QQBotApi
@@ -16,6 +14,7 @@ import java.nio.file.Path
  * @param type 文件类型，决定平台的展示方式
  * @param sourceId 目标用户或群 OpenID，默认使用当前会话
  * @param sourceType 目标会话类型，仅支持 PRIVATE 和 GROUP
+ * @param fileName 平台展示的文件名，默认使用本地文件名
  * @return 上传结果，包含文件令牌、目标和有效期
  */
 suspend fun QQBotApi.uploadMedia(
@@ -23,9 +22,10 @@ suspend fun QQBotApi.uploadMedia(
     type: QQMediaType = QQMediaType.FILE,
     sourceId: String = receiveMessage.source.id,
     sourceType: SourceTypeEnum = receiveMessage.source.type,
+    fileName: String = file.fileName.toString(),
 ): QQMedia {
     val target = targetPath(sourceId, sourceType)
-    val id = QQChunkUploader(QQBotApiSupport.client).upload(file, target, type.code)
+    val id = QQChunkUploader(QQBotApiSupport.client).upload(file, target, type.code, fileName)
     return uploadMediaPayload(mapOf("upload_id" to id), type, sourceId, sourceType)
 }
 
@@ -38,6 +38,7 @@ suspend fun QQBotApi.uploadMedia(
  * @param content 随资源发送的文本，默认不附带文本
  * @param reference 是否引用当前消息，缺少引用索引时按普通消息发送
  * @param reply 回复模式，默认沿用当前消息或事件
+ * @param fileName 平台展示的文件名，默认使用本地文件名
  * @return 平台原始 JSON 响应
  */
 suspend fun QQBotApi.sendMedia(
@@ -48,4 +49,7 @@ suspend fun QQBotApi.sendMedia(
     content: String = "",
     reference: Boolean = false,
     reply: QQReply = QQReply.Auto,
-): JsonNode = sendMedia(uploadMedia(file, type, sourceId, sourceType), content, reference = reference, reply = reply)
+    fileName: String = file.fileName.toString(),
+): JsonNode = sendMedia(
+    uploadMedia(file, type, sourceId, sourceType, fileName), content, reference = reference, reply = reply
+)

@@ -130,9 +130,12 @@ internal class NativeExtensions(
     }
 
     private suspend fun friends(categorized: Boolean, fresh: Boolean = true): JsonNode {
-        val categories = bridge.invoke("buddy", "getBuddyListV2", "0", fresh, 0).list("data")
+        val categories = contacts.friends(fresh)
         val uids = categories.flatMap { it.list("buddyUids").map { uid -> uid.asString() } }
-        val profiles = bridge.invoke("profile", "getCoreAndBaseInfo", "nodeStore", uids).mapEntries().toMap()
+        val profiles = if (uids.isEmpty()) emptyMap() else {
+            bridge.invoke("profile", "getCoreAndBaseInfo", "nodeStore", uids).mapEntries().toMap()
+        }
+        profiles.forEach { [uid, row] -> contacts.friend(uid, row.path("coreInfo")) }
         val groups = categories.map { c ->
             val rows = c.list("buddyUids").mapNotNull { profiles[it.asString()] }.map { friend(it, c.i("categoryId")) }
             obj(
@@ -148,7 +151,9 @@ internal class NativeExtensions(
     private suspend fun members(group: String, fresh: Boolean): List<JsonNode> {
         val response = bridge.invoke("group", "getAllMemberList", group, fresh)
         check(response.i("errCode") == 0 && response.path("result").has("infos")) { "读取群成员失败" }
-        return response.path("result").path("infos").mapEntries().map { [uid, row] ->
+        val members = response.path("result").path("infos")
+        contacts.memberUpdate(group, members)
+        return members.mapEntries().map { [uid, row] ->
             j(
                 obj(
                     "group_id" to group,

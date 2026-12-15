@@ -11,8 +11,37 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.notice.QQNativeNoticeUser
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.listener.events.*
 import com.blr19c.falowp.bot.system.plugin.PluginBotApi
+import com.blr19c.falowp.bot.system.plugin.event.EventManager
 import kotlinx.coroutines.launch
 
+/**
+ * 原生回调与框架事件的映射只在适配器层维护，独立客户端默认返回完整资料
+ */
+internal fun needsNoticeDetails(kind: String): Boolean {
+    val type = when (kind) {
+        "groupAdmin" -> QQNativeGroupAdminEvent::class
+        "groupMute" -> QQNativeGroupMuteEvent::class
+        "groupCard" -> QQNativeGroupCardEvent::class
+        "groupTitle" -> QQNativeGroupTitleEvent::class
+        "groupEssence" -> QQNativeGroupEssenceEvent::class
+        "groupFileUpload" -> QQNativeGroupFileUploadEvent::class
+        "messageReaction" -> QQNativeMessageReactionEvent::class
+        "inputStatus" -> QQNativeInputStatusEvent::class
+        "profileLike" -> QQNativeProfileLikeEvent::class
+        "nudge" -> NudgeEvent::class
+        "join" -> GroupIncreaseEvent::class
+        "leave" -> GroupDecreaseEvent::class
+        "friendRequest" -> RequestAddFriendEvent::class
+        "groupRequest" -> RequestJoinGroupEvent::class
+        "withdraw" -> WithdrawMessageEvent::class
+        else -> return true
+    }
+    return EventManager.hasSubscribers(type)
+}
+
+/**
+ * 将原生通知转换为事件，保留未补全的用户 ID
+ */
 internal fun nativeNotice(notice: QQNativeNotice, account: QQNativeAccount) {
     val source = NativeMessages.source(notice.conversation)
     fun user(id: String, info: QQNativeNoticeUser?) = NativeMessages.user(id, info?.nickname ?: id, info?.role ?: 0)
@@ -65,7 +94,7 @@ internal fun nativeNotice(notice: QQNativeNotice, account: QQNativeAccount) {
             detail.size,
             detail.busId,
             detail.messageId,
-            detail.url
+            detail.resource
         )
 
         is QQNativeNoticeDetail.MessageReaction -> QQNativeMessageReactionEvent(

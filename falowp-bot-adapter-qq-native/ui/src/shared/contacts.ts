@@ -26,10 +26,10 @@ export function previewTime(time: number) {
     return label === '今天' ? clock.format(time * 1000) : label
 }
 
-export function useDirectory(accountId: string) {
+export function useDirectory(accountId: string, changes: Record<string, string>) {
     const friends = useResource<Contact[]>('api/contacts/friends', undefined, accountId)
     const groups = useResource<Contact[]>('api/contacts/groups', undefined, accountId)
-    const recent = useResource<Recent[]>('api/chats', 12000, accountId, true)
+    const recent = useResource<Recent[]>('api/chats', undefined, accountId, true, JSON.stringify(changes))
     const peers = useMemo(() => {
         const items = new Map<string, Peer>()
         function add(contacts: Contact[] = [], kind: Kind) {
@@ -47,7 +47,7 @@ export function useDirectory(accountId: string) {
         groups.refresh()
         recent.refresh()
     }
-    return {friends, groups, recent, peers, refresh}
+    return {friends, groups, recent, peers, refresh, changes}
 }
 
 export type Directory = ReturnType<typeof useDirectory>
