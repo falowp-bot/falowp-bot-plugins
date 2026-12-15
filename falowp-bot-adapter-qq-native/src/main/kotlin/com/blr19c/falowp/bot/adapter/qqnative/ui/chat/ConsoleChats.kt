@@ -56,7 +56,7 @@ internal suspend fun QQNativeStatus.chatParts(
     val id = mention.asString()
     require(id.matches(Regex("[1-9][0-9]{0,18}")))
     if (consoleApi().getGroupMemberList(target.id, false).none { it.userId == id }) throw SecurityException()
-    return listOf(QQNativeOutgoingPart.Mention(id), QQNativeOutgoingPart.Text(" $text"))
+    return listOf(QQNativeOutgoingPart.Mention(id), QQNativeOutgoingPart.Text(text))
 }
 
 internal fun QQNativeConversation.label() = if (this is QQNativeConversation.Group) "群聊 $id" else "私聊 $id"

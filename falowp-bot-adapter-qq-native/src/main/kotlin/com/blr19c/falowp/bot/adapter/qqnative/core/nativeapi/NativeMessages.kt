@@ -233,6 +233,28 @@ internal class NativeMessages(
         is QQNativeOutgoingPart.Nudge, QQNativeOutgoingPart.Partition -> error("戳一戳和分段需要单独处理")
     }
 
+    /**
+     * 提及后的空格属于正文，保留调用方已有的空白和换行
+     */
+    private fun List<QQNativeOutgoingPart>.withMentionSpacing(): List<QQNativeOutgoingPart> {
+        if (none { it is QQNativeOutgoingPart.Mention }) return this
+        return buildList {
+            for (part in this@withMentionSpacing) {
+                if (lastOrNull() is QQNativeOutgoingPart.Mention) {
+                    if (part is QQNativeOutgoingPart.Text) {
+                        val text = part.value
+                        if (text.isEmpty()) continue
+                        add(if (text.first().isWhitespace()) part else QQNativeOutgoingPart.Text(" $text"))
+                        continue
+                    }
+                    add(QQNativeOutgoingPart.Text(" "))
+                }
+                add(part)
+            }
+            if (lastOrNull() is QQNativeOutgoingPart.Mention) add(QQNativeOutgoingPart.Text(" "))
+        }
+    }
+
     suspend fun send(
         to: QQNativeConversation,
         chains: List<QQNativeOutgoingChain>,
@@ -249,7 +271,7 @@ internal class NativeMessages(
         val prepared = chains.map { chain ->
             chain.parts.flatMap {
                 if (it is QQNativeOutgoingPart.Original) originals.expand(it) else listOf(it)
-            }
+            }.withMentionSpacing()
         }
         val group = to is QQNativeConversation.Group
         val peer = peer(group, to.id)
