@@ -66,5 +66,5 @@ internal data class AiMessageRecipient(val invocationId: String, val expiresAt: 
 internal fun AiAccessCaller.observes(message: ReceiveMessage, checkMode: Boolean = true): Boolean {
     if (!observeMessages || checkMode && !AiMessageMode.accepts(message, messageMode, callerId)) return false
     val target = AdapterApplication.targetOf(message)
-    return target in observeTargets && allowedTargets?.contains(target) != false
+    return observesTarget(target, message.source.type)
 }

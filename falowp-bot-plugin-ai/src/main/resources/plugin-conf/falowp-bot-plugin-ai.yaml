@@ -59,7 +59,12 @@ bot:
         #   observeTargets:
         #     - adapterId: 适配器运行标识
         #       botId: 机器人账号
-        #       sourceId: 接收群号或用户账号
+        #       sourceType: GROUP
+        #       sourceId: "*"  # 该机器人的全部群，触发方式仍由 messageMode 决定
+        #     - adapterId: 适配器运行标识
+        #       botId: 机器人账号
+        #       sourceType: PRIVATE
+        #       sourceId: "私聊用户账号"
         #USER的auth是上限,实际权限取消息发送人权限与该上限的较小值
         #USER只允许操作触发消息所在会话,不能从请求参数指定用户或切换目标
         #SSE消息提供invocationId,HTTP和MCP后续请求使用X-AI-Invocation请求头传入

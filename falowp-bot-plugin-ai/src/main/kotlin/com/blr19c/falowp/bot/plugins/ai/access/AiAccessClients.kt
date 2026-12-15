@@ -4,6 +4,7 @@ import com.blr19c.falowp.bot.plugins.ai.config.AiConfig
 import com.blr19c.falowp.bot.plugins.ai.message.AiAccessMessages
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotTarget
+import com.blr19c.falowp.bot.system.api.SourceTypeEnum
 import com.blr19c.falowp.bot.system.capability.core.CapabilityIdentity
 import tools.jackson.databind.JsonNode
 
@@ -36,6 +37,10 @@ internal object AiAccessClients {
         require(value.isObject && value.propertyNames().all { it in setOf("adapterId", "botId", "sourceId") }) {
             "目标格式不正确"
         }
+        return readTarget(value)
+    }
+
+    private fun readTarget(value: JsonNode): BotTarget {
         require(listOf("adapterId", "botId", "sourceId").all {
             value.path(it).isString && value.path(it).asString().isNotBlank()
         }) { "目标配置不完整" }
@@ -49,6 +54,22 @@ internal object AiAccessClients {
     private fun targets(value: JsonNode): Set<BotTarget> {
         require(value.isArray) { "目标范围必须是数组" }
         return value.iterator().asSequence().map { requireNotNull(target(it)) { "目标不能为空" } }.toSet()
+    }
+
+    /**
+     * 旧配置只按会话 ID 匹配，指定来源类型后可区分同号的群和用户
+     */
+    private fun observeTargets(value: JsonNode): Set<AiMessageTarget> {
+        if (value.isMissingNode) return emptySet()
+        require(value.isArray) { "订阅范围必须是数组" }
+        return value.mapTo(mutableSetOf()) { item ->
+            require(item.isObject && item.propertyNames().all { it in setOf("adapterId", "botId", "sourceId", "sourceType") }) {
+                "订阅目标格式不正确"
+            }
+            (val adapterId, val botId, val sourceId) = readTarget(item)
+            val type = item.get("sourceType")?.let { SourceTypeEnum.valueOf(it.asString("")) }
+            AiMessageTarget(adapterId, botId, sourceId, type)
+        }
     }
 
     /**
@@ -73,7 +94,7 @@ internal object AiAccessClients {
             if (configured.isArray) configured.iterator().asSequence().map { it.asString() }.toSet() else null
         val allowed = client.path("allowedTargets").takeUnless { it.isMissingNode || it.isNull }?.let(::targets)
         val defaultTarget = target(client.path("defaultTarget"))
-        val observed = client.path("observeTargets").takeUnless { it.isMissingNode }?.let(::targets).orEmpty()
+        val observed = observeTargets(client.path("observeTargets"))
         for (key in listOf("observeMessages", "observeSystem")) {
             require(!client.has(key) || client.path(key).isBoolean) { "观察开关必须是布尔值" }
         }

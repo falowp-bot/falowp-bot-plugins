@@ -2,6 +2,7 @@ package com.blr19c.falowp.bot.plugins.ai.access
 
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotTarget
+import com.blr19c.falowp.bot.system.api.SourceTypeEnum
 import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
 import com.blr19c.falowp.bot.system.capability.core.CapabilityExecution
 import com.blr19c.falowp.bot.system.capability.core.CapabilityIdentity
@@ -19,11 +20,19 @@ internal data class AiAccessCaller(
     val defaultTarget: BotTarget?,
     val observeSystem: Boolean,
     val observeMessages: Boolean,
-    val observeTargets: Set<BotTarget>,
+    val observeTargets: Set<AiMessageTarget>,
     val messageMode: String,
     val invocationId: String? = null,
 ) {
     val callerId: String get() = "ai:external:$id"
+
+    /**
+     * 消息接收、凭据签发和后续调用共用同一份订阅范围
+     */
+    fun observesTarget(target: BotTarget, type: SourceTypeEnum): Boolean {
+        if (!observeMessages || allowedTargets?.contains(target) == false) return false
+        return observeTargets.any { it.matches(target, type) }
+    }
 
     /**
      * 服务使用配置身份,用户须绑定有效的消息调用凭据

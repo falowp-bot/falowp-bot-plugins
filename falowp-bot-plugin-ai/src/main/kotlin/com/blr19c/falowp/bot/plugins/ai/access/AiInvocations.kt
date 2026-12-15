@@ -35,7 +35,7 @@ internal object AiInvocations {
     fun create(caller: AiAccessCaller, botApi: BotApi, target: BotTarget, resources: AiResourceMessage): Invocation {
         (val sender, val adapter) = botApi.receiveMessage
         require(caller.type == CapabilityIdentity.Type.USER) { "只有用户客户端可以接收消息调用凭据" }
-        if (!caller.observeMessages || target !in caller.observeTargets || caller.allowedTargets?.contains(target) == false) {
+        if (!caller.observesTarget(target, botApi.receiveMessage.source.type)) {
             throw SecurityException("消息目标不在客户端订阅范围内")
         }
         require(sender.id.isNotBlank()) { "消息缺少用户身份" }
@@ -63,9 +63,10 @@ internal object AiInvocations {
         (val context, val target) = entries[id]?.takeIf { (val clientId, val expiresAt) ->
             clientId == caller.id && expiresAt > System.currentTimeMillis()
         } ?: throw SecurityException("消息调用凭据不存在或已过期")
-        if (caller.type != CapabilityIdentity.Type.USER || !caller.observeMessages ||
-            target !in caller.observeTargets || caller.allowedTargets?.contains(target) == false
-        ) throw SecurityException("消息调用权限已失效")
+        val type = context.requireBotApi().receiveMessage.source.type
+        if (caller.type != CapabilityIdentity.Type.USER || !caller.observesTarget(target, type)) {
+            throw SecurityException("消息调用权限已失效")
+        }
         val capabilities = context.capabilities
         return context.copy(
             auth = if (context.auth.code < caller.auth.code) context.auth else caller.auth,
