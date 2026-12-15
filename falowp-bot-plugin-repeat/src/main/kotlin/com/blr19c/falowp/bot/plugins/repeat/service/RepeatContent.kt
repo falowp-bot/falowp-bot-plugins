@@ -15,13 +15,11 @@ internal object RepeatContent {
     /**
      * 校验消息并组合内容摘要，不支持的消息返回 null
      */
-    suspend fun message(received: ReceiveMessage): RepeatMessage<SendMessageChain>? {
-        val content = received.content
+    suspend fun message(content: ReceiveMessage.Content): RepeatMessage<SendMessageChain>? {
         if (!content.hasMessageContent() || content.message.length > 4000 || content.image.size > 3 ||
             content.at.size > 20 || content.emoji.size > 20 || content.voice != null || content.video != null ||
             content.file.isNotEmpty() || content.share.isNotEmpty()
         ) return null
-        if (received.adapter.id == "QQNative") return QQNativeRepeat.message(received.adapter.data)
         val images = content.image.map { it.contentKey() }
         val fields = buildList {
             addAll(listOf("message", content.message, content.at.size.toString()))
@@ -50,7 +48,7 @@ internal object RepeatContent {
     /**
      * 以长度前缀区分各字段，避免字段拼接歧义
      */
-    fun signature(fields: List<String>): String {
+    private fun signature(fields: List<String>): String {
         return digest(fields.joinToString("") { "${it.length}:$it" }.toByteArray(Charsets.UTF_8))
     }
 
