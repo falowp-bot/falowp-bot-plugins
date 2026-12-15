@@ -1,4 +1,4 @@
-val exposedVersion = "1.6.1"
+val exposedVersion = "1.6.2"
 
 dependencies {
     api("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")

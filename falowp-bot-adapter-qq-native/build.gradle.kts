@@ -5,7 +5,7 @@ dependencies {
 
     //共享数据源由应用按需引入，本地消息记录和管理台审计使用SQLite
     compileOnly(project(":falowp-bot-utils-db"))
-    runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")
+    runtimeOnly("org.xerial:sqlite-jdbc:3.55.0.0")
 }
 
 val ui = layout.projectDirectory.dir("ui")

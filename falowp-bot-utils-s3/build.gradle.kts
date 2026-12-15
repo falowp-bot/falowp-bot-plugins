@@ -1,4 +1,4 @@
-val awsSdkVersion = "2.60.0"
+val awsSdkVersion = "2.61.0"
 
 dependencies {
     api("com.blr19c.falowp:falowp-bot-system:${rootProject.version}")
