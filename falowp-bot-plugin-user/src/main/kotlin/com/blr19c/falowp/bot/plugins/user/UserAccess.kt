@@ -19,7 +19,12 @@ import com.blr19c.falowp.bot.system.plugin.message.message
 /**
  * 会话用户管理，权限以适配器当前提供的角色为准
  */
-@Plugin(name = "用户管理", tag = "权限", desc = "管理当前会话中可以使用机器人的用户")
+@Plugin(
+    name = "用户管理",
+    tag = "权限",
+    desc = "管理当前会话中可以使用机器人的用户",
+    helpRegex = """(?i)(?:un)?ban|禁用用户|解除禁用|用户权限"""
+)
 class UserAccess : UserCapabilities(), HelpProvider {
     override val help = help(accent = 0x475AC4) {
         hero("用户管理", "控制当前会话中谁可以使用机器人")

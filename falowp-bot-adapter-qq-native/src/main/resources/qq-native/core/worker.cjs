@@ -76,13 +76,13 @@ input.on('line', async line => {
     let request;
     try {
         request = JSON.parse(line);
-        const args = request.args;
-        if (request.type !== 'native' || !allowed[args.service]?.includes(args.method)) {
+        const {service: name, method, arguments: params} = request.args;
+        if (request.type !== 'native' || !allowed[name]?.includes(method)) {
             emit('result', {request: request.request, ok: false, error: '未知原生方法'});
             return;
         }
-        const target = service(args.service);
-        const data = await target[args.method](...decode(args.arguments, listener));
+        const target = service(name);
+        const data = await target[method](...decode(params, listener));
         emit('result', {request: request.request, ok: true, data: data ?? null});
     } catch (error) {
         if (request) emit('result', {request: request.request, ok: false, error: String(error.message)});

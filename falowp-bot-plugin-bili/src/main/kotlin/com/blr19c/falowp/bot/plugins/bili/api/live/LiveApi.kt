@@ -55,14 +55,21 @@ class LiveApi internal constructor(
     }
 
     /**
-     * 批量查询UP直播状态,空列表不发请求,每批最多50个UID
+     * 批量查询UP直播状态,每批最多50个UID,只返回已开通的直播间
      */
     suspend fun rooms(uids: List<String>): List<BiliRoomInfo> {
         uids.forEach(::requireId)
-        val endpoint = biliJsonEndpoint<Map<String, BiliRoomInfo>>(
+        val endpoint = BiliEndpoint<Map<String, BiliRoomInfo>>(
             "/room/v1/Room/get_status_info_by_uids",
             BiliService.LIVE, BiliMethod.POST, bodyFormat = BiliBodyFormat.JSON
-        )
+        ) { data ->
+            // 整批都没有直播间时返回空数组，混合查询时只返回有直播间的 UID
+            when {
+                data.isObject -> decodeResponse(data)
+                data.isArray && data.isEmpty -> emptyMap()
+                else -> throw BiliApiException(BiliErrorKind.INVALID_RESPONSE)
+            }
+        }
         return uids.distinct().chunked(50).flatMap { batch ->
             request.execute(endpoint, body = mapOf("uids" to batch)).values
         }

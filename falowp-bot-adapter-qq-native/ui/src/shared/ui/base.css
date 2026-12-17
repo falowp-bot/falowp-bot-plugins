@@ -54,12 +54,12 @@ svg.lucide { width: 20px; height: 20px; flex: none; stroke-width: 1.8; }
 .button--ghost { color: var(--accent); }
 .button--ghost:hover, .button--outline:hover { background: var(--soft); }
 .icon { color: var(--secondary); border-radius: 50%; }
-.row, .actions, .spread, .hint, .brand, .heading, dt, .filters, .search, .switcher {
+.row, .actions, .spread, .hint, .brand, .heading, dt, .search, .switcher {
     display: flex;
     align-items: center;
     gap: 10px;
 }
-.spread, .heading, .filters { justify-content: space-between; }
+.spread, .heading { justify-content: space-between; }
 .actions { justify-content: end; }
 .brand { font-size: 20px; font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
 .brand span {

@@ -18,11 +18,18 @@ import tools.jackson.databind.JsonNode
 /**
  * 外部AI接入
  */
-@Plugin(name = "AI接入", tag = "系统", hidden = true)
+@Plugin(
+    name = "AI接入",
+    tag = "系统",
+    desc = "通过 HTTP 或 MCP 接入外部 AI 客户端",
+    hidden = true,
+    helpRegex = """(?i)(?:外部\s*)?AI\s*接入|MCP\s*接入"""
+)
 class AiAccess : PluginLifecycle, HelpProvider {
     override val help
         get() = help {
             val access = settings()
+            hero("AI 接入", "外部客户端的接入状态和消息订阅")
             section("外部 AI 接入") {
                 for (protocol in listOf("http", "mcp")) {
                     val enabled = access.path(protocol).path("enabled").asBoolean(false)

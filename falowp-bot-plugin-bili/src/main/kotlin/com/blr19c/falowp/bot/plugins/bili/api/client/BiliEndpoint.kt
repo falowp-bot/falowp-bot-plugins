@@ -71,6 +71,7 @@ class BiliEndpoint<T>(
 /**
  * 使用system的Jackson配置解析具体类型,支持List和嵌套泛型
  */
+@Suppress("SameParameterValue")
 inline fun <reified T : Any> biliJsonEndpoint(
     path: String,
     service: BiliService = BiliService.API,

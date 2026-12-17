@@ -18,9 +18,16 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * 根据消息发送者同步用户资料及会话活跃时间
  */
-@Plugin(name = "用户资料", hidden = true)
+@Plugin(
+    name = "用户资料",
+    tag = "系统",
+    desc = "同步消息发送者的资料和会话活跃时间",
+    hidden = true,
+    helpRegex = """用户资料同步|资料同步"""
+)
 class UserSync : PluginLifecycle, Log, HelpProvider {
     override val help = help {
+        hero("用户资料", "收到消息后自动同步，无需发送指令")
         section("资料同步") {
             item("用户资料", "收到消息时，根据发送者的资料更新昵称和头像。")
             item("会话记录", "按会话记录用户最近一次活跃的时间。")

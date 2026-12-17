@@ -63,7 +63,7 @@ function RuntimeDetails({data, full = false}: {data: Snapshot, full?: boolean}) 
         ['已用非堆内存', bytes(data.nonHeap)],
         ['已加载类', data.classes.toLocaleString()],
         ['进程累计 CPU 时间', data.cpuTime == null ? '—' : duration(data.cpuTime)],
-        ['服务时区', data.zone],
+        ['JVM 默认时区', data.zone],
         ['JVM 启动（本地时间）', new Date(data.started).toLocaleString('zh-CN', {hour12: false})],
         ['处理器', data.processors + ' 核 · ' + data.arch],
         ['QQ 数据盘 · 可用 / 总量', bytes(data.diskAvailable) + ' / ' + bytes(data.diskTotal)],
@@ -236,7 +236,7 @@ function Runtime({data, accountId, refresh}: {data: Snapshot, accountId?: string
                     refresh()
                 }}/> : section === 'config' ? <RuntimeConfig back={() => setSection('components')}/> :
                 section && <PanelDialog title={sections[section]} icon={icons[section]} close={dismiss}
-                    wide={section === 'runtime'} caption={section === 'schedules' ? '服务时区 UTC' + data.scheduleOffset : undefined}>
+                    wide={section === 'runtime'} caption={section === 'schedules' ? '调度时区 UTC' + data.scheduleOffset : undefined}>
                     <div className="system-body">
                         <MenuNote>{note}</MenuNote>
                         {section === 'runtime' ? <RuntimeDetails data={data} full/> :

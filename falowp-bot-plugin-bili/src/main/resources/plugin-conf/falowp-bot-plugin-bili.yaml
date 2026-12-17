@@ -15,6 +15,20 @@ bot:
       summaryEnabled: true
       # 本地数据卡片,关闭或生成失败时使用文字
       cardEnabled: true
+      # 随图文案，填 "" 只发图片。关闭卡片或绘制失败时仍发送完整文字
+      captions:
+        # 登录二维码不支持占位符
+        login: "用哔哩哔哩 App 扫一扫，三分钟内确认登录就好啦。"
+        # 以下文案可用 {author}、{title}、{url}，保留 {url} 才会附上原链接
+        dynamic: "{author} 发新动态啦！\n{url}"
+        liveStart: "{author} 开播啦，一起去看看？\n{url}"
+        liveEnd: "{author} 下播啦，下次直播见！\n{url}"
+        # {summary} 为 B 站 AI 总结，只有章节时展示时间点和章节标题
+        summary: "B站 AI 总结\n{summary}\n{url}"
+        # 未取得总结时只发文字，对应项填 "" 则不回复
+        summaryPending: "《{title}》的 AI 总结还在生成中，等一会儿再试试吧。\n{url}"
+        summaryNoSpeech: "《{title}》里没识别出能总结的语音，直接看视频吧。\n{url}"
+        summaryUnavailable: "《{title}》暂时还没有 B站 AI 总结。\n{url}"
       pollSeconds: 60
       deliverySeconds: 15
       # 每个UP每轮最多读取的动态页数,超过上限不会提前提交进度

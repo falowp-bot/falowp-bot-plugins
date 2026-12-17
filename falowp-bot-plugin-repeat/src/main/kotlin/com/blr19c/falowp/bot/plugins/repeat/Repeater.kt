@@ -16,7 +16,12 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * 连续相同消息达到阈值时复读一次
  */
-@Plugin(name = "复读机", tag = "聊天", desc = "连续收到相同内容时跟随复读一次")
+@Plugin(
+    name = "复读机",
+    tag = "聊天",
+    desc = "连续收到相同内容时跟随复读一次",
+    helpRegex = """复读|自动复读(?:机)?"""
+)
 class Repeater : PluginLifecycle, Log, HelpProvider {
     override val help
         get() = help(accent = 0x3567C4) {

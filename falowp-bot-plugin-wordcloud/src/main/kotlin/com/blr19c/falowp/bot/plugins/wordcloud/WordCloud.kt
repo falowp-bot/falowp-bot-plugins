@@ -15,8 +15,7 @@ import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
 import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.hook.beforeHook
 import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
-import com.blr19c.falowp.bot.system.pluginConfigListProperty
-import com.blr19c.falowp.bot.system.resource.toMediaResource
+import com.blr19c.falowp.bot.system.systemDate
 import kotlinx.coroutines.*
 import java.time.LocalDate
 import java.util.UUID
@@ -26,13 +25,18 @@ import kotlin.time.Duration.Companion.hours
 /**
  * 用户消息词云，完整会话隔离、批量记录和逐会话发送
  */
-@Plugin(name = "词云", desc = "晚安时发送当前会话的当天词云")
+@Plugin(
+    name = "词云",
+    tag = "聊天",
+    desc = "晚安时发送当前会话的当天词云",
+    helpRegex = """(?i)(?:今日|每日|聊天|群聊)词云|词云图|word\s*cloud"""
+)
 class WordCloud : PluginLifecycle, Log, HelpProvider {
     override val help = help(accent = 0x6B48B6) {
         hero("今日词云", "晚安时，看看大家今天常用的词")
         section("生成方式") {
             item("按会话统计", "群聊和私聊分别统计，只使用当天的文字内容。")
-            item("自动发送", "晚安事件触发后，过滤屏蔽词，将词云发回原会话。没有可用词时跳过。")
+            item("自动发送", "晚安事件触发后，过滤停用词和屏蔽词，将词云发回原会话。没有可用词时跳过。")
         }
         note("消息较多时会截取部分内容统计，并在发送时标明。")
     }
@@ -77,12 +81,11 @@ class WordCloud : PluginLifecycle, Log, HelpProvider {
     /**
      * 保留天数包含今天
      */
-    private fun earliestDate(): LocalDate {
-        return LocalDate.now().minusDays(settings.retentionDays.toLong() - 1)
+    private fun earliestDate(today: LocalDate = systemDate()): LocalDate {
+        return today.minusDays(settings.retentionDays.toLong() - 1)
     }
 
     private val receive = beforeHook<ReceiveMessageHook> { (val message = receiveMessage) ->
-        val day = LocalDate.now()
         if (message.source.type !in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)) return@beforeHook
         if (message.content.message.isBlank() || message.source.id.isBlank() || message.self.id.isBlank()) return@beforeHook
         if (message.sender.id.isBlank() || message.sender.id == message.self.id) return@beforeHook
@@ -91,6 +94,7 @@ class WordCloud : PluginLifecycle, Log, HelpProvider {
             recordDropped("无法唯一定位机器人账号")
             return@beforeHook
         }
+        val day = systemDate()
         val session = WordCloudSession(adapter, message.self.id, message.source.id, message.source.type)
         if (listOf(adapter, session.bot, session.source).any { it.length > 128 }) {
             recordDropped("会话标识超过长度限制")
@@ -119,12 +123,14 @@ class WordCloud : PluginLifecycle, Log, HelpProvider {
     }
 
     private val cloud = eventListener<WordCloudEvent> { event ->
-        if (event.date < earliestDate() || event.date > LocalDate.now()) return@eventListener
+        val today = systemDate()
+        if (event.date !in earliestDate(today)..today) return@eventListener
         val writer = recorder ?: return@eventListener
+        val tokenizer = WordCloudTokenizer(WordCloudFilter.load())
         generation.run(
             day = event.date,
             prepare = { writer.flush() },
-            send = { session -> generate(session, event.date) },
+            send = { session -> generate(session, event.date, tokenizer) },
             failure = { session, ex ->
                 log().error("词云生成或发送失败，会话=${session.key}，日期=${event.date}", ex)
             }
@@ -134,25 +140,22 @@ class WordCloud : PluginLifecycle, Log, HelpProvider {
     /**
      * 分页统计一个会话，完成过滤和绘制后通过明确的机器人账号发送
      */
-    private suspend fun BotApi.generate(session: WordCloudSession, day: LocalDate): Boolean {
+    private suspend fun BotApi.generate(
+        session: WordCloudSession, day: LocalDate, tokenizer: WordCloudTokenizer
+    ): Boolean {
         (val countedWords = words, val limited) = withContext(Dispatchers.Default) {
-            statistics.count(session, day, settings.maxMessages, settings.maxTotalChars, settings.maxVocabulary)
+            statistics.count(session, day, settings.maxMessages, settings.maxTotalChars, settings.maxVocabulary, tokenizer)
         }
         val words = countedWords.toMutableMap()
         withPluginHook(this, WordCloudSegmentHook(words)) {
-            pluginConfigListProperty("blockWords") { emptyList() }.forEach(words::remove)
+            tokenizer.removeBlocked(words)
         }
-        val image = withContext(Dispatchers.Default) {
+        val message = withContext(Dispatchers.Default) {
             val context = currentCoroutineContext()
-            WordCloudRenderer.render(words) { context.ensureActive() }?.toMediaResource()
+            WordCloudRenderer.message(words, day, limited) { context.ensureActive() }
         } ?: return false
         val target = BotTarget(session.adapter, session.bot, session.source)
         val bot = AdapterApplication.resolveBot(target, WordCloud::class)
-        val title = if (limited) "$day 词云（消息较多，已截取部分内容统计）" else "$day 词云"
-        val message = SendMessage {
-            text(title)
-            image(image)
-        }
         if (session.type == SourceTypeEnum.GROUP) {
             bot.sendGroup(message, sourceId = session.source)
         } else {

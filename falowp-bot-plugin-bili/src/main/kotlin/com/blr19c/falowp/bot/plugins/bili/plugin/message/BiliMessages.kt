@@ -3,15 +3,11 @@ package com.blr19c.falowp.bot.plugins.bili.plugin.message
 import com.blr19c.falowp.bot.plugins.bili.api.auth.LoginState
 import com.blr19c.falowp.bot.plugins.bili.api.client.BiliApiException
 import com.blr19c.falowp.bot.plugins.bili.api.client.BiliErrorKind
-import com.blr19c.falowp.bot.plugins.bili.api.video.SummaryState
 import com.blr19c.falowp.bot.plugins.bili.plugin.BiliRuntime
-import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCards
 import com.blr19c.falowp.bot.plugins.bili.plugin.subscription.target
-import com.blr19c.falowp.bot.plugins.image.ImageUtils
 import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
 import com.blr19c.falowp.bot.system.plugin.message.*
-import com.blr19c.falowp.bot.system.resource.toMediaResource
 import kotlinx.coroutines.*
 
 /**
@@ -54,13 +50,7 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
         try {
             handle {
                 val qr = service.client.auth.createQrCode()
-                val image = withContext(Dispatchers.Default) {
-                    ImageUtils.qrCode(qr.url, 320).encodePng(compression = 1).toMediaResource()
-                }
-                sendReply(
-                    SendMessage.builder().text("B站账号登录\n请使用哔哩哔哩APP扫码并确认,三分钟内有效").image(image)
-                        .build()
-                )
+                sendReply(service.renderer.login(qr.url))
                 val state = service.client.auth.awaitLogin(qr.key)
                 if (state == LoginState.SUCCESS) {
                     service.client.auth.ensureDevice()
@@ -109,17 +99,7 @@ private fun summary(service: BiliRuntime): PluginRegister {
             for (id in ids) {
                 val video = service.client.video.detail(id)
                 val summary = service.client.video.summary(video)
-                val reason = when (summary.state) {
-                    SummaryState.AVAILABLE -> {
-                        sendReply(service.renderer.message(BiliCards.summary(video, summary)))
-                        continue
-                    }
-
-                    SummaryState.PENDING -> "摘要正在生成，请稍后再试"
-                    SummaryState.NO_SPEECH -> "没有识别到可以总结的语音"
-                    SummaryState.UNAVAILABLE -> "这个视频暂时无法生成摘要"
-                }
-                sendReply("${video.title}\n$reason\nhttps://www.bilibili.com/video/$id")
+                service.renderer.summary(video, summary)?.let { sendReply(it) }
             }
         }
     }
@@ -137,6 +117,7 @@ private suspend fun BotApi.handle(block: suspend BotApi.() -> Unit) {
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: BiliApiException) {
+        log().warn("B站请求未完成 类型:{} 业务码:{} HTTP状态:{}", ex.kind, ex.code, ex.status)
         sendReply(
             "B站请求未完成：${
                 when (ex.kind) {

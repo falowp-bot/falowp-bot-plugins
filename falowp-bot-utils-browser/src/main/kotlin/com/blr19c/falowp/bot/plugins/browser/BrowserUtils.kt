@@ -6,8 +6,8 @@ import com.blr19c.falowp.bot.plugins.browser.runtime.BrowserPool
 import com.blr19c.falowp.bot.system.plugin.PluginLifecycle
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.plugin.PluginUtils
+import com.blr19c.falowp.bot.system.plugin.help.CommonHelpRenderer
 import com.blr19c.falowp.bot.system.plugin.help.HelpPage
-import com.blr19c.falowp.bot.system.plugin.help.HelpRenderer
 import com.blr19c.falowp.bot.system.readResource
 import com.microsoft.playwright.Browser
 import com.microsoft.playwright.BrowserContext
@@ -23,7 +23,7 @@ import java.nio.file.Path
  */
 @PluginUtils
 @Suppress("unused")
-object BrowserUtils : PluginLifecycle, HelpRenderer {
+object BrowserUtils : PluginLifecycle, CommonHelpRenderer {
     @Volatile
     private var pool: BrowserPool? = runBlocking { BrowserPool.create(BrowserConfig()) }
 

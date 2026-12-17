@@ -3,8 +3,8 @@ package com.blr19c.falowp.bot.plugins.image.help
 import com.blr19c.falowp.bot.plugins.image.ImageCanvas
 import com.blr19c.falowp.bot.plugins.image.ImageUtils
 import com.blr19c.falowp.bot.system.plugin.PluginUtils
+import com.blr19c.falowp.bot.system.plugin.help.CommonHelpRenderer
 import com.blr19c.falowp.bot.system.plugin.help.HelpPage
-import com.blr19c.falowp.bot.system.plugin.help.HelpRenderer
 import com.blr19c.falowp.bot.system.plugin.help.help
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,7 +14,7 @@ import java.awt.Color
  * 本地帮助渲染器，按内容计算画布高度后一次绘制并编码
  */
 @PluginUtils
-internal object ImageHelp : HelpRenderer {
+internal object ImageHelp : CommonHelpRenderer {
     override val order = 100
 
     override suspend fun renderHelp(page: HelpPage): ByteArray = withContext(Dispatchers.Default) {

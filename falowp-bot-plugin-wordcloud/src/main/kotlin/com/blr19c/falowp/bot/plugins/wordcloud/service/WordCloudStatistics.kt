@@ -1,6 +1,5 @@
 package com.blr19c.falowp.bot.plugins.wordcloud.service
 
-import com.hankcs.hanlp.HanLP
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.time.LocalDate
@@ -15,9 +14,6 @@ internal class WordCloudStatistics(private val store: WordCloudStore) {
      */
     data class Result(val words: Map<String, Int>, val limited: Boolean)
 
-    private val punctuation = Regex("[\\pP\\p{Punct}]")
-
-
     /**
      * 在固定消息快照内统计词频，达到资源上限时标记结果不完整
      */
@@ -26,9 +22,10 @@ internal class WordCloudStatistics(private val store: WordCloudStore) {
         day: LocalDate,
         maxMessages: Int,
         maxCharacters: Int,
-        maxWords: Int
+        maxWords: Int,
+        tokenizer: WordCloudTokenizer
     ): Result {
-        val counts = mutableMapOf<String, Int>()
+        val counts = tokenizer.newCounts()
         val upper = store.upperBound(session, day)
         var cursor = 0L
         var messages = 0
@@ -44,11 +41,10 @@ internal class WordCloudStatistics(private val store: WordCloudStore) {
                 if (text.length < body.length) limited = true
                 characters += text.length
                 messages++
-                for (term in HanLP.segment(text)) {
-                    val word = term.word.replace(punctuation, "").trim()
-                    if (word.isEmpty() || word.length > 64 || word.any(Char::isISOControl)) continue
-                    if (counts.containsKey(word) || counts.size < maxWords) {
-                        counts[word] = (counts[word] ?: 0) + 1
+                for (word in tokenizer.tokens(text)) {
+                    val count = counts[word]
+                    if (count != null || counts.size < maxWords) {
+                        counts[word] = (count ?: 0) + 1
                     } else {
                         limited = true
                     }

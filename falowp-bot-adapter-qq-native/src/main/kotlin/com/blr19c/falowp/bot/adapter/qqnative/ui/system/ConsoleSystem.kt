@@ -12,7 +12,7 @@ import com.blr19c.falowp.bot.system.scheduling.Scheduling
 import com.blr19c.falowp.bot.system.scheduling.SchedulingTaskInfo
 import com.blr19c.falowp.bot.system.scheduling.cron.ApplicationInitTrigger
 import com.blr19c.falowp.bot.system.scheduling.tasks.GreetingTask
-import com.blr19c.falowp.bot.system.systemConfigProperty
+import com.blr19c.falowp.bot.system.systemZoneOffset
 import com.sun.management.OperatingSystemMXBean
 import com.sun.management.UnixOperatingSystemMXBean
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +57,7 @@ internal suspend fun systemSnapshot(): Map<String, Any?> = withContext(Dispatche
             )
         },
         "components" to registeredComponents(tasks),
-        "scheduleOffset" to systemConfigProperty("zoneOffset") { "+8" },
+        "scheduleOffset" to systemZoneOffset().id.replace("Z", "+00:00"),
         "schedules" to tasks.map { (val id, val originalClass, val trigger) ->
             val name = when {
                 originalClass != GreetingTask::class.qualifiedName -> originalClass.substringAfterLast('.')

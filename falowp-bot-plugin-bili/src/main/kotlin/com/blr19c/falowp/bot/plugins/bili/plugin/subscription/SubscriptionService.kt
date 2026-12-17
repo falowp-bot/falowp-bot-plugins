@@ -28,7 +28,8 @@ internal class SubscriptionService(private val client: BiliClient, private val s
         val page =
             if (dynamic && subscriptions.none { it.dynamic }) client.dynamic.page(DynamicPageRequest(uid)) else null
         val status = if (live && subscriptions.none { it.live }) {
-            client.live.rooms(listOf(uid)).find { it.uid == uid }?.liveStatus
+            // 尚未开通直播间时按未开播建立基线，后续首次开播也要推送
+            client.live.rooms(listOf(uid)).find { it.uid == uid }?.liveStatus ?: 0
         } else author.liveStatus
         val next = author.copy(
             subscriptions = updated,

@@ -16,7 +16,12 @@ import tools.jackson.databind.node.ArrayNode
 /**
  * 肯德基疯狂星期四
  */
-@Plugin(name = "肯德基疯狂星期四", tag = "聊天", desc = "每周四中午推送一条疯狂星期四文案")
+@Plugin(
+    name = "肯德基疯狂星期四",
+    tag = "聊天",
+    desc = "每周四中午推送一条疯狂星期四文案",
+    helpRegex = """(?i)(?:肯德基|KFC)(?:\s*疯狂星期四)?|疯狂星期四|疯四"""
+)
 class KFC : HelpProvider {
     override val help = help(accent = 0xBF2334) {
         hero("疯狂星期四", "每周四 12:00 · 群聊推送")
@@ -30,7 +35,7 @@ class KFC : HelpProvider {
             val randomIndex = Random.nextInt(jsonNode.size())
             jsonNode[randomIndex].safeString()
         }
-        sendConfiguredGroups(SendMessage.builder(message).build(), pluginConfig("groups").toJsonNode())
+        sendConfiguredGroups(SendMessage { text(message) }, pluginConfig("groups").toJsonNode())
     }
 
     init {

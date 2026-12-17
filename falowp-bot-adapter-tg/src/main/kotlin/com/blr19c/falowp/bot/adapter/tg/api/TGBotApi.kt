@@ -74,7 +74,7 @@ class TGBotApi(receiveMessage: ReceiveMessage, originalClass: KClass<*>) : BotAp
      */
     suspend fun send(reference: Boolean = false, block: TelegramMessageBuilder.() -> Unit): List<Long> {
         val chatId = receiveMessage.source.id.toLong()
-        val chain = TelegramMessageBuilder(chatId).apply(block).build()
+        val chain = buildMessage { telegram(block) }
         val hook = SendMessageHook(mutableListOf(chain))
         var ids: List<Long>? = null
         withPluginHook(this, hook) {

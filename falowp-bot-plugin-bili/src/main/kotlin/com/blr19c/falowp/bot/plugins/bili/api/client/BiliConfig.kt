@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.plugins.bili.api.client
 
+import com.blr19c.falowp.bot.system.web.commonUserAgent
 import java.net.URI
 
 /**
@@ -10,7 +11,7 @@ class BiliConfig(
     val retries: Int = 2,
     val maxResponseBytes: Int = 8 * 1024 * 1024,
     val requestIntervalMillis: Long = 300,
-    val userAgent: String = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+    val userAgent: String = commonUserAgent(),
     val apiBase: String = "https://api.bilibili.com",
     val passportBase: String = "https://passport.bilibili.com",
     val liveBase: String = "https://api.live.bilibili.com",

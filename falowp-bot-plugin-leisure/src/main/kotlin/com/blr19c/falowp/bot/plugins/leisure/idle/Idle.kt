@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.plugins.leisure.idle
 import com.blr19c.falowp.bot.plugins.leisure.push.sendConfiguredGroups
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.SendMessage
+import com.blr19c.falowp.bot.system.api.SendMessageChain
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
 import com.blr19c.falowp.bot.system.plugin.help.help
@@ -10,19 +11,26 @@ import com.blr19c.falowp.bot.system.plugin.task.cronScheduling
 import com.blr19c.falowp.bot.system.pluginConfig
 import com.blr19c.falowp.bot.system.pluginConfigProperty
 import com.blr19c.falowp.bot.system.systemConfigProperty
+import com.blr19c.falowp.bot.system.systemDate
 import com.blr19c.falowp.bot.system.web.webclient
 import io.ktor.client.plugins.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.net.URI
 import java.time.LocalDate
-import java.time.ZoneOffset
-import kotlinx.coroutines.CancellationException
 
 /**
  * 每天推送日期、发薪倒计时及中国大陆节假日安排
  */
-@Plugin(name = "摸鱼", tag = "聊天", desc = "每天上午推送发薪日和假期倒计时")
+@Plugin(
+    name = "摸鱼",
+    tag = "聊天",
+    desc = "每天上午推送发薪日和假期倒计时",
+    helpRegex = """摸鱼(?:提醒|日历|日报)|发薪倒计时"""
+)
 class Idle : Log, HelpProvider {
     override val help = help(accent = 0x087E77) {
         hero("摸鱼提醒", "每天 10:00 · 群聊推送")
@@ -34,8 +42,7 @@ class Idle : Log, HelpProvider {
     }
 
     private val idle = cronScheduling("0 0 10 * * ?") {
-        val zone = ZoneOffset.of(systemConfigProperty("zoneOffset") { "+8" })
-        val today = LocalDate.now(zone)
+        val today = systemDate()
         val source = pluginConfigProperty("holidayUrl") {
             "https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/{year}.json"
         }
@@ -56,9 +63,26 @@ class Idle : Log, HelpProvider {
                 log().warn("摸鱼日历加载${year}年节假日失败：${ex.javaClass.simpleName}")
             }
         }
-        val calendar = HolidayCalendar(years, days)
-        val message = idleMessage(today, systemConfigProperty("nickname"), calendar)
-        sendConfiguredGroups(SendMessage.builder(message).build(), pluginConfig("groups").toJsonNode())
+        val message = buildMessage(today, HolidayCalendar(years, days))
+        sendConfiguredGroups(message, pluginConfig("groups").toJsonNode())
+    }
+
+    /**
+     * 一次生成后复用于所有目标群，图片不可用时保留文字提醒
+     */
+    private suspend fun buildMessage(today: LocalDate, calendar: HolidayCalendar): SendMessageChain {
+        if (pluginConfigProperty("imageEnabled").toBooleanStrict()) {
+            val tip = idleTip(today, pluginConfig("tip").toJsonNode())
+            try {
+                val bytes = withContext(Dispatchers.Default) { IdleRenderer.render(today, calendar, tip) }
+                return SendMessage { image(bytes) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                log().warn("摸鱼日历绘制失败，改用文字推送", ex)
+            }
+        }
+        return SendMessage { text(idleMessage(today, systemConfigProperty("nickname"), calendar)) }
     }
 
     init {

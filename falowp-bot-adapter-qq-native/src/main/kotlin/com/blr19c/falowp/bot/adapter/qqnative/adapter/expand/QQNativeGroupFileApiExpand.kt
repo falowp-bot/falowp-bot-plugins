@@ -9,7 +9,6 @@ import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.capability.NativeCapabilityScope
 import com.blr19c.falowp.bot.adapter.qqnative.adapter.expand.model.*
 import com.blr19c.falowp.bot.system.api.ApiAuth
-import com.blr19c.falowp.bot.system.api.SendMessage
 import java.net.URI
 import java.nio.file.Path
 
@@ -173,11 +172,9 @@ suspend fun QQNativeBotApi.uploadGroupFile(
 suspend fun QQNativeBotApi.uploadGroupFile(
     file: URI, name: String, folderId: String = "",
     groupId: String = receiveMessage.source.id
-) = sendGroup(
-    SendMessage.builder().append(QQNativeFileMessage(file, name, folderId)).build(),
-    sourceId = groupId
-)
-
+) = sendGroup(sourceId = groupId) {
+    append(QQNativeFileMessage(file, name, folderId))
+}
 
 /**
  * 继续读取同一目录下的群文件

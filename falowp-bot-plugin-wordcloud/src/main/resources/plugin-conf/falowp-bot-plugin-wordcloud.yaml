@@ -4,8 +4,36 @@ bot:
       - "com.blr19c.falowp.bot.plugins"
   plugin:
     wordcloud:
-      # 不参与词云统计的词语
+      # 随图文案，{date} 为词云对应的日期。填 "" 只发图片
+      captions:
+        daily: "{date} 的词云来啦，看看哪个词最眼熟？"
+        limited: "{date} 聊得真热闹！这张词云只用了一部分聊天记录。"
+      # 词表支持用空格或换行分隔，也可以在 application.yaml 中用列表替换，[] 表示清空
+      # 保留单字或不拆分的短语，例如 ["小花落"]
+      keepWords: "小花落"
+      # 屏蔽词优先于保留词，保留词优先于分词后的普通过滤规则
       blockWords: []
+      filter:
+        # 最短词长，1..64。设为 1 允许单字和单个字母
+        minLength: 2
+        # 英文匹配和词频统计忽略大小写
+        ignoreCase: true
+        # 过滤纯数字和带数字的时间词（例如 12月）
+        ignoreNumbers: true
+        ignoreNumericTime: true
+        # 使用 HanLP 自带的停用词库，可独立关闭
+        useHanlpStopWords: true
+        # 按 HanLP 词性前缀过滤，依次为区别词、连词、副词、叹词、数词、拟声词、
+        # 介词、量词、代词、助词、标点、语气词和状态词
+        excludedPos: "b c d e m o p q r u w y z"
+        # 补充停用词
+        stopWords: >-
+          今天 昨天 明天 现在 刚才 刚刚 一起 知道 看看 应该 可能 觉得
+          感觉 不会 不能 不要 还是 出来 一下 一点 确实 不够 不如 不到 是不是
+        # 分词前按字面剔除链接及消息占位符，不会请求这些地址
+        # noinspection HttpUrlsUsage
+        linkPrefixes: "https:// http:// www."
+        placeholders: "[图片] [动画表情] [表情] [语音] [视频] [文件]"
       # 待写入队列上限，队列满时丢弃新记录并输出告警
       queueCapacity: 2000
       # 保留天数，包含今天；旧版表不自动清理

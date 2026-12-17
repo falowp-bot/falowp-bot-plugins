@@ -1,123 +1,174 @@
 package com.blr19c.falowp.bot.plugins.bili.plugin.render
 
+import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCardFrame.AVATAR
+import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCardFrame.BODY
+import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCardFrame.CONTENT
+import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCardFrame.GAP
+import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCardFrame.INK
+import com.blr19c.falowp.bot.plugins.bili.plugin.render.BiliCardFrame.MUTED
 import com.blr19c.falowp.bot.plugins.image.ImageCanvas
 import com.blr19c.falowp.bot.plugins.image.ImageUtils
 import com.blr19c.falowp.bot.plugins.image.TextAlign
 import com.blr19c.falowp.bot.plugins.image.TextOverflow.ELLIPSIS
 import java.awt.Color
 import java.awt.Font
-import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 
 /**
- * 动态、直播和视频摘要共用的卡片布局
- * 各段按实际排版高度定位，整张卡片只编码一次
+ * 动态以正文为主，视频优先展示封面和摘要
+ * 所有坐标相对于卡片内容区域，测量和绘制共用同一组排版参数
  */
-internal class BiliCardCanvas(private val card: BiliCard, private val pictures: List<BufferedImage>) {
-    private val author = card.author.ifBlank { "哔哩哔哩" }
-    private val title = Paragraph(card.title.take(160), ImageUtils.font(35, Font.BOLD), 3)
-    private val body = Paragraph(
-        card.body.take(1800).takeUnless { it == card.title && card.title.length <= 160 }.orEmpty(),
-        ImageUtils.font(25), 64
-    )
-    private val details = card.details.filter { it.isNotBlank() }.take(8).map {
-        Paragraph(it.take(160), ImageUtils.font(22), 3, CONTENT - 52)
-    }
-    private val pictureHeight = when (pictures.size) {
-        0 -> 0
-        1 -> pictures.first().height.coerceAtMost(480)
-        else -> (CONTENT - (pictures.size - 1) * GAP) / pictures.size
-    }
-
-    fun render(): ByteArray {
-        val titleY = 158
-        val bodyY = titleY + title.height + if (title.height > 0) 18 else 0
-        val pictureY = bodyY + body.height + if (body.height > 0) 24 else 0
-        val detailsY = pictureY + pictureHeight + if (pictures.isEmpty()) 0 else 24
-        val detailsHeight = if (details.isEmpty()) 0 else 30 + details.sumOf { it.height + 14 }
-        val footerY = detailsY + detailsHeight + 12
-        return ImageUtils.canvas(900, footerY + 112, opaque = true) {
-            background(linearGradient(0, 0, width, height, Color(0xffe4ef), Color(0xe1efff)))
-            rect(30, 30, width - 60, height - 60, Color.WHITE, radius = 32)
-            header()
-            title.draw(this, LEFT, titleY, Color(0x18253e))
-            body.draw(this, LEFT, bodyY, Color(0x3a475e))
-            gallery(pictureY)
-            if (details.isNotEmpty()) {
-                rect(LEFT, detailsY, CONTENT, detailsHeight, Color(0xf3f6fc), radius = 18)
-                var top = detailsY + 22
-                for (detail in details) {
-                    detail.draw(this, LEFT + 26, top, Color(0x425576))
-                    top += detail.height + 14
+internal class BiliCardCanvas(
+    private val card: BiliCard,
+    private val pictures: List<BufferedImage>,
+    private val avatar: BufferedImage?
+) {
+    fun summary(): ByteArray {
+        val cover = pictures.firstOrNull()?.fit(CONTENT, 650)
+        val title = headline(54)
+        val body = Paragraph(card.body, 37, CONTENT, 64)
+        val timeWidth = card.chapters.maxOfOrNull { ImageUtils.measureText(it.time, CLOCK).width } ?: 0
+        val chapters = card.chapters.map { Chapter(it, timeWidth.coerceAtMost(180)) }
+        val titleY = AVATAR + 48 + (cover?.let { it.height + 44 } ?: 0)
+        val headingY = titleY + title.space(50)
+        val bodyY = headingY + 72
+        val chaptersY = bodyY + body.space(44)
+        val bottom = if (chapters.isEmpty()) bodyY + body.height else chaptersY + chapters.sumOf { it.height } - 24
+        return BiliCardFrame.render(card, bottom) {
+            author(CONTENT - 340, VIOLET)
+            text(card.url.substringAfterLast('/'), CONTENT - 320, 37, BiliCardFonts.latin(31), MUTED,
+                320, 1, ELLIPSIS, TextAlign.RIGHT)
+            if (cover != null) {
+                val x = (CONTENT - cover.width) / 2
+                val y = AVATAR + 48
+                cover.draw(this, x, y)
+                if (card.duration > 0 && cover.width >= 240 && cover.height >= 120) {
+                    duration(x + cover.width - 20, y + cover.height - 20)
                 }
             }
-            line(LEFT, footerY, LEFT + CONTENT, footerY, Color(0xe8ecf3), 2f)
-            text("哔哩哔哩", LEFT, footerY + 22, ImageUtils.font(22, Font.BOLD), PINK)
-            text(
-                card.url, LEFT + 120, footerY + 24, ImageUtils.font(19), MUTED,
-                CONTENT - 120, 1, ELLIPSIS, TextAlign.RIGHT
-            )
-        }.encodePng(compression = 1)
+            sparkle(18, headingY + 18, 20)
+            sparkle(40, headingY + 4, 8)
+            text("AI 总结", 60, headingY, BiliCardFonts.font(40, Font.BOLD), VIOLET)
+            title.draw(this, 0, titleY, INK)
+            body.draw(this, 0, bodyY, BODY)
+            var top = chaptersY
+            for ([index, chapter] in chapters.withIndex()) {
+                chapter.draw(this, top, index == chapters.lastIndex)
+                top += chapter.height
+            }
+        }
     }
 
-    private fun ImageCanvas.header() {
-        val initial = author.substring(0, author.offsetByCodePoints(0, 1))
-        circle(106, 96, 36, linearGradient(70, 60, 142, 132, Color(0xff87af), Color(0xf04b8c)))
-        text(initial, 70, 74, ImageUtils.font(33, Font.BOLD), Color.WHITE, 72, 1, ELLIPSIS, TextAlign.CENTER)
-        text(author, 164, 59, ImageUtils.font(28, Font.BOLD), Color(0x223251), 480, 1, ELLIPSIS)
-        text(TIME.format(Instant.ofEpochSecond(card.timestamp)), 164, 104, ImageUtils.font(20), MUTED)
-        rect(670, 69, 160, 54, Color(0xffedf4), radius = 27)
-        text(card.label, 680, 80, ImageUtils.font(23, Font.BOLD), PINK, 140, 1, ELLIPSIS, TextAlign.CENTER)
-    }
-
-    /**
-     * 单张配图等比完整显示，多张配图居中裁成等大的方格
-     */
-    private fun ImageCanvas.gallery(top: Int) {
-        for ([index, picture] in pictures.withIndex()) {
-            val single = pictures.size == 1
-            val size = if (single) CONTENT else pictureHeight
-            val left = LEFT + index * (size + GAP)
-            val ratio = if (single) pictureHeight.toDouble() / picture.height
-            else size.toDouble() / minOf(picture.width, picture.height)
-            val w = (picture.width * ratio).roundToInt().coerceAtLeast(1)
-            val h = (picture.height * ratio).roundToInt().coerceAtLeast(1)
-            rect(left, top, size, pictureHeight, Color(0xf4f6fa), radius = 18)
-            val frame = RoundRectangle2D.Double(
-                left.toDouble(), top.toDouble(), size.toDouble(), pictureHeight.toDouble(), 36.0, 36.0
-            )
-            clip(frame) {
-                image(picture, left + (size - w) / 2, top + (pictureHeight - h) / 2, w, h)
+    fun dynamic(): ByteArray {
+        val title = headline(50)
+        val body = Paragraph(card.body.takeUnless { it == card.title }.orEmpty(), 38, CONTENT, 64)
+        val quote = Paragraph(card.details.joinToString("\n"), 30, CONTENT - 64, 8)
+        val gallery = gallery(pictures)
+        val photoHeight = gallery.maxOfOrNull { it.height } ?: 0
+        val titleY = AVATAR + 50
+        val bodyY = titleY + title.space(24)
+        val quoteY = bodyY + body.space(42)
+        val photoY = quoteY + quote.space(82)
+        val bottom = when {
+            gallery.isNotEmpty() -> photoY + photoHeight
+            quote.height > 0 -> quoteY + quote.height + 52
+            body.height > 0 -> bodyY + body.height
+            else -> titleY + title.height
+        }
+        return BiliCardFrame.render(card, bottom) {
+            author(CONTENT, BiliSky.DAY.accent)
+            title.draw(this, 0, titleY, INK)
+            body.draw(this, 0, bodyY, BODY)
+            if (quote.height > 0) {
+                rect(0, quoteY, CONTENT, quote.height + 52, Color(0xeff7ff), 20)
+                rect(0, quoteY + 22, 6, quote.height + 8, BiliSky.DAY.accent, 3)
+                quote.draw(this, 32, quoteY + 26, BODY)
+            }
+            var left = (CONTENT - gallery.sumOf { it.width } - GAP * (gallery.size - 1)) / 2
+            for (photo in gallery) {
+                photo.draw(this, left, photoY + (photoHeight - photo.height) / 2)
+                left += photo.width + GAP
             }
         }
     }
 
     /**
-     * 测量和绘制使用相同的字体、宽度、行数与行距
+     * 长标题末尾的分区或作者信息可以独占一行时，保留完整的括号内容
      */
-    private class Paragraph(
-        private val value: String,
-        private val font: Font,
-        private val lines: Int,
-        private val width: Int = CONTENT
-    ) {
-        val height = if (value.isBlank()) 0 else ImageUtils.measureText(value, font, width, lines, ELLIPSIS, 7).height
+    private fun headline(size: Int): Paragraph {
+        val title = card.title.trim().take(1800)
+        val start = title.lastIndexOf('【')
+        val font = BiliCardFonts.font(size, Font.BOLD)
+        val separate = start > 0 && title.endsWith('】') && '\n' !in title &&
+                ImageUtils.measureText(title, font).width > CONTENT &&
+                ImageUtils.measureText(title.substring(start), font).width <= CONTENT &&
+                ImageUtils.measureText(title.substring(0, start), font, CONTENT).lineCount <= 2
+        val value = if (separate) title.substring(0, start).trimEnd() + "\n" + title.substring(start) else title
+        return Paragraph(value, size, CONTENT, 3, bold = true)
+    }
+
+    private fun ImageCanvas.author(width: Int, accent: Color) {
+        val name = card.author.ifBlank { "哔哩哔哩" }
+        BiliCardFrame.portrait(this, avatar, name, AVATAR, accent)
+        val font = BiliCardFonts.font(46, Font.BOLD)
+        val top = (AVATAR - ImageUtils.measureText(name, font, width - 144, 1, ELLIPSIS).height) / 2
+        text(name, 144, top, font, INK, width - 144, 1, ELLIPSIS)
+    }
+
+    private fun ImageCanvas.duration(right: Int, bottom: Int) {
+        val label = formatDuration(card.duration)
+        val font = BiliCardFonts.latin(26, Font.BOLD)
+        val left = right - ImageUtils.measureText(label, font).width - 64
+        rect(left, bottom - 48, right - left, 48, Color(0, 0, 0, 175), 14)
+        translate(left + 18, bottom - 34) {
+            path(Color.WHITE) {
+                moveTo(0.0, 0.0)
+                lineTo(0.0, 20.0)
+                lineTo(16.0, 10.0)
+                closePath()
+            }
+        }
+        text(label, left + 46, bottom - 35, font, Color.WHITE)
+    }
+
+    private fun ImageCanvas.sparkle(x: Int, y: Int, radius: Int) = translate(x, y) {
+        val r = radius.toDouble()
+        path(linearGradient(-radius, -radius, radius, radius, Color(0x4288ff), Color(0xe549e4))) {
+            moveTo(0.0, -r)
+            quadTo(r * .18, -r * .18, r, 0.0)
+            quadTo(r * .18, r * .18, 0.0, r)
+            quadTo(-r * .18, r * .18, -r, 0.0)
+            quadTo(-r * .18, -r * .18, 0.0, -r)
+        }
+    }
+
+    private class Chapter(private val chapter: BiliChapter, private val timeWidth: Int) {
+        private val left = 42 + timeWidth + 32
+        private val title = Paragraph(chapter.title, 33, CONTENT - left, 3)
+        val height = maxOf(34, title.height) + 24
+
+        fun draw(canvas: ImageCanvas, top: Int, last: Boolean) {
+            if (!last) canvas.line(12, top + 16, 12, top + 16 + height, Color(0xcfc7ee), 3f)
+            canvas.circle(12, top + 16, 9, VIOLET)
+            canvas.text(chapter.time, 42, top + 5, CLOCK, VIOLET, timeWidth, 1, ELLIPSIS)
+            title.draw(canvas, left, top, BODY)
+        }
+    }
+
+    private class Paragraph(value: String, size: Int, private val width: Int, private val lines: Int, bold: Boolean = false) {
+        private val font = BiliCardFonts.font(size, if (bold) Font.BOLD else Font.PLAIN)
+        private val text = value.trim().take(1800)
+        val height = if (text.isBlank()) 0 else ImageUtils.measureText(text, font, width, lines, ELLIPSIS, 7).height
+
+        fun space(gap: Int) = if (height == 0) 0 else height + gap
 
         fun draw(canvas: ImageCanvas, x: Int, y: Int, color: Color) {
-            if (height > 0) canvas.text(value, x, y, font, color, width, lines, ELLIPSIS, lineSpacing = 7)
+            if (height > 0) canvas.text(text, x, y, font, color, width, lines, ELLIPSIS, lineSpacing = 7)
         }
     }
 
     private companion object {
-        const val LEFT = 70
-        const val CONTENT = 760
-        const val GAP = 14
-        val PINK = Color(0xd33575)
-        val MUTED = Color(0x76849b)
-        val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy.MM.dd  HH:mm").withZone(ZoneId.of("Asia/Shanghai"))
+        val CLOCK = BiliCardFonts.latin(30, Font.BOLD)
+        val VIOLET = BiliSky.PLANET.accent
     }
 }

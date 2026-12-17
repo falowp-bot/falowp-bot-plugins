@@ -16,7 +16,12 @@ import com.blr19c.falowp.bot.system.plugin.unregisterAll
 /**
  * B站插件入口，只有启用业务功能时才创建客户端、消息和定时任务
  */
-@Plugin(name = "B站订阅", tag = "订阅", desc = "管理 B 站账号和当前会话的订阅")
+@Plugin(
+    name = "B站订阅",
+    tag = "订阅",
+    desc = "管理 B 站账号和当前会话的订阅",
+    helpRegex = """(?i)(?:B\s*站|哔哩哔哩|bilibili)(?:\s*订阅)?"""
+)
 class BiliPlugin : PluginLifecycle, HelpProvider {
     override val help
         get() = runtime?.config?.helpContent() ?: help { }

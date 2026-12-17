@@ -20,7 +20,12 @@ import com.blr19c.falowp.bot.system.plugin.message.message
 /**
  * 内置 AI 聊天
  */
-@Plugin(name = "AI", tag = "聊天", desc = "在群聊或私聊中向 AI 提问")
+@Plugin(
+    name = "AI",
+    tag = "聊天",
+    desc = "在群聊或私聊中向 AI 提问",
+    helpRegex = """(?i)AI\s*(?:聊天|对话|问答)|智能问答"""
+)
 class AiChat : PluginLifecycle, HelpProvider {
     override val help
         get() = help(accent = 0x4856BA) {

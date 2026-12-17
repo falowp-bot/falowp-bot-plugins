@@ -1,6 +1,5 @@
 package com.blr19c.falowp.bot.plugins.repeat.service
 
-import com.blr19c.falowp.bot.system.api.EmojiSendMessage
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.api.SendMessage
 import com.blr19c.falowp.bot.system.api.SendMessageChain
@@ -29,12 +28,12 @@ internal object RepeatContent {
             addAll(listOf(images.size.toString()))
             addAll(images)
         }
-        val message = SendMessage.builder()
-            .at(content.at.map { it.id })
-            .text(content.message)
-            .image(content.image)
-            .emoji(content.emoji.map { EmojiSendMessage(it.id, it.type, it.display) })
-            .build()
+        val message = SendMessage {
+            for (user in content.at) at(user.id)
+            text(content.message)
+            image(content.image)
+            for ((val id, val type, val display) in content.emoji) emoji(id, type, display)
+        }
         return RepeatMessage(signature(fields), message)
     }
 
@@ -42,7 +41,7 @@ internal object RepeatContent {
      * 创建戳一戳内容，摘要与普通消息分开
      */
     fun nudge(target: String): RepeatMessage<SendMessageChain> {
-        return RepeatMessage(signature(listOf("nudge", target)), SendMessage.builder().nudge(target).build())
+        return RepeatMessage(signature(listOf("nudge", target)), SendMessage { nudge(target) })
     }
 
     /**

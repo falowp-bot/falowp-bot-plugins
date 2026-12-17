@@ -5,7 +5,6 @@ import com.blr19c.falowp.bot.system.api.EmojiSendMessage
 import com.blr19c.falowp.bot.system.api.MessageDsl
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.api.SendMessage
-import com.blr19c.falowp.bot.system.api.SendMessageChain
 import com.blr19c.falowp.bot.system.plugin.message.MessageMatch
 import com.blr19c.falowp.bot.system.resource.MediaResource
 
@@ -30,10 +29,8 @@ fun MessageMatch.Build.telegram(predicate: TelegramMessage.() -> Boolean = { tru
 @Suppress("unused")
 class TelegramMessageBuilder internal constructor(
     private val chatId: Long?,
-    private val builder: SendMessage.Builder = SendMessage.builder()
+    private val builder: SendMessage.Builder
 ) {
-
-    internal fun build(): SendMessageChain = builder.build()
 
     private fun add(message: SendMessage) {
         builder.append(message)
