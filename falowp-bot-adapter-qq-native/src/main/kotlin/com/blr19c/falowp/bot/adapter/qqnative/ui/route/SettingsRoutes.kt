@@ -1,6 +1,8 @@
 package com.blr19c.falowp.bot.adapter.qqnative.ui.route
 
+import com.blr19c.falowp.bot.adapter.qqnative.adapter.QQNativeApplication
 import com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi.NativeDeviceStore
+import com.blr19c.falowp.bot.adapter.qqnative.core.storage.NativeStorage
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
 import com.blr19c.falowp.bot.adapter.qqnative.ui.audit.ConsoleAudit
 import com.blr19c.falowp.bot.adapter.qqnative.ui.audit.audit
@@ -36,6 +38,32 @@ internal fun Route.settingsRoutes(sessions: ConsoleSessions, login: ConsoleLogin
             val account = status().chatAccount(request.headers[ConsoleHeaders.ACCOUNT])
             account.diagnostics.resume(body.text("revision", 64))
             respond(HttpStatusCode.NoContent)
+        }
+    }
+    get("/api/settings/ntqq") {
+        call.consoleRequest(sessions, ConsoleRole.OWNER) {
+            val account = status().chatAccount(request.headers[ConsoleHeaders.ACCOUNT])
+            val storage = NativeStorage.current
+            val backend = when {
+                !storage.persistHistory -> "memory"
+                storage.shared -> "db"
+                else -> "sqlite"
+            }
+            respond(mapOf(
+                "revision" to QQNativeApplication.client.restartRevision(account.id),
+                "backend" to backend, "retentionDays" to storage.settings.retentionDays
+            ))
+        }
+    }
+    post("/api/settings/ntqq/restart") {
+        call.consoleRequest(sessions, ConsoleRole.OWNER) {
+            val body = jsonBody(8192)
+            val account = status().chatAccount(request.headers[ConsoleHeaders.ACCOUNT])
+            audit("重启 NTQQ", account.id)
+            val result = sessions.verifyOwner(this, body.path("password").asString(""))
+            if (result != HttpStatusCode.NoContent) return@consoleRequest respond(result)
+            val accepted = QQNativeApplication.client.restart(account.id, body.text("revision", 64))
+            respond(if (accepted) HttpStatusCode.Accepted else HttpStatusCode.Conflict)
         }
     }
     get("/api/settings/qq-device") {

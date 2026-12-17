@@ -15,9 +15,21 @@ internal data class HistoryKey(val account: String, val chatType: Int, val peer:
 }
 
 /**
+ * 清理范围必须包含原生会话标识，私聊使用 UID，群聊使用群号
+ */
+internal data class HistoryScope(val account: String, val chatType: Int, val peer: String) {
+    init {
+        require(account.isNotBlank() && chatType in 1..2 && peer.isNotBlank())
+    }
+
+    operator fun contains(key: HistoryKey) = key.account == account && key.chatType == chatType && key.peer == peer
+}
+
+/**
  * 按账号及会话隔离的消息原文存储接口
  */
 internal interface MessageHistory {
+    suspend fun clear(scope: HistoryScope)
     suspend fun get(key: HistoryKey): JsonNode?
     suspend fun put(key: HistoryKey, message: JsonNode)
 
@@ -32,6 +44,10 @@ internal interface MessageHistory {
  */
 internal class MemoryMessageHistory(private val capacity: Int = 8192) : MessageHistory {
     private val entries = linkedMapOf<HistoryKey, JsonNode>()
+    override suspend fun clear(scope: HistoryScope) {
+        synchronized(entries) { entries.keys.removeIf { it in scope } }
+    }
+
     override suspend fun find(account: String, message: String): List<HistoryKey> = synchronized(entries) {
         entries.keys.filter { (val keyAccount = account, val keyMessage = message) ->
             keyAccount == account && keyMessage == message

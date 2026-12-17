@@ -4,13 +4,17 @@ bot:
       - "com.blr19c.falowp.bot.plugins"
   plugin:
     wordcloud:
+      card:
+        title: "今日词云"
+        limited: "部分记录"
+        signature: "{nickname}"
       # 随图文案，{date} 为词云对应的日期。填 "" 只发图片
       captions:
         daily: "{date} 的词云来啦，看看哪个词最眼熟？"
         limited: "{date} 聊得真热闹！这张词云只用了一部分聊天记录。"
       # 词表支持用空格或换行分隔，也可以在 application.yaml 中用列表替换，[] 表示清空
-      # 保留单字或不拆分的短语，例如 ["小花落"]
-      keepWords: "小花落"
+      # 保留单字或不拆分的短语，{nickname} 代表机器人名称，例如 ["{nickname}", "旅行者"]
+      keepWords: "{nickname}"
       # 屏蔽词优先于保留词，保留词优先于分词后的普通过滤规则
       blockWords: []
       filter:

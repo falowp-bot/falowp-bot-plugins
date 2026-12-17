@@ -11,6 +11,8 @@ import com.blr19c.falowp.bot.adapter.qqnative.core.transport.WorkerCall
 import com.blr19c.falowp.bot.system.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import tools.jackson.databind.JsonNode
 
 /**
@@ -48,6 +50,7 @@ internal class NativeRuntime(
     private var closed = false
     private val requests = NativeRequestQueue(scope)
     private val incoming = Channel<NativeEventInbox.Entry>(Channel.UNLIMITED)
+    private val eventLock = Mutex()
     private val processing: Job
 
     init {
@@ -56,7 +59,7 @@ internal class NativeRuntime(
             for (entry in incoming) {
                 val name = entry.event.s("name")
                 try {
-                    if (process(entry, name)) inbox.acknowledge(entry)
+                    if (eventLock.withLock { process(entry, name) }) inbox.acknowledge(entry)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     log().warn("QQ 原生事件解析失败：{}", name, error)
@@ -167,7 +170,13 @@ internal class NativeRuntime(
             if (diagnostics.restriction != null) throw AccountRestricted()
         }
         val operations = NativeAccount(contacts, messages, delivery, extensions, requests, active)
-        val chats = NativeChats(bridge, contacts, account, media, requests, active)
+        val chats = NativeChats(bridge, contacts, account, media, requests, active, changes) { target, authorize ->
+            eventLock.withLock {
+                active()
+                authorize()
+                events.clear(target)
+            }
+        }
         return QQNativeAccount(
             account.s("id"), operations, operations, nickname, chats, diagnostics, changes, operations::expand
         )

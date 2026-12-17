@@ -5,16 +5,24 @@ import com.blr19c.falowp.bot.plugins.bili.api.dynamic.DynamicContent
 import com.blr19c.falowp.bot.plugins.bili.api.live.BiliRoomInfo
 import com.blr19c.falowp.bot.plugins.bili.api.video.BiliVideoAiSummary
 import com.blr19c.falowp.bot.plugins.bili.api.video.BiliVideoInfo
+import com.blr19c.falowp.bot.system.TextTemplates
 import com.fasterxml.jackson.annotation.JsonValue
 
+internal val cardText = TextTemplates("bot.plugin.bili.card")
+
 /**
- * 待投递记录沿用原有的标签文本，随图文案按卡片类型单独配置
+ * 已入库的标签保持稳定，展示名称在渲染时读取
  */
-internal enum class BiliCardLabel(@get:JsonValue val text: String, val captionKey: String) {
+internal enum class BiliCardLabel(
+    @get:JsonValue @Suppress("unused") val storedLabel: String,
+    val captionKey: String
+) {
     DYNAMIC("动态更新", "dynamic"),
     LIVE_START("正在直播", "liveStart"),
     LIVE_END("直播结束", "liveEnd"),
-    SUMMARY("视频摘要", "summary")
+    SUMMARY("视频摘要", "summary");
+
+    val text: String get() = cardText(captionKey)
 }
 
 /**
@@ -35,8 +43,10 @@ internal data class BiliCard(
 ) {
     fun chapterText(): String = chapters.joinToString("\n") { (val time, val title) -> "$time  $title" }
 
-    fun text(): String = listOf("【${label.text}】$author", title, body, details.joinToString("\n"), chapterText(), url)
-        .filter { it.isNotBlank() }.joinToString("\n")
+    fun text(): String = listOf(
+        cardText("header", "label" to label.text, "author" to author),
+        title, body, details.joinToString("\n"), chapterText(), url
+    ).filter { it.isNotBlank() }.joinToString("\n")
 }
 
 /**
@@ -52,14 +62,17 @@ internal object BiliCards {
         val content = item.content
         val title = when (content) {
             is DynamicContent.Video -> content.video.title
-            is DynamicContent.Article -> content.title.ifBlank { "分享了一条图文动态" }
-            is DynamicContent.Gallery -> "分享了 ${content.pictures.size} 张图片"
+            is DynamicContent.Article -> content.title.ifBlank { cardText("article") }
+            is DynamicContent.Gallery -> cardText("gallery", "count" to content.pictures.size)
             is DynamicContent.Live -> content.title
-            else -> if (item.original != null) "转发了一条动态" else "发布了一条新动态"
+            else -> cardText(if (item.original != null) "repost" else "posted")
         }
         val pictures = pictures(content).ifEmpty { item.original?.let { pictures(it.content) }.orEmpty() }
         val original = item.original?.let { (val author, val originalContent = content) ->
-            "@${author?.name ?: "原作者"}  ${text(originalContent).take(240)}"
+            cardText(
+                "original", "author" to (author?.name ?: cardText("originalAuthor")),
+                "content" to text(originalContent).take(240)
+            )
         }
         return BiliCard(
             BiliCardLabel.DYNAMIC, item.author?.name.orEmpty(), title, text(content).take(1800), item.url,
@@ -85,16 +98,16 @@ internal object BiliCards {
         is DynamicContent.Article -> content.text
         is DynamicContent.Live -> content.text
         is DynamicContent.Unavailable -> content.reason
-        is DynamicContent.Unknown -> content.text.ifBlank { "打开B站查看完整内容" }
+        is DynamicContent.Unknown -> content.text.ifBlank { cardText("unknownContent") }
     }
 
     fun live(room: BiliRoomInfo, started: Boolean): BiliCard = BiliCard(
         if (started) BiliCardLabel.LIVE_START else BiliCardLabel.LIVE_END,
         room.name,
         room.title,
-        if (started) "直播已开始，点击链接进入直播间" else "本场直播已结束，下次再见",
+        cardText(if (started) "started" else "ended"),
         "https://live.bilibili.com/${room.roomId}",
-        details = listOf("直播间 ${room.roomId}"),
+        details = listOf(cardText("room", "roomId" to room.roomId)),
         pictures = listOf(room.cover),
         avatar = room.face
     )

@@ -84,7 +84,24 @@ internal class JournalMessageHistory(
         }
     }
 
+    /**
+     * 先移除当前会话待重放的原文，防止下次写入时恢复已清理的记录
+     */
+    override suspend fun clear(scope: HistoryScope) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            Files.newDirectoryStream(directory, "*.json").use { files ->
+                for (path in files) {
+                    val entry = Files.newInputStream(path).use { mapper.readTree(it) }
+                    if (entry.key() in scope) Files.delete(path)
+                }
+            }
+            delegate.clear(scope)
+        }
+    }
+
     suspend fun replay() = withContext(Dispatchers.IO) { lock.withLock { flushLocked() } }
+
+    private fun JsonNode.key() = HistoryKey(s("account"), i("chatType"), s("peer"), s("message"))
 
     private fun file(key: HistoryKey) = directory.resolve(key.hash + ".json")
     private fun read(path: Path): JsonNode? {
@@ -100,7 +117,7 @@ internal class JournalMessageHistory(
         Files.newDirectoryStream(directory, "*.json").use { files ->
             for (path in files) {
                 val entry = read(path) ?: continue
-                val key = HistoryKey(entry.s("account"), entry.i("chatType"), entry.s("peer"), entry.s("message"))
+                val key = entry.key()
                 try {
                     delegate.put(key, entry.path("payload"))
                 } catch (error: Exception) {

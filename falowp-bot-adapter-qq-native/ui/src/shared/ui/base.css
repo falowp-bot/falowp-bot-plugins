@@ -61,7 +61,9 @@ svg.lucide { width: 20px; height: 20px; flex: none; stroke-width: 1.8; }
 }
 .spread, .heading { justify-content: space-between; }
 .actions { justify-content: end; }
-.brand { font-size: 20px; font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
+.brand { min-width: 0; max-width: 100%; font-size: 20px; font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
+.brand img, .brand span { flex: none; }
+.brand b { max-width: 10em; font-weight: inherit; overflow: hidden; text-overflow: ellipsis; }
 .brand span {
     font-size: 14px;
     letter-spacing: 0;

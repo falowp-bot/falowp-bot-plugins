@@ -31,7 +31,8 @@ internal class BiliCardCanvas(
         val chapters = card.chapters.map { Chapter(it, timeWidth.coerceAtMost(180)) }
         val titleY = AVATAR + 48 + (cover?.let { it.height + 44 } ?: 0)
         val headingY = titleY + title.space(50)
-        val bodyY = headingY + 72
+        val heading = cardText("summaryHeading")
+        val bodyY = if (heading.isBlank()) headingY else headingY + 72
         val chaptersY = bodyY + body.space(44)
         val bottom = if (chapters.isEmpty()) bodyY + body.height else chaptersY + chapters.sumOf { it.height } - 24
         return BiliCardFrame.render(card, bottom) {
@@ -46,9 +47,11 @@ internal class BiliCardCanvas(
                     duration(x + cover.width - 20, y + cover.height - 20)
                 }
             }
-            sparkle(18, headingY + 18, 20)
-            sparkle(40, headingY + 4, 8)
-            text("AI 总结", 60, headingY, BiliCardFonts.font(40, Font.BOLD), VIOLET)
+            if (heading.isNotBlank()) {
+                sparkle(18, headingY + 18, 20)
+                sparkle(40, headingY + 4, 8)
+                text(heading, 60, headingY, BiliCardFonts.font(40, Font.BOLD), VIOLET, CONTENT - 60, 1, ELLIPSIS)
+            }
             title.draw(this, 0, titleY, INK)
             body.draw(this, 0, bodyY, BODY)
             var top = chaptersY
@@ -108,7 +111,7 @@ internal class BiliCardCanvas(
     }
 
     private fun ImageCanvas.author(width: Int, accent: Color) {
-        val name = card.author.ifBlank { "哔哩哔哩" }
+        val name = card.author.ifBlank { cardText("unknownAuthor") }
         BiliCardFrame.portrait(this, avatar, name, AVATAR, accent)
         val font = BiliCardFonts.font(46, Font.BOLD)
         val top = (AVATAR - ImageUtils.measureText(name, font, width - 144, 1, ELLIPSIS).height) / 2

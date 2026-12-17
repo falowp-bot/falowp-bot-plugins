@@ -10,7 +10,7 @@ bot:
       distinctUsers: false
       # 是否在私聊中复读
       privateEnabled: true
-      # 是否复读戳一戳
+      # 是否复读戳一戳，机器人发起或收到的戳一戳不复读
       nudgeEnabled: true
       # 相邻消息超过此秒数后重新计数，1到3600
       expirySeconds: 120

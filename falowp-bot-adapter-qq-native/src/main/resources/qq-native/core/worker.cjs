@@ -15,7 +15,7 @@ function emit(type, data = {}) {
         message = JSON.stringify({type, ...encode(data)});
     } catch (error) {
         if (type !== 'result') {
-            process.stderr.write('QQNative event encoding failed: ' + error.name + '\n');
+            console.error('QQNative event encoding failed:', error.name);
             return;
         }
         message = JSON.stringify({type: 'result', request: data.request, ok: false, error: '原生返回值无法编码'});
@@ -35,7 +35,7 @@ const allowed = {
     login: ['addKernelLoginListener', 'connect', 'getLoginList', 'getMachineGuid', 'getQRCodePicture', 'initConfig', 'quickLoginWithUin'],
     session: ['init'],
     startup: ['start'],
-    msg: ['addKernelMsgListener', 'clickInlineKeyboardButton', 'downloadRichMedia', 'forwardMsg', 'generateMsgUniqueId', 'getMsgByClientSeqAndTime', 'getMsgEmojiLikesList', 'getMsgs', 'getMsgsByMsgId', 'getSingleMsg', 'getMultiMsg', 'getRichMediaFilePathForGuild', 'multiForwardMsgWithComment', 'recallMsg', 'sendMsg', 'sendNudge', 'sendShowInputStatusReq', 'sendSsoCmdReqByContend', 'setAllC2CAndGroupMsgRead', 'setMsgEmojiLikes', 'setMsgRead', 'setStatus'],
+    msg: ['addKernelMsgListener', 'clearMsgRecords', 'clickInlineKeyboardButton', 'deleteMsg', 'downloadRichMedia', 'forwardMsg', 'generateMsgUniqueId', 'getMsgByClientSeqAndTime', 'getMsgEmojiLikesList', 'getMsgs', 'getMsgsByMsgId', 'getSingleMsg', 'getMultiMsg', 'getRichMediaFilePathForGuild', 'multiForwardMsgWithComment', 'recallMsg', 'sendMsg', 'sendNudge', 'sendShowInputStatusReq', 'sendSsoCmdReqByContend', 'setAllC2CAndGroupMsgRead', 'setMsgEmojiLikes', 'setMsgRead', 'setStatus'],
     group: ['addGroupEssence', 'addKernelGroupListener', 'deleteGroupBulletin', 'destroyGroup', 'getAllMemberList', 'getGroupDetailInfo', 'getGroupList', 'getGroupRecommendContactArkJson', 'getGroupShutUpMemberList', 'getMemberInfo', 'getSingleScreenNotifies', 'getUidByUins', 'getUinByUids', 'kickMember', 'modifyGroupDetailInfoV2', 'modifyGroupExtInfoV2', 'modifyGroupName', 'modifyGroupRemark', 'modifyMemberCardName', 'modifyMemberRole', 'operateSysNotify', 'quitGroup', 'removeGroupEssence', 'setGroupShutUp', 'setMemberShutUp'],
     buddy: ['addKernelBuddyListener', 'approvalFriendRequest', 'getBuddyListV2', 'getBuddyRecommendContactArkJson', 'getBuddyReq', 'setBuddyRemark'],
     profile: ['getCoreAndBaseInfo', 'setHeader', 'setLongNick'],
@@ -82,6 +82,11 @@ input.on('line', async line => {
             return;
         }
         const target = service(name);
+        if (name === 'msg' && (method === 'deleteMsg' || method === 'clearMsgRecords') &&
+            typeof target[method] !== 'function') {
+            emit('result', {request: request.request, ok: true, data: {unsupported: true}});
+            return;
+        }
         const data = await target[method](...decode(params, listener));
         emit('result', {request: request.request, ok: true, data: data ?? null});
     } catch (error) {
@@ -105,7 +110,7 @@ app.whenReady().then(() => {
         }
     });
 }).catch(error => {
-    process.stderr.write('QQNative initialization: ' + error.message + '\n');
+    console.error('QQNative initialization:', error.message);
     emit('failed');
     app.exit(1);
 });

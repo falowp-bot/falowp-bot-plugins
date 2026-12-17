@@ -1,13 +1,14 @@
 package com.blr19c.falowp.bot.adapter.qqnative.core.nativeapi
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.contact.QQNativeConversation
+import com.blr19c.falowp.bot.adapter.qqnative.core.history.HistoryScope
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessage
 import com.blr19c.falowp.bot.adapter.qqnative.core.message.QQNativeMessageReceipt
 import tools.jackson.databind.JsonNode
 import java.nio.file.Path
 
 /**
- * 只读取会话快照和消息摘要，浏览聊天记录时不下载媒体，也不改变已读状态
+ * 按会话校验原生消息的读取和管理操作，浏览记录时不下载媒体
  */
 internal class NativeChats(
     private val bridge: NativeBridge,
@@ -15,7 +16,9 @@ internal class NativeChats(
     private val account: JsonNode,
     private val media: NativeMedia,
     private val requests: NativeRequestQueue,
-    private val checkActive: () -> Unit
+    private val checkActive: () -> Unit,
+    private val changes: NativeChatChanges,
+    private val clearArchive: suspend (HistoryScope, () -> Unit) -> Unit
 ) {
     private suspend fun <T> request(block: suspend () -> T): T = requests.execute {
         checkActive()
@@ -27,6 +30,7 @@ internal class NativeChats(
         val rows = result.path("info").path("changedList")
         check(rows.isArray)
         j(rows.mapNotNull { row ->
+            if (changes.stale(row)) return@mapNotNull null
             val group = when (row.i("chatType")) {
                 1 -> false
                 2 -> true
@@ -51,15 +55,24 @@ internal class NativeChats(
         return if (group) Peer(2, id) else Peer(1, contacts.uid(id))
     }
 
-    suspend fun messages(target: QQNativeConversation, before: String): JsonNode = request {
-        val bound = peer(target)
+    private suspend fun page(bound: Peer, before: String, strict: Boolean = false): List<JsonNode> {
         val peer = obj("chatType" to bound.chatType, "peerUid" to bound.peerUid, "guildId" to "", "privilegeFlag" to 0)
         val result = bridge.msg("getMsgs", peer, before, 30, true)
-        check(result.path("msgList").isArray)
-        val rows = result.list("msgList").filter {
-            it.belongsTo(bound) && it.s("msgId").isNotBlank() && it.s("msgId") != before
+        return records(result).filter {
+            val valid = it.belongsTo(bound) && it.s("msgId").isNotBlank()
+            if (strict) check(valid)
+            valid && it.s("msgId") != before
         }.distinctBy { it.s("msgId") }.sortedWith(compareBy({ it.l("msgTime") }, { it.l("msgSeq") }))
-        j(rows.map { row ->
+    }
+
+    private fun records(result: JsonNode): List<JsonNode> {
+        if (result.has("errCode") || result.path("result").isNumber) checkResult(result, "查询记录")
+        check(result.path("msgList").isArray)
+        return result.list("msgList")
+    }
+
+    suspend fun messages(target: QQNativeConversation, before: String): JsonNode = request {
+        j(page(peer(target), before).map { row ->
             val sender = row.s("senderUin")
             val own = row.isOwn()
             obj(
@@ -73,10 +86,58 @@ internal class NativeChats(
     private fun JsonNode.isOwn() = s("senderUin") == account.s("id") ||
             (s("senderUid").isNotEmpty() && s("senderUid") == account.s("uid"))
 
+    private suspend fun lookup(bound: Peer, id: String): JsonNode? {
+        val rows = records(bridge.msg("getMsgsByMsgId", bound, listOf(id)))
+        if (rows.isEmpty()) return null
+        return rows.singleOrNull()?.takeIf { it.belongsTo(bound) && it.s("msgId") == id } ?: throw SecurityException()
+    }
+
     private suspend fun locate(target: QQNativeConversation, id: String): JsonNode = request {
+        lookup(peer(target), id) ?: throw SecurityException()
+    }
+
+    /**
+     * 删除单条记录前核对消息归属，清空会话前核对用户确认时的末条消息。
+     * 原生写操作不重试，独立回读验证结果，不使用撤回或漫游清理接口
+     */
+    suspend fun deleteRecords(
+        target: QQNativeConversation, id: String, clear: Boolean, authorize: () -> Unit
+    ): RecordResult = request {
         val bound = peer(target)
-        bridge.msg("getMsgsByMsgId", bound, listOf(id)).list("msgList")
-            .singleOrNull { it.belongsTo(bound) && it.s("msgId") == id } ?: throw SecurityException()
+        val exists = if (clear) {
+            page(bound, "0", strict = true).lastOrNull()?.s("msgId") == id
+        } else lookup(bound, id) != null
+        if (!exists) return@request RecordResult.CHANGED
+        checkActive()
+        authorize()
+        var unsupported = false
+        try {
+            val result = if (clear) bridge.msg("clearMsgRecords", bound)
+            else bridge.msg("deleteMsg", bound, listOf(id))
+            unsupported = result.path("unsupported").asBoolean(false)
+            if (unsupported) return@request RecordResult.UNSUPPORTED
+            if (!result.isNull) {
+                when {
+                    result.isNumber -> check(result.asInt() == 0)
+                    result.isBoolean -> check(result.asBoolean())
+                    else -> checkResult(result, "删除记录")
+                }
+            }
+            val removed = if (clear) page(bound, "0", strict = true).isEmpty() else lookup(bound, id) == null
+            if (!removed) return@request RecordResult.UNCONFIRMED
+            changes.removed(bound, id)
+            RecordResult.REMOVED
+        } finally {
+            if (!unsupported) changes.invalidate(target)
+        }
+    }
+
+    /**
+     * 仅清理适配器保存的原文，不调用 NTQQ 消息删除接口
+     */
+    suspend fun clearOriginals(target: QQNativeConversation, authorize: () -> Unit) {
+        val (chatType, peerUid) = request { peer(target) }
+        clearArchive(HistoryScope(account.s("id"), chatType, peerUid), authorize)
     }
 
     /**
@@ -143,3 +204,5 @@ internal class NativeChats(
 
     suspend fun voice(path: Path): ByteArray = media.voiceWave(path)
 }
+
+internal enum class RecordResult { REMOVED, CHANGED, UNSUPPORTED, UNCONFIRMED }

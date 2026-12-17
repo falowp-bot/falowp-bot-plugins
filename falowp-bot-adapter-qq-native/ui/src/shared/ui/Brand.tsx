@@ -2,9 +2,16 @@ import {Moon, Sun} from 'lucide-react'
 import {useEffect, useState} from 'react'
 import {IconButton} from './IconButton'
 
-export function Brand() {
+export function Brand({name}: {name: string}) {
     const logo = import.meta.env.BASE_URL + 'falowp-bot.svg'
-    return <div className="brand"><img src={logo} width="38" height="38" alt=""/>小花落<span>QQ Native</span></div>
+    useEffect(() => {
+        document.title = name ? name + ' · QQ Native 管理台' : 'QQ Native 管理台'
+    }, [name])
+    return <div className="brand">
+        <img src={logo} width="38" height="38" alt=""/>
+        <b title={name}>{name || 'QQ Native'}</b>
+        {name && <span>QQ Native</span>}
+    </div>
 }
 
 export function ThemeButton() {

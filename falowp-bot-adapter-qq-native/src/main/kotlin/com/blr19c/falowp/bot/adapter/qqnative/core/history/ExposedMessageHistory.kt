@@ -53,6 +53,14 @@ internal class ExposedMessageHistory(
         }
     }
 
+    override fun delete(scope: HistoryScope) {
+        multiTransaction(database) {
+            MessageHistoryTable.deleteWhere {
+                (account eq scope.account) and (chatType eq scope.chatType) and (peer eq scope.peer)
+            }
+        }
+    }
+
     override fun read(hash: String, since: Long): ByteArray? {
         return multiTransaction(database) {
             MessageHistoryTable.select(MessageHistoryTable.payload).where {

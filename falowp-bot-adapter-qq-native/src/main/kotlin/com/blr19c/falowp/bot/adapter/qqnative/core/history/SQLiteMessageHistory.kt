@@ -54,6 +54,19 @@ internal class SQLiteMessageHistory(path: Path, retentionDays: Int) : Persistent
         }
     }
 
+    override fun delete(scope: HistoryScope) {
+        database.connect().use { connection ->
+            connection.prepareStatement(
+                """DELETE FROM "qq-native-message" WHERE account = ? AND chat_type = ? AND peer = ?"""
+            ).use { statement ->
+                statement.setString(1, scope.account)
+                statement.setInt(2, scope.chatType)
+                statement.setString(3, scope.peer)
+                statement.executeUpdate()
+            }
+        }
+    }
+
     override fun read(hash: String, since: Long): ByteArray? {
         return database.connect().use { connection ->
             connection.prepareStatement(

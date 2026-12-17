@@ -19,6 +19,12 @@ internal abstract class PersistentMessageHistory(retentionDays: Int) : MessageHi
 
     protected abstract fun find(account: String, message: String, since: Long): List<HistoryKey>
 
+    protected abstract fun delete(scope: HistoryScope)
+
+    override suspend fun clear(scope: HistoryScope) = withContext(Dispatchers.IO) {
+        lock.withLock { delete(scope) }
+    }
+
     protected abstract fun read(hash: String, since: Long): ByteArray?
 
     protected abstract fun write(key: HistoryKey, bytes: ByteArray, time: Long, pruneBefore: Long?)

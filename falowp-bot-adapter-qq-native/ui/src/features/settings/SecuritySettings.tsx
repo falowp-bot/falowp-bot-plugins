@@ -6,6 +6,7 @@ import {AuditLog} from './AuditLog'
 import {Devices} from './Devices'
 import {LoginMethods} from './LoginMethods'
 import {RequestDiagnostics} from './RequestDiagnostics'
+import {NativeRuntime} from './NativeRuntime'
 import {QQDevice} from './QQDevice'
 import {roles, methods} from './settings'
 import './settings.css'
@@ -29,7 +30,10 @@ export function SecuritySettings({access, logout, accountId}: {access: Access, l
             <small>本次登录到 {new Date(access.expiresAt).toLocaleTimeString('zh-CN', {hour12: false})} 结束</small>
             <Button size="sm" variant="outline" onPress={logout}><LogOut/>退出登录</Button>
         </section>
-        {access.role === 'OWNER' && (section === 'QQ 设备' ? <QQDevice/>
+        {access.role === 'OWNER' && (section === 'QQ 设备' ? <>
+            {accountId && <NativeRuntime key={accountId} accountId={accountId}/>}
+            <QQDevice/>
+        </>
             : section === '请求诊断' ? <RequestDiagnostics key={accountId} accountId={accountId}/>
             : section === '登录设备' ? <Devices/> : section === '操作记录' ? <AuditLog/>
             : <LoginMethods accountId={accountId}/>)}

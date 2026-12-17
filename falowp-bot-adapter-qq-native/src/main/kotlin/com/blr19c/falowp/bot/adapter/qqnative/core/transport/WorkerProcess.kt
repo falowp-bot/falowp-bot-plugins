@@ -69,6 +69,11 @@ internal class WorkerProcess(
 
     @Volatile
     private var session: NativeSession? = null
+    private var revision = ""
+
+    @Volatile
+    private var restarting = false
+
     private var stopWorker: (() -> Unit)? = null
     private var lastKick: TimeSource.Monotonic.ValueTimeMark? = null
     private val storage by lazy { NativeStorage.current }
@@ -123,6 +128,10 @@ internal class WorkerProcess(
                     }
                     while (true) {
                         runCatching { runWorker(root, scripts) }.onFailure { log().warn("QQNative 子进程退出", it) }
+                        if (restarting) {
+                            restarting = false
+                            continue
+                        }
                         if (status.phase == QQNativeSessionPhase.KICKED) {
                             val requireScan = forceScan
                             val message = if (requireScan) "短时间内多次被强制下线，已暂停自动登录，正在准备二维码"
@@ -163,6 +172,7 @@ internal class WorkerProcess(
         Runtime.getRuntime().addShutdownHook(shutdown)
         try {
             synchronized(this) {
+                revision = UUID.randomUUID().toString()
                 input = process.outputWriter()
                 //启动脚本之下还有xvfb-run和Electron。仅停止脚本不会关闭事件连接
                 stopWorker = {
@@ -242,7 +252,7 @@ internal class WorkerProcess(
             "hostReady" -> {
                 lateinit var active: NativeSession
                 val raw: WorkerCall = { op, args ->
-                    check(session === active && status.phase !in terminal) { "QQ 会话已结束" }
+                    check(session === active && !restarting && status.phase !in terminal) { "QQ 会话已结束" }
                     request(op, null, args)
                 }
                 active = NativeSession(NativeBridge(raw), event, { updated ->
@@ -276,7 +286,7 @@ internal class WorkerProcess(
      */
     private fun updateStatus(active: NativeSession, updated: QQNativeStatus) {
         synchronized(this) {
-            if (session !== active || status.phase in terminal) return
+            if (session !== active || restarting || status.phase in terminal) return
             if (updated.phase in terminal) {
                 status = updated
                 account = null
@@ -313,7 +323,7 @@ internal class WorkerProcess(
 
     @Synchronized
     private fun openAccount(owner: NativeSession, event: JsonNode) {
-        check(session === owner && status.phase !in terminal) { "QQ 会话已结束" }
+        check(session === owner && !restarting && status.phase !in terminal) { "QQ 会话已结束" }
         val id = event.path("id").asString()
         lateinit var active: NativeRuntime
         val raw: WorkerCall = { op, args ->
@@ -341,6 +351,27 @@ internal class WorkerProcess(
     }
 
     @Synchronized
+    fun restartRevision(id: String): String? {
+        val current = runtime ?: return null
+        if (status.phase != QQNativeSessionPhase.ONLINE || account != id || restarting || stopWorker == null) return null
+        return revision.takeIf { current.diagnostics.restriction == null }
+    }
+
+    /**
+     * 仅重启确认时的工作进程，由监护线程在原进程退出后接管，不清除设备或登录记录
+     */
+    @Synchronized
+    fun restart(id: String, expected: String): Boolean {
+        if (restartRevision(id) != expected) return false
+        val stop = stopWorker ?: return false
+        restarting = true
+        account = null
+        status = QQNativeStatus(QQNativeSessionPhase.RETRYING, "正在重启 NTQQ")
+        stop()
+        return true
+    }
+
+    @Synchronized
     fun snapshot(): QQNativeStatus = status.copy(restricted = runtime?.diagnostics?.restriction != null)
 
     fun account(id: String): QQNativeAccount = boundAccount(id, checkNotNull(runtime) { "QQ 会话尚未就绪" })
@@ -351,7 +382,7 @@ internal class WorkerProcess(
             val reply = CompletableDeferred<JsonNode>()
             try {
                 synchronized(this) {
-                    check(selfId == null || account == selfId) { "QQ 会话已离线或账号已变更" }
+                    check(!restarting && (selfId == null || account == selfId)) { "QQ 会话已离线或账号已变更" }
                     val pipe = checkNotNull(input)
                     pending[id] = reply
                     val command = mapOf("type" to operation, "request" to id, "args" to args)

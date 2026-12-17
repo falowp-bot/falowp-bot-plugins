@@ -1,7 +1,7 @@
 import {Button} from '@heroui/react'
 import {
     MessageCircle, Smile, AtSign, BellOff, CheckCheck, Copy, Download, Folder, Forward, Pin, Reply, Undo2,
-    Users,
+    Users, History, Trash2,
 } from 'lucide-react'
 import {useEffect, useState} from 'react'
 import {reason, request} from '../../shared/api'
@@ -34,10 +34,10 @@ export function EmojiPicker({insert, close}: {insert: (emoji: string) => void, c
 
 type MessageProps = Location & {
     peers: Peer[], message: Message, close: () => void, done: (text: string) => void,
-    reply: () => void, mention: (member: Mention) => void
+    removeRecord?: () => void, reply: () => void, mention: (member: Mention) => void
 }
 
-export function MessageActions({message, peers, close, done, reply, mention, ...location}: MessageProps) {
+export function MessageActions({message, peers, close, done, reply, mention, removeRecord, ...location}: MessageProps) {
     const [action, choose] = useState<'recall' | 'forward'>()
     const [destination, setDestination] = useState<Peer>()
     const [query, setQuery] = useState('')
@@ -75,6 +75,8 @@ export function MessageActions({message, peers, close, done, reply, mention, ...
                             <Button variant="ghost" isDisabled={busy} onPress={() => mention({id: message.sender, name: message.name || message.sender})}>
                                 <AtSign/>提及对方
                             </Button>}
+                    {removeRecord && <Button variant="ghost" isDisabled={busy} onPress={removeRecord}>
+                        <Trash2/>删除记录</Button>}
                 </div>
                 <div className="spread"><small>表情回应</small><Check checked={remove} change={setRemove}>取消已有回应</Check></div>
                 <div className="emoji-grid">{Array.from('👍😂👏🌹🎉🤝').map(emoji =>
@@ -120,9 +122,9 @@ type GroupData = {
 const tabs = {members: '群成员', notices: '群公告', files: '群文件'}
 type Section = keyof GroupData
 
-export function PeerDetails({close, done, pinned, toggle, muted, mute, mention, membersOnly, ...location}: Location & {
+export function PeerDetails({close, done, pinned, toggle, muted, mute, mention, membersOnly, manage, ...location}: Location & {
     close: () => void, done: (note: string) => void, pinned: boolean, toggle: () => void,
-    muted: boolean, mute: () => void,
+    muted: boolean, mute: () => void, manage?: () => void,
     mention: (member: Mention) => void, membersOnly: boolean
 }) {
     const {accountId, peer} = location
@@ -181,6 +183,7 @@ export function PeerDetails({close, done, pinned, toggle, muted, mute, mention, 
                     <Button variant="outline" onPress={toggle}><Pin/>{pinned ? '取消置顶' : '本机置顶'}</Button>
                     <Button variant="outline" onPress={mute}><BellOff/>{muted ? '取消免打扰' : '本机免打扰'}</Button>
                     <Button variant="outline" isDisabled={busy} onPress={() => action()}><CheckCheck/>标为已读</Button>
+                    {manage && <Button variant="outline" isDisabled={busy} onPress={manage}><History/>管理聊天记录</Button>}
                 </div>
                 {group && <div className="switcher">{(Object.keys(tabs) as Section[]).map(key =>
                     <Button key={key} variant="ghost" aria-pressed={section === key} onPress={() => setSection(key)}>{tabs[key]}</Button>)}</div>}

@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.adapter.qqnative.ui.auth
 import com.blr19c.falowp.bot.adapter.qqnative.ui.audit.actor
 import com.blr19c.falowp.bot.adapter.qqnative.ui.audit.audit
 import com.blr19c.falowp.bot.adapter.qqnative.ui.http.text
+import com.blr19c.falowp.bot.system.botDisplayName
 import io.ktor.http.*
 import io.ktor.server.application.*
 import tools.jackson.databind.JsonNode
@@ -87,6 +88,7 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
             .filter { (val kind, val site = origin) -> kind == "passkey" && site == origin }
         val hints = call.passkeyHints()
         return mapOf(
+            "botName" to botDisplayName(),
             "minutes" to (settings?.policy?.minutes ?: 30),
             "passkey" to keys.isNotEmpty(),
             "preferPasskey" to keys.any { digest(it.id).base64Url() in hints },
@@ -247,6 +249,7 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
         return buildMap {
             put("challenge", flow.challenge)
             flow.registration?.let {
+                put("botName", botDisplayName())
                 put("handle", it.id)
                 put("exclude", items.filter { key -> key.kind == "passkey" }.map { key -> key.subject })
             }

@@ -16,6 +16,7 @@ import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.hook.beforeHook
 import com.blr19c.falowp.bot.system.plugin.message.MessageMatch
 import com.blr19c.falowp.bot.system.plugin.message.message
+import com.blr19c.falowp.bot.system.pluginText
 
 /**
  * 内置 AI 聊天
@@ -58,7 +59,7 @@ class AiChat : PluginLifecycle, HelpProvider {
         val question = receiveMessage.content.message
         if (question.isBlank() && !AiResources.hasAttachments(receiveMessage)) return@message
         if (question.length > MAX_QUESTION_LENGTH) {
-            sendReply("消息过长,请拆分后发送")
+            sendReplyIfNotBlank(pluginText("tooLong", "limit" to MAX_QUESTION_LENGTH))
             return@message
         }
         val id = AiCapabilities.identity(this)
@@ -82,7 +83,7 @@ class AiChat : PluginLifecycle, HelpProvider {
                 }
             }
         }
-        if (!accepted) sendReply("AI等待队列已满,请稍后再试")
+        if (!accepted) sendReplyIfNotBlank(pluginText("queueFull"))
     }
 
     override suspend fun onDisable() {

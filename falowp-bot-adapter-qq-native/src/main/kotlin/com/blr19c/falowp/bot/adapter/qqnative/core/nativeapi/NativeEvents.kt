@@ -19,7 +19,7 @@ internal class NativeEvents(
     private val onNotice: (JsonNode) -> Unit,
     private val needsNoticeDetails: (String) -> Boolean = { true }
 ) : Log {
-    private val history = linkedMapOf<String, JsonNode>()
+    private val history = linkedMapOf<HistoryKey, JsonNode?>()
     private val notices = linkedSetOf<String>()
     private val notifications =
         NativeNotifications(contacts) { key, data -> notice(key, data, "native") }
@@ -68,7 +68,7 @@ internal class NativeEvents(
         val sequence = notice.s("sequence")
         if (sequence.isBlank()) return null
         history.values.firstOrNull {
-            it.s("target") == group && it.s("source") == "group" && it.s("seq") == sequence
+            it != null && it.s("target") == group && it.s("source") == "group" && it.s("seq") == sequence
         }?.let { return it }
         return try {
             val reply = messages.bridge.msg("getSingleMsg", Peer(2, group), sequence)
@@ -168,27 +168,35 @@ internal class NativeEvents(
         }
     }
 
+    /**
+     * 和原生回调串行执行。保留去重标识，避免后续状态更新再次触发消息处理
+     */
+    suspend fun clear(scope: HistoryScope) {
+        archive.clear(scope)
+        history.replaceAll { key, value -> if (key in scope) null else value }
+    }
+
     suspend fun receive(row: JsonNode, updatesOnly: Boolean) {
         if (row.i("chatType") !in listOf(1, 2) || row.s("msgId").isBlank()) return
         val key = "${row.i("chatType")}/${row.s("peerUid")}/${row.s("msgId")}"
         val storageKey = HistoryKey(account.s("id"), row.i("chatType"), row.s("peerUid"), row.s("msgId"))
         val revoked = row.list("elements").any { it.path("grayTipElement").hasValue("revokeElement") }
         //先保存NTQQ原始消息，再解析内容或下载媒体，保留尚未支持的消息元素
-        if (!revoked && !history.containsKey(key) && row.list("elements").isNotEmpty()) {
+        if (!revoked && !history.containsKey(storageKey) && row.list("elements").isNotEmpty()) {
             archive.put(storageKey, j(obj("raw" to row)))
         }
         notifications.message(row, key, updatesOnly)
         for (e in row.list("elements")) {
             if (e.hasValue("grayTipElement")) {
                 val gray = e.path("grayTipElement")
-                val original = if (gray.hasValue("revokeElement")) history[key] ?: archived(storageKey) else null
+                val original = if (gray.hasValue("revokeElement")) history[storageKey] ?: archived(storageKey) else null
                 gray(row, gray, original)?.let { notice("${it.s("kind")}/$key", it) }
             }
         }
         //撤回通知的灰条不能覆盖已保存的消息原文
         if (revoked) return
         val own = row.s("senderUid") == account.s("uid") || row.s("senderUin") == account.s("id")
-        if (history.containsKey(key) || (updatesOnly && !(own && row.i("sendStatus") in listOf(
+        if (history.containsKey(storageKey) || (updatesOnly && !(own && row.i("sendStatus") in listOf(
                 2,
                 3
             ))) || row.list("elements").isEmpty()
@@ -196,7 +204,7 @@ internal class NativeEvents(
         if (!own) NativeMessageLog.received(account.s("id"), row)
         val data = messages.decode(row)
         if (data.list("parts").isNotEmpty() && data.s("target").isNotBlank() && data.s("sender").isNotBlank()) {
-            history[key] = data
+            history[storageKey] = data
             if (history.size > 8192) history.remove(history.keys.first())
             //持久化可重新解析的附件索引，读取时绑定当前会话
             try {

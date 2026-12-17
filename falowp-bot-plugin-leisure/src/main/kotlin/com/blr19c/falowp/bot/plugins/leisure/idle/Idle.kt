@@ -2,6 +2,7 @@ package com.blr19c.falowp.bot.plugins.leisure.idle
 
 import com.blr19c.falowp.bot.plugins.leisure.push.sendConfiguredGroups
 import com.blr19c.falowp.bot.system.Log
+import com.blr19c.falowp.bot.system.TextTemplates
 import com.blr19c.falowp.bot.system.api.SendMessage
 import com.blr19c.falowp.bot.system.api.SendMessageChain
 import com.blr19c.falowp.bot.system.plugin.Plugin
@@ -10,7 +11,7 @@ import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.task.cronScheduling
 import com.blr19c.falowp.bot.system.pluginConfig
 import com.blr19c.falowp.bot.system.pluginConfigProperty
-import com.blr19c.falowp.bot.system.systemConfigProperty
+import com.blr19c.falowp.bot.system.renderText
 import com.blr19c.falowp.bot.system.systemDate
 import com.blr19c.falowp.bot.system.web.webclient
 import io.ktor.client.plugins.*
@@ -63,16 +64,16 @@ class Idle : Log, HelpProvider {
                 log().warn("摸鱼日历加载${year}年节假日失败：${ex.javaClass.simpleName}")
             }
         }
-        val message = buildMessage(today, HolidayCalendar(years, days))
+        val message = buildMessage(today, HolidayCalendar(years, days)) ?: return@cronScheduling
         sendConfiguredGroups(message, pluginConfig("groups").toJsonNode())
     }
 
     /**
      * 一次生成后复用于所有目标群，图片不可用时保留文字提醒
      */
-    private suspend fun buildMessage(today: LocalDate, calendar: HolidayCalendar): SendMessageChain {
+    private suspend fun buildMessage(today: LocalDate, calendar: HolidayCalendar): SendMessageChain? {
         if (pluginConfigProperty("imageEnabled").toBooleanStrict()) {
-            val tip = idleTip(today, pluginConfig("tip").toJsonNode())
+            val tip = TextTemplates("bot.plugin.leisure.idle").daily("tip", today, "date" to today)
             try {
                 val bytes = withContext(Dispatchers.Default) { IdleRenderer.render(today, calendar, tip) }
                 return SendMessage { image(bytes) }
@@ -82,7 +83,8 @@ class Idle : Log, HelpProvider {
                 log().warn("摸鱼日历绘制失败，改用文字推送", ex)
             }
         }
-        return SendMessage { text(idleMessage(today, systemConfigProperty("nickname"), calendar)) }
+        val reminder = idleMessage(today, calendar)
+        return if (reminder.isBlank()) null else SendMessage { text(reminder) }
     }
 
     init {
@@ -95,7 +97,7 @@ class Idle : Log, HelpProvider {
  */
 internal fun holidayUrl(template: String, year: Int): String {
     require("{year}" in template) { "节假日地址必须包含{year}" }
-    val url = template.replace("{year}", year.toString())
+    val url = template.renderText("year" to year)
     val uri = URI(url)
     require(uri.scheme in setOf("https", "http") && !uri.host.isNullOrBlank()) { "节假日地址必须是HTTP或HTTPS地址" }
     return url

@@ -2,6 +2,7 @@ package com.blr19c.falowp.bot.plugins.browser.help
 
 import com.blr19c.falowp.bot.plugins.browser.BrowserLogo
 import com.blr19c.falowp.bot.plugins.browser.BrowserUtils
+import com.blr19c.falowp.bot.system.botDisplayName
 import com.blr19c.falowp.bot.system.plugin.help.*
 import com.blr19c.falowp.bot.system.readResource
 import org.jsoup.Jsoup
@@ -42,7 +43,8 @@ internal object BrowserHelp {
             heading.addClass("heading")
             heading.appendElement("img").attr("src", BrowserLogo.falowpBot.dataUri).attr("alt", "")
             heading.appendElement("h1").attr("id", "pluginName").text(title)
-            appendElement("span").addClass("brand").text("falowp-bot")
+            val brand = botDisplayName()
+            if (brand.isNotBlank()) appendElement("span").addClass("brand").text(brand)
             return
         }
         addClass("hero")

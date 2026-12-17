@@ -35,6 +35,10 @@ class QQNativeClient internal constructor(
      */
     val status: QQNativeStatus get() = worker.snapshot()
 
+    internal fun restartRevision(id: String) = worker.restartRevision(id)
+
+    internal fun restart(id: String, revision: String) = worker.restart(id, revision)
+
     /**
      * 启动工作进程，登录及联系人初始化完成后调用 onReady
      *

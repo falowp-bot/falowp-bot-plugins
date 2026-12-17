@@ -26,7 +26,7 @@ internal object BiliCardFrame {
     val MUTED = Color(0x69738c)
     private val time = DateTimeFormatter.ofPattern("yyyy.MM.dd  HH:mm")
 
-    fun login(url: String): ByteArray = render(BiliSky.DAWN, "扫码登录", "哔哩哔哩客户端扫一扫", QR_SIZE) {
+    fun login(url: String): ByteArray = render(BiliSky.DAWN, cardText("login"), cardText("scan"), QR_SIZE) {
         qrCode(url, (CONTENT - QR_SIZE) / 2, 0, QR_SIZE, foreground = INK)
     }
 
@@ -56,12 +56,15 @@ internal object BiliCardFrame {
             translate(MARGIN, rule) {
                 line(0, 0, CONTENT, 0, Color(0xe0e4ef), 3f, floatArrayOf(12f, 10f))
                 logo(-4, 40, 56)
-                val brand = "小花落"
-                val brandFont = BiliCardFonts.font(38, Font.BOLD)
-                val brandTop = 68 - ImageUtils.measureText(brand, brandFont).height / 2
-                text(brand, 64, brandTop, brandFont, INK)
+                val brand = cardText("signature")
+                if (brand.isNotBlank()) {
+                    val brandFont = BiliCardFonts.font(38, Font.BOLD)
+                    val brandTop = 68 - ImageUtils.measureText(brand, brandFont, 280, 1, ELLIPSIS).height / 2
+                    text(brand, 64, brandTop, brandFont, INK, 280, 1, ELLIPSIS)
+                }
+                if (note.isBlank()) return@translate
                 val font = if (sky == BiliSky.DAWN) BiliCardFonts.font(32) else BiliCardFonts.latin(34)
-                val top = 68 - ImageUtils.measureText(note, font).height / 2
+                val top = 68 - ImageUtils.measureText(note, font, CONTENT - 360, 1, ELLIPSIS).height / 2
                 text(note, 360, top, font, MUTED, CONTENT - 360, 1, ELLIPSIS, TextAlign.RIGHT)
             }
         }.encodePng(compression = 3)
@@ -84,9 +87,9 @@ internal object BiliCardFrame {
         if (photo != null) {
             photo.draw(this, x, y)
         } else {
-            val name = author.ifBlank { "哔哩哔哩" }
-            val initial = name.substring(0, name.offsetByCodePoints(0, 1))
             rect(0, 0, size, size, linearGradient(0, 0, size, size, accent, accent.brighter()))
+            if (author.isBlank()) return@with
+            val initial = author.substring(0, author.offsetByCodePoints(0, 1))
             val font = BiliCardFonts.font(size / 2, Font.BOLD)
             val top = (size - ImageUtils.measureText(initial, font).height) / 2
             text(initial, 0, top, font, Color.WHITE, size, 1, ELLIPSIS, TextAlign.CENTER)

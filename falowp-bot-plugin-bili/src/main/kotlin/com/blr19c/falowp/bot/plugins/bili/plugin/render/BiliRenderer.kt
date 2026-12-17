@@ -5,9 +5,9 @@ import com.blr19c.falowp.bot.plugins.bili.api.video.BiliVideoInfo
 import com.blr19c.falowp.bot.plugins.bili.api.video.SummaryState
 import com.blr19c.falowp.bot.plugins.image.ImageUtils
 import com.blr19c.falowp.bot.system.Log
+import com.blr19c.falowp.bot.system.TextTemplates
 import com.blr19c.falowp.bot.system.api.SendMessage
 import com.blr19c.falowp.bot.system.api.SendMessageChain
-import com.blr19c.falowp.bot.system.config
 import com.blr19c.falowp.bot.system.resource.toMediaResource
 import kotlinx.coroutines.*
 import java.awt.image.BufferedImage
@@ -19,12 +19,7 @@ internal class BiliRenderer(
     private val imageEnabled: Boolean,
     private val picture: suspend (String) -> ByteArray
 ) : Log {
-    private val placeholder = Regex("\\{(\\w+)}")
-
-    /**
-     * 直接读取配置节点，保留用户显式设置的空字符串
-     */
-    private fun template(key: String): String = config("bot.plugin.bili.captions.$key").toJsonNode().asString("")
+    private val captions = TextTemplates("bot.plugin.bili.captions")
 
     /**
      * 登录地址仅用于生成二维码，不参与文案替换
@@ -33,7 +28,7 @@ internal class BiliRenderer(
         val image = withContext(Dispatchers.Default) {
             BiliCardFrame.login(url).toMediaResource()
         }
-        val caption = template("login")
+        val caption = captions("login")
         return SendMessage {
             if (caption.isNotBlank()) text(caption)
             image(image)
@@ -56,21 +51,12 @@ internal class BiliRenderer(
     }
 
     /**
-     * 只替换模板中的占位符，正文中的同名片段按原文保留
      * 部分视频只有章节，使用带时间点的章节列表代替摘要正文
      */
     private fun BiliCard.caption(key: String = label.captionKey): String {
-        return placeholder.replace(template(key)) {
-            when (it.groupValues[1]) {
-                "author" -> author
-                "title" -> title
-                "url" -> url
-                "summary" -> if (key == BiliCardLabel.SUMMARY.captionKey) {
-                    body.ifBlank { chapterText() }
-                } else it.value
-                else -> it.value
-            }
-        }
+        val fields = arrayOf("author" to author, "title" to title, "url" to url)
+        if (key != BiliCardLabel.SUMMARY.captionKey) return captions(key, *fields)
+        return captions(key, *fields, "summary" to body.ifBlank { chapterText() })
     }
 
     suspend fun message(card: BiliCard): SendMessageChain {

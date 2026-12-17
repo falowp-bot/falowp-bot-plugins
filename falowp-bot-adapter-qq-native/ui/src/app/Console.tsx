@@ -57,7 +57,9 @@ export function Console({onLogout}: {onLogout: () => void}) {
     const [page, navigate] = useState<Page>('overview')
     const [prompt, setPrompt] = useState<'help' | 'logout'>()
     const [error, setError] = useState('')
-    const status = useResource<{access: Access, session?: Session, verified: boolean, changes: Record<string, string>}>('status', 2000, undefined, true)
+    const status = useResource<{
+        access: Access, botName: string, session?: Session, verified: boolean, changes: Record<string, string>
+    }>('status', 2000, undefined, true)
     const idle = status.data?.access.idle
     useEffect(() => {
         if (!idle) return
@@ -88,7 +90,7 @@ export function Console({onLogout}: {onLogout: () => void}) {
     }
     return <div className="console">
         <header className="topbar">
-            <Brand/>
+            <Brand name={status.data.botName}/>
             <nav aria-label="管理台">
                 {available.map(({id, name, icon: Icon}) =>
                     <Button key={name} variant="ghost" aria-current={active === id ? 'page' : undefined}

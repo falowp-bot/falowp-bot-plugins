@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.plugins.bili.plugin.render
 
 import com.blr19c.falowp.bot.plugins.image.ImageCanvas
+import com.blr19c.falowp.bot.plugins.image.TextOverflow.ELLIPSIS
 import java.awt.Color
 import java.awt.Font
 import java.awt.geom.Area
@@ -37,7 +38,7 @@ internal enum class BiliSky(
         }
         clouds()
         translate(80, 59) { wordmark() }
-        text(title, 76, 134, BiliCardFonts.font(88, Font.BOLD), Color.WHITE, letterSpacing = 4.0)
+        text(title, 76, 134, BiliCardFonts.font(88, Font.BOLD), Color.WHITE, 660, 1, ELLIPSIS, letterSpacing = 4.0)
     }
 
     private fun ImageCanvas.wordmark() {

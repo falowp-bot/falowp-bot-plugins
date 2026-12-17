@@ -16,17 +16,17 @@ export const canUsePasskeys = window.isSecureContext && location.hostname !== '1
     typeof PublicKeyCredential !== 'undefined' && typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function' &&
     typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function' && typeof PublicKeyCredential.prototype.toJSON === 'function'
 
-export type Registration = {challenge: string, handle: string, exclude: string[]}
+export type Registration = {botName: string, challenge: string, handle: string, exclude: string[]}
 
 async function finish(credential: Credential | null, signal?: AbortSignal) {
     if (!(credential instanceof PublicKeyCredential)) throw new DOMException('', 'NotAllowedError')
     await request('api/auth/finish', {credential: credential.toJSON()}, signal)
 }
 
-export async function registerPasskey({challenge, handle, exclude}: Registration, name: string) {
+export async function registerPasskey({botName, challenge, handle, exclude}: Registration, name: string) {
     const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON({
         challenge,
-        rp: {id: location.hostname, name: '小花落'},
+        rp: {id: location.hostname, name: botName || 'QQ Native'},
         user: {id: handle, name: name + ' · ' + handle.slice(0, 6), displayName: name},
         pubKeyCredParams: [{type: 'public-key', alg: -7}, {type: 'public-key', alg: -257}],
         authenticatorSelection: {residentKey: 'required', requireResidentKey: true, userVerification: 'required'},

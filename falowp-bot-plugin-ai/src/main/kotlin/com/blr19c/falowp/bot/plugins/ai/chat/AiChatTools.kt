@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.plugins.ai.chat
 
 import com.blr19c.falowp.bot.plugins.ai.capability.AiCapabilities
+import com.blr19c.falowp.bot.system.TextTemplates
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.capability.core.CapabilityInfo
 import com.blr19c.falowp.bot.system.json.Json
@@ -10,6 +11,7 @@ import tools.jackson.databind.JsonNode
  * 本轮模型工具目录和执行,消息插件成功执行后接管回复
  */
 internal class AiChatTools(private val botApi: BotApi) {
+    private val messages = TextTemplates("bot.plugin.ai.messages")
     private val infos = AiCapabilities.tools(AiCapabilities.context(botApi))
         .associateBy { AiCapabilities.toolName(it.id) }
 
@@ -33,7 +35,7 @@ internal class AiChatTools(private val botApi: BotApi) {
         }
         val context = AiCapabilities.context(botApi)
         AiCapabilities.tool(info.id, context)
-        if (info.messagePluginId != null) botApi.sendReply("本轮请求转交给${info.name}插件处理")
+        if (info.messagePluginId != null) botApi.sendReplyIfNotBlank(messages("handoff", "name" to info.name))
         return AiCapabilities.invoke(info.id, context, arguments.path("input"))
     }
 }

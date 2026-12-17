@@ -8,6 +8,7 @@ import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleRole
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleSessions
 import com.blr19c.falowp.bot.adapter.qqnative.ui.route.*
 import com.blr19c.falowp.bot.adapter.qqnative.ui.system.systemSnapshot
+import com.blr19c.falowp.bot.system.botDisplayName
 import com.blr19c.falowp.bot.system.web.WebServer
 import io.ktor.http.*
 import io.ktor.server.http.content.*
@@ -44,7 +45,7 @@ internal fun registerSessionRoutes(status: () -> QQNativeStatus) {
                     } else emptyMap()
                     respond(
                         mapOf(
-                            "access" to access, "session" to session,
+                            "access" to access, "session" to session, "botName" to botDisplayName(),
                             "verified" to sessions.verified(this), "changes" to changes
                         )
                     )

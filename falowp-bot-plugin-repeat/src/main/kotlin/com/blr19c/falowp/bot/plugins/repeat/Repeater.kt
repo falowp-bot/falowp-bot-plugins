@@ -69,9 +69,12 @@ class Repeater : PluginLifecycle, Log, HelpProvider {
 
     private val nudgeListener = eventListener<NudgeEvent> { (val actor, val source, val target) ->
         val current = runtime ?: return@eventListener
-        if (actor.id == receiveMessage.self.id) return@eventListener
+        val selfId = receiveMessage.self.id
+        if (actor.id == selfId) return@eventListener
         process(current, source, actor.id, null) {
-            if (current.settings.nudgeEnabled && target.id.isNotBlank()) RepeatContent.nudge(target.id) else null
+            // 被戳时中断当前复读计数，避免跟着戳自己
+            if (!current.settings.nudgeEnabled || target.id.isBlank() || target.id == selfId) return@process null
+            RepeatContent.nudge(target.id)
         }
     }
 

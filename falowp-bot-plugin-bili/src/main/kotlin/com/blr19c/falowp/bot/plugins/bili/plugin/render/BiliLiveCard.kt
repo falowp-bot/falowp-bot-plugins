@@ -14,7 +14,7 @@ internal class BiliLiveCard(private val card: BiliCard, private val portrait: Bu
     private val accent = if (started) BiliSky.SUNSET.accent else BiliSky.NIGHT.accent
     private val title = card.title.trim().take(180)
     private val titleFont = BiliCardFonts.font(47)
-    private val author = card.author.trim().take(128).ifBlank { "哔哩哔哩" }
+    private val author = card.author.trim().take(128).ifBlank { cardText("unknownAuthor") }
     private val authorFont = sequenceOf(76, 68, 60)
         .map { BiliCardFonts.font(it, Font.BOLD) }
         .firstOrNull { ImageUtils.measureText(author, it).width <= SPAN }

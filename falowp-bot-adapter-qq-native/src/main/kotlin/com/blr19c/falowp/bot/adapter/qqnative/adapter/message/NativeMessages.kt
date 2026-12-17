@@ -18,7 +18,6 @@ import com.blr19c.falowp.bot.system.systemConfigProperty
  * 将 QQ 原生消息转换为框架接收消息，并映射用户权限、媒体和引用内容
  */
 internal object NativeMessages {
-    private val administrators by lazy { systemConfigListProperty("administrator") { emptyList() }.toSet() }
     private fun avatar(id: String) = if (id.matches(Regex("[0-9]+")))
         MediaResource.url("https://q1.qlogo.cn/g?b=qq&nk=$id&s=640") else MediaResource.empty()
 
@@ -26,7 +25,7 @@ internal object NativeMessages {
 
     fun user(id: String, name: String = id, role: Int = 0): ReceiveMessage.User {
         val permission = when {
-            id in administrators -> ApiAuth.ADMINISTRATOR
+            id.isNotBlank() && id in systemConfigListProperty("administrator") { emptyList() } -> ApiAuth.ADMINISTRATOR
             role == 3 || role == 4 -> ApiAuth.MANAGER
             else -> ApiAuth.ORDINARY_MEMBER
         }

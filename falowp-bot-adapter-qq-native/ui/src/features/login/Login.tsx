@@ -17,6 +17,7 @@ export function Login({onLogin, message, automatic}: {onLogin: () => void, messa
     const [error, setError] = useState(message)
     const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname)
 
+    const [botName, setBotName] = useState('')
     const [minutes, setMinutes] = useState<number>()
     const [passkey, setPasskey] = useState(false)
     const prompt = useRef<AbortController | null>(null)
@@ -45,9 +46,10 @@ export function Login({onLogin, message, automatic}: {onLogin: () => void, messa
     useEffect(() => {
         if (!secure) return
         const controller = new AbortController()
-        request<{minutes: number, passkey: boolean, preferPasskey: boolean}>('api/auth/options', {}, controller.signal)
+        request<{botName: string, minutes: number, passkey: boolean, preferPasskey: boolean}>('api/auth/options', {}, controller.signal)
             .then(options => {
                 if (controller.signal.aborted) return
+                setBotName(options.botName)
                 setMinutes(options.minutes)
                 if (!canUsePasskeys) return
                 setPasskey(options.passkey)
@@ -101,7 +103,7 @@ export function Login({onLogin, message, automatic}: {onLogin: () => void, messa
         <div className="login-wrap">
             <section className="login-card">
                 <div className="intro">
-                    <Brand/>
+                    <Brand name={botName}/>
                     <h1>登录管理台</h1>
                     <p>管理 QQ 会话、查看系统信息和调用能力</p>
                     <img className="landscape" src={landscape} alt=""/>

@@ -1,6 +1,7 @@
 import {Button, Spinner} from '@heroui/react'
 import {ArrowDown, ArrowLeft, RefreshCw, Search, SendHorizontal, Ellipsis, AtSign, Smile, X} from 'lucide-react'
-import {useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {useContext, useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {IsOwner} from '../../shared/auth/auth'
 import {clock, day, keyOf, nameOf, type Directory, type Peer} from '../../shared/contacts'
 import {Avatar} from '../../shared/ui/Avatar'
 import {CopyButton} from '../../shared/ui/CopyButton'
@@ -9,6 +10,7 @@ import {Loading} from '../../shared/ui/Page'
 import {EmojiPicker, MessageActions, PeerDetails, summary, type Mention} from './ChatActions'
 import {AttachmentPreview, Picker, prepare, validate, type Attachment} from './ChatAttachments'
 import {MessageBody} from './ChatMedia'
+import {HistoryDialog} from './HistoryDialog'
 import {MessageSearch} from './MessageSearch'
 import {useHistory, type Message} from './useHistory'
 import {useReadReceipt} from './useReadReceipt'
@@ -24,7 +26,7 @@ type WindowProps = {
 }
 
 export function ChatWindow({active, peer, accountId, connected, draft, back, change, send, directory, pinned, pin, muted, mute}: WindowProps) {
-    const {items, error, more, older, olderError, loading, refresh, visibleId} = useHistory(
+    const {items, error, more, older, olderError, loading, refresh, reset, visibleId} = useHistory(
         accountId, peer.kind, peer.id, active, directory.changes[keyOf(peer)], draft.receipt
     )
     const group = peer.kind === 'groups'
@@ -35,6 +37,8 @@ export function ChatWindow({active, peer, accountId, connected, draft, back, cha
     }, [active])
     const bottom = useRef(true)
     const anchor = useRef<{node: Element, top: number} | null>(null)
+    const owner = useContext(IsOwner)
+    const [history, setHistory] = useState<{message?: Message, latest?: string}>()
     const [menu, setMenu] = useState<Message | 'details' | 'mention' | 'emoji'>()
     const [note, setNote] = useState('')
     const recent = directory.recent.data?.find(item => item.kind === peer.kind && item.id === peer.id)
@@ -46,6 +50,7 @@ export function ChatWindow({active, peer, accountId, connected, draft, back, cha
         return () => clearTimeout(timer)
     }, [note])
     function close() {
+        setHistory(undefined)
         setMenu(undefined)
     }
     function done(message: string) {
@@ -157,7 +162,18 @@ export function ChatWindow({active, peer, accountId, connected, draft, back, cha
             <IconButton aria-label="刷新聊天记录" className="icon" onPress={refresh}><RefreshCw/></IconButton>
             <IconButton aria-label="会话详情" className="icon" onPress={() => setMenu('details')}><Ellipsis/></IconButton>
         </div>
-        {menu && typeof menu === 'object' && <MessageActions peer={peer} peers={Array.from(directory.peers.values())}
+        {history && owner && <HistoryDialog accountId={accountId} peer={peer} {...history} close={close}
+            back={() => setHistory(undefined)} done={(text, native) => {
+                if (native) {
+                    reset()
+                    change({receipt: undefined, reply: undefined})
+                    setSearching(false)
+                    scrollDown()
+                }
+                done(text)
+            }}/>}
+        {!history && menu && typeof menu === 'object' && <MessageActions peer={peer} peers={Array.from(directory.peers.values())}
+            removeRecord={owner ? () => setHistory({message: menu}) : undefined}
             accountId={accountId} message={menu} close={close} done={done} reply={() => compose({reply: menu})}
             mention={mention => compose({mention})}/>}
         {menu === 'emoji' && <EmojiPicker close={close} insert={emoji => {
@@ -169,7 +185,8 @@ export function ChatWindow({active, peer, accountId, connected, draft, back, cha
                 requestAnimationFrame(() => input.current?.setSelectionRange(start + emoji.length, start + emoji.length))
             }
         }}/>}
-        {(menu === 'details' || menu === 'mention') && <PeerDetails peer={peer} accountId={accountId}
+        {!history && (menu === 'details' || menu === 'mention') && <PeerDetails peer={peer} accountId={accountId}
+            manage={owner && !draft.sending ? () => setHistory({latest: visibleId}) : undefined}
             pinned={pinned} toggle={pin} muted={muted} mute={mute} membersOnly={menu === 'mention'} mention={mention => compose({mention})}
             close={close} done={done}/>}
         {searching && <MessageSearch items={items} more={more} loading={loading} earlier={loadOlder} view={view} close={() => setSearching(false)}/>}

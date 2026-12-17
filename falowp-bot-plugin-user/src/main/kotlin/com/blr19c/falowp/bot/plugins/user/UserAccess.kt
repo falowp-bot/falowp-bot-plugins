@@ -1,20 +1,18 @@
 package com.blr19c.falowp.bot.plugins.user
 
 import com.blr19c.falowp.bot.plugins.user.capability.*
-import com.blr19c.falowp.bot.plugins.user.hook.NoAuthorizationHook
 import com.blr19c.falowp.bot.plugins.user.model.UserIdentity
 import com.blr19c.falowp.bot.plugins.user.service.UserBanRepository
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.listener.hooks.EventPluginExecutionHook
-import com.blr19c.falowp.bot.system.listener.hooks.MessagePluginExecutionHook
 import com.blr19c.falowp.bot.system.listener.hooks.ReceiveMessageHook
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
 import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.hook.beforeHook
-import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
 import com.blr19c.falowp.bot.system.plugin.message.message
+import com.blr19c.falowp.bot.system.pluginText
 
 /**
  * 会话用户管理，权限以适配器当前提供的角色为准
@@ -51,20 +49,6 @@ class UserAccess : UserCapabilities(), HelpProvider {
         if (message.isBanned()) terminate()
     }
 
-    /**
-     * system在匹配消息时校验权限，直接调用执行钩子的插件也需要校验
-     */
-    private val permission = beforeHook<MessagePluginExecutionHook>(order = Int.MIN_VALUE) { hook ->
-        (val receiveMessage, val register) = hook
-        val required = register.match.auth ?: return@beforeHook
-        if (receiveMessage.sender.auth.code >= required.code) return@beforeHook
-        terminate()
-        val bot = botApi()
-        withPluginHook(bot, NoAuthorizationHook(hook)) {
-            bot.sendReply("你还没有权限操作此功能")
-        }
-    }
-
     private val ban = message(Regex("ban"), auth = ApiAuth.ADMINISTRATOR) {
         updateBans(true)
     }
@@ -77,25 +61,28 @@ class UserAccess : UserCapabilities(), HelpProvider {
      * 只反馈实际变更的用户，重复操作不会覆盖原禁用记录
      */
     private suspend fun BotApi.updateBans(banned: Boolean) {
-        val conversation = receiveMessage.userConversationOrNull() ?: return sendReply("当前来源不支持用户管理")
-        val operator = receiveMessage.userIdentityOrNull() ?: return sendReply("无法确定操作人")
+        val conversation = receiveMessage.userConversationOrNull() ?: return sendReplyIfNotBlank(pluginText("unsupported"))
+        val operator = receiveMessage.userIdentityOrNull() ?: return sendReplyIfNotBlank(pluginText("unknownOperator"))
         val targets = receiveMessage.content.at.filter { (val id, val auth) ->
             id.isNotBlank() && id.length <= 128 && id != receiveMessage.self.id &&
                     (!banned || (id != operator.platformUserId && auth != ApiAuth.ADMINISTRATOR))
         }.distinctBy { it.id }
-        if (targets.isEmpty()) return sendReply(if (banned) "请@可以禁用的用户" else "请@要解除禁用的用户")
+        if (targets.isEmpty()) {
+            return sendReplyIfNotBlank(pluginText(if (banned) "missingBanTarget" else "missingUnbanTarget"))
+        }
         val identities = targets.map { UserIdentity(conversation.adapterId, it.id) }
         val changed = UserBanRepository.update(conversation, operator, identities, banned)
-        if (changed.isEmpty()) return sendReply(if (banned) "指定用户已被禁用" else "指定用户未被禁用")
+        if (changed.isEmpty()) {
+            return sendReplyIfNotBlank(pluginText(if (banned) "alreadyBanned" else "notBanned"))
+        }
         val names = targets.associate { (val id, val nickname) -> id to nickname.ifBlank { id } }
-        val action = if (banned) "已禁用" else "已解除禁用"
-        sendReply(action + changed.joinToString("、") { names.getValue(it) }, reference = true)
+        val updated = changed.joinToString("、") { names.getValue(it) }
+        sendReplyIfNotBlank(pluginText(if (banned) "banned" else "unbanned", "names" to updated), reference = true)
     }
 
     init {
         receive.register()
         event.register()
-        permission.register()
         ban.register()
         unban.register()
         UserAuthorization.register()

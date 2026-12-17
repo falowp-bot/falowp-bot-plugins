@@ -11,6 +11,8 @@ export type Message = {
     parts?: (Media | {type: 'text', text: string})[]
 }
 
+export const historyVersion = (version?: string) => version?.split(':', 1)[0] ?? ''
+
 // 新页覆盖同 ID 的旧内容，避免发送回执和随后同步的原生消息重复
 function merge(previous: Message[], incoming: Message[]) {
     const messages = new Map(previous.map(item => [item.id, item]))
@@ -32,8 +34,28 @@ export function useHistory(accountId: string, kind: Kind, id: string, active: bo
     const [loading, setLoading] = useState(false)
     const [revision, setRevision] = useState(0)
     const refresh = useCallback(() => setRevision(n => n + 1), [])
-    const [controller] = useState(() => new AbortController())
-    useEffect(() => () => controller.abort(), [controller])
+    const pagination = useRef<AbortController | null>(null)
+    const reset = useCallback(() => {
+        pagination.current?.abort()
+        exhausted.current = false
+        lastPage.current = []
+        setLoading(false)
+        setItems(undefined)
+        setLatest(undefined)
+        setMore(false)
+        setOlderError('')
+        refresh()
+    }, [refresh])
+    // 其他管理设备清理记录后，旧分页和进行中的查询也必须失效
+    const generation = historyVersion(version)
+    const previous = useRef(generation)
+    useEffect(() => {
+        if (generation !== previous.current) {
+            previous.current = generation
+            reset()
+        }
+        return () => pagination.current?.abort()
+    }, [generation, reset])
 
     useEffect(() => {
         setLatest(undefined)
@@ -80,6 +102,8 @@ export function useHistory(accountId: string, kind: Kind, id: string, active: bo
     async function older(beforeInsert: () => void, until?: number) {
         const before = items?.[0]?.id
         if (loading || !before) return
+        const controller = new AbortController()
+        pagination.current = controller
         setLoading(true)
         try {
             // 按日期向前查找，每次最多读取十页，不在后台持续翻阅聊天记录
@@ -99,11 +123,11 @@ export function useHistory(accountId: string, kind: Kind, id: string, active: bo
             setMore(!exhausted.current)
             setOlderError('')
         } catch (cause) {
-            setOlderError(reason(cause))
+            if (!controller.signal.aborted) setOlderError(reason(cause))
         } finally {
-            setLoading(false)
+            if (!controller.signal.aborted) setLoading(false)
         }
     }
     const visibleId = latest && latest.version === version && latest.id === items?.at(-1)?.id ? latest.id : undefined
-    return {items, error, refresh, older, olderError, more, loading, visibleId}
+    return {items, error, refresh, reset, older, olderError, more, loading, visibleId}
 }

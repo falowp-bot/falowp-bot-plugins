@@ -10,6 +10,7 @@ import {Loading} from '../../shared/ui/Page'
 import {SearchBox} from '../../shared/ui/SearchBox'
 import {labels, upload, type Attachment} from './ChatAttachments'
 import {ChatWindow, type Draft} from './ChatWindow'
+import {historyVersion} from './useHistory'
 import './chat.css'
 
 const tabs = {recent: '最近', friends: '私聊', groups: '群聊'} as const
@@ -40,7 +41,21 @@ export function Chats({accountId, directory, connected, target, active}: ChatPro
         return () => { mounted.current = false }
     }, [])
     const [drafts, setDrafts] = useState<Record<string, Draft>>({})
-    const {friends, groups, recent, peers, refresh} = directory
+    const {friends, groups, recent, peers, refresh, changes} = directory
+    const previousChanges = useRef(changes)
+    // 清理历史后丢弃旧回执和引用，保留未发送的文字、附件和提及
+    useLayoutEffect(() => {
+        const previous = previousChanges.current
+        previousChanges.current = changes
+        setDrafts(current => {
+            const stale = Object.keys(current).filter(key => (current[key].receipt || current[key].reply)
+                && historyVersion(previous[key]) !== historyVersion(changes[key]))
+            if (!stale.length) return current
+            const next = {...current}
+            for (const key of stale) next[key] = {...next[key], receipt: undefined, reply: undefined}
+            return next
+        })
+    }, [changes])
     useLayoutEffect(() => {
         if (target === undefined) return
         setTab('recent')

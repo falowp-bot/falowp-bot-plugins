@@ -76,6 +76,9 @@ internal fun Route.chatRoutes(sessions: ConsoleSessions, status: () -> QQNativeS
     post("/api/chats/action") {
         call.consoleRequest(sessions, ConsoleRole.CHAT) { chatAction(status(), sessions, jsonBody(2048)) }
     }
+    post("/api/chats/history") {
+        call.consoleRequest(sessions, ConsoleRole.OWNER) { manageHistory(status(), sessions, jsonBody(8192)) }
+    }
     post("/api/chats/group") {
         call.consoleRequest(sessions, ConsoleRole.CHAT) { groupDetails(status(), sessions, jsonBody(4096)) }
     }

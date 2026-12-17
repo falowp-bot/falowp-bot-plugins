@@ -3,15 +3,13 @@ package com.blr19c.falowp.bot.plugins.leisure.kfc
 import com.blr19c.falowp.bot.plugins.leisure.push.sendConfiguredGroups
 import com.blr19c.falowp.bot.system.api.SendMessage
 import com.blr19c.falowp.bot.system.json.Json
-import com.blr19c.falowp.bot.system.json.safeString
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.help.HelpProvider
 import com.blr19c.falowp.bot.system.plugin.help.help
 import com.blr19c.falowp.bot.system.plugin.task.cronScheduling
 import com.blr19c.falowp.bot.system.pluginConfig
+import com.blr19c.falowp.bot.system.pluginText
 import com.blr19c.falowp.bot.system.readPluginResource
-import kotlin.random.Random
-import tools.jackson.databind.node.ArrayNode
 
 /**
  * 肯德基疯狂星期四
@@ -30,12 +28,9 @@ class KFC : HelpProvider {
     }
 
     private val kfc = cronScheduling("0 0 12 ? * THU") {
-        val message = readPluginResource("kfc.json") {
-            val jsonNode = Json.readJsonNode(it.readBytes().decodeToString()) as ArrayNode
-            val randomIndex = Random.nextInt(jsonNode.size())
-            jsonNode[randomIndex].safeString()
-        }
-        sendConfiguredGroups(SendMessage { text(message) }, pluginConfig("groups").toJsonNode())
+        val story = readPluginResource("kfc.json") { Json.readObj<List<String>>(it).randomOrNull().orEmpty() }
+        val message = pluginText("post", "story" to story)
+        if (message.isNotBlank()) sendConfiguredGroups(SendMessage { text(message) }, pluginConfig("groups").toJsonNode())
     }
 
     init {

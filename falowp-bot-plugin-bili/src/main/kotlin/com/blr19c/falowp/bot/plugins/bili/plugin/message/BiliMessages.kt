@@ -5,10 +5,17 @@ import com.blr19c.falowp.bot.plugins.bili.api.client.BiliApiException
 import com.blr19c.falowp.bot.plugins.bili.api.client.BiliErrorKind
 import com.blr19c.falowp.bot.plugins.bili.plugin.BiliRuntime
 import com.blr19c.falowp.bot.plugins.bili.plugin.subscription.target
+import com.blr19c.falowp.bot.system.TextTemplates
 import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
 import com.blr19c.falowp.bot.system.plugin.message.*
 import kotlinx.coroutines.*
+
+private val messages = TextTemplates("bot.plugin.bili.messages")
+
+private suspend fun BotApi.reply(key: String, vararg variables: Pair<String, Any?>) {
+    sendReplyIfNotBlank(messages(key, *variables))
+}
 
 /**
  * 登录、订阅管理及视频摘要的消息交互
@@ -19,15 +26,15 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
             val type = args.getOrElse(1) { "" }
             val dynamic = type != "直播" && service.config.dynamicEnabled
             val live = type != "动态" && service.config.liveEnabled
-            if (!dynamic && !live) return@handle sendReply("当前未开启此类推送")
+            if (!dynamic && !live) return@handle reply("disabled")
             val name = service.subscriptions.add(args[0], target(), dynamic, live)
-            sendReply("已订阅 $name · ${args[0]}\n接收内容：${label(dynamic, live)}\n首次订阅不补发历史消息")
+            reply("subscribed", "name" to name, "uid" to args[0], "type" to label(dynamic, live))
         }
     },
     message(Regex("^删除[bB]站订阅\\s*(\\d+)$"), auth = ApiAuth.MANAGER) { [uid] ->
         handle {
             val removed = service.subscriptions.remove(uid, target())
-            sendReply(if (removed) "已取消订阅 $uid" else "当前会话没有订阅这个UP")
+            reply(if (removed) "unsubscribed" else "notSubscribed", "uid" to uid)
         }
     },
     message(Regex("^查看[bB]站订阅$")) {
@@ -35,18 +42,20 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
             val selected = target()
             val entries = service.store.authors().mapNotNull { (val uid, val name, val subscriptions) ->
                 (val dynamic, val live) = subscriptions.find { it.target == selected } ?: return@mapNotNull null
-                "$name · $uid · ${label(dynamic, live)}"
+                messages("entry", "name" to name, "uid" to uid, "type" to label(dynamic, live))
             }
             when {
-                entries.isNotEmpty() -> sendReply(entries.joinToString("\n", prefix = "当前B站订阅 · ${entries.size}\n"))
-                service.config.subscriptionsEnabled -> sendReply("当前没有B站订阅\n发送「B站订阅 UID」添加")
-                else -> sendReply("当前没有B站订阅")
+                entries.isNotEmpty() -> reply(
+                    "subscriptions", "count" to entries.size, "entries" to entries.joinToString("\n")
+                )
+                service.config.subscriptionsEnabled -> reply("emptyHint")
+                else -> reply("empty")
             }
         }
     },
     message(Regex("^[bB]站登录$"), auth = ApiAuth.ADMINISTRATOR) {
-        if (receiveMessage.source.type != SourceTypeEnum.PRIVATE) return@message sendReply("请私聊机器人发送「B站登录」完成扫码")
-        if (!service.loginMutex.tryLock()) return@message sendReply("已有登录流程进行中,请完成或等待二维码过期")
+        if (receiveMessage.source.type != SourceTypeEnum.PRIVATE) return@message reply("privateLogin")
+        if (!service.loginMutex.tryLock()) return@message reply("loginBusy")
         try {
             handle {
                 val qr = service.client.auth.createQrCode()
@@ -54,8 +63,8 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
                 val state = service.client.auth.awaitLogin(qr.key)
                 if (state == LoginState.SUCCESS) {
                     service.client.auth.ensureDevice()
-                    sendReply("B站登录成功,订阅任务将使用此账号访问接口")
-                } else sendReply("二维码已过期,请重新发送「B站登录」")
+                    reply("loginSuccess")
+                } else reply("loginExpired")
             }
         } finally {
             service.loginMutex.unlock()
@@ -65,24 +74,19 @@ internal fun biliMessages(service: BiliRuntime): List<PluginRegister> = listOf(
         handle {
             val [loggedIn, uid, name] = service.client.auth.status()
             val subscriptions = service.store.authors().sumOf { it.subscriptions.size }
-            val account = if (loggedIn) "$name · $uid" else "未登录"
-            sendReply(
-                """
-                B站服务状态
-                登录：$account
-                订阅：$subscriptions
-                待投递：${service.store.count(false)}
-                失败待处理：${service.store.count(true)}
-                """.trimIndent()
+            val account = if (loggedIn) messages("account", "name" to name, "uid" to uid) else messages("loggedOut")
+            reply(
+                "status", "account" to account, "subscriptions" to subscriptions,
+                "pending" to service.store.count(false), "failed" to service.store.count(true)
             )
         }
     }
 ) + if (service.config.summaryEnabled) listOf(summary(service)) else emptyList()
 
 private fun label(dynamic: Boolean, live: Boolean): String = when {
-    dynamic && live -> "动态 / 直播"
-    dynamic -> "动态"
-    else -> "直播"
+    dynamic && live -> messages("all")
+    dynamic -> messages("dynamic")
+    else -> messages("live")
 }
 
 /**
@@ -113,23 +117,20 @@ private suspend fun BotApi.handle(block: suspend BotApi.() -> Unit) {
         block()
     } catch (ex: TimeoutCancellationException) {
         currentCoroutineContext().ensureActive()
-        sendReply("本次操作已超时,请稍后重试")
+        reply("timeout")
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: BiliApiException) {
         log().warn("B站请求未完成 类型:{} 业务码:{} HTTP状态:{}", ex.kind, ex.code, ex.status)
-        sendReply(
-            "B站请求未完成：${
-                when (ex.kind) {
-                    BiliErrorKind.AUTHENTICATION -> "请管理员重新登录"
-                    BiliErrorKind.RISK_CONTROL -> "触发平台校验,请稍后再试"
-                    BiliErrorKind.RATE_LIMIT -> "请求过于频繁,请稍后再试"
-                    else -> "接口暂不可用,请稍后重试"
-                }
-            }"
-        )
+        val key = when (ex.kind) {
+            BiliErrorKind.AUTHENTICATION -> "authentication"
+            BiliErrorKind.RISK_CONTROL -> "riskControl"
+            BiliErrorKind.RATE_LIMIT -> "rateLimit"
+            else -> "unavailable"
+        }
+        reply(key)
     } catch (ex: Exception) {
         log().warn("B站消息处理失败:{}", ex.javaClass.simpleName)
-        sendReply("本次操作未完成,请检查UID、机器人目标或服务状态")
+        reply("failed")
     }
 }

@@ -1,6 +1,8 @@
 package com.blr19c.falowp.bot.plugins.wordcloud.service
 
+import com.blr19c.falowp.bot.system.botDisplayName
 import com.blr19c.falowp.bot.system.config
+import com.blr19c.falowp.bot.system.renderText
 import tools.jackson.databind.JsonNode
 
 /**
@@ -44,8 +46,11 @@ internal data class WordCloudFilter(
             require(length.isIntegralNumber && length.canConvertToInt() && length.asInt() in 1..64) {
                 "wordcloud.filter.minLength 必须在 1..64 范围内"
             }
+            val nickname = botDisplayName()
+            val keepWords = root.words("keepWords").map { it.renderText("nickname" to nickname) }
+                .filter(String::isNotBlank).distinct()
             return WordCloudFilter(
-                keepWords = root.words("keepWords"),
+                keepWords = keepWords,
                 blockWords = root.words("blockWords"),
                 minLength = length.asInt(),
                 ignoreCase = flag("ignoreCase"),
