@@ -4,6 +4,7 @@ import {
     Users, History, Trash2,
 } from 'lucide-react'
 import {useEffect, useState} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {reason, request} from '../../shared/api'
 import {nameOf, keyOf, type Peer} from '../../shared/contacts'
 import {Avatar} from '../../shared/ui/Avatar'
@@ -127,6 +128,7 @@ export function PeerDetails({close, done, pinned, toggle, muted, mute, mention, 
     muted: boolean, mute: () => void, manage?: () => void,
     mention: (member: Mention) => void, membersOnly: boolean
 }) {
+    const {dateTime} = useSystemTime()
     const {accountId, peer} = location
     const {kind, id} = peer
     const group = kind === 'groups'
@@ -203,7 +205,7 @@ export function PeerDetails({close, done, pinned, toggle, muted, mute, mention, 
             </>}
             {data?.notices && <div className="peer-options">
                 {data.notices.map((item, index) => <article key={index}>
-                    <small>{item.sender} · {new Date(item.time * 1000).toLocaleString('zh-CN')}</small>
+                    <small>{item.sender} · {dateTime(item.time * 1000)}</small>
                     <p>{item.text || '[图片公告]'}</p>
                 </article>)}
                 {!data.notices.length && <small>暂无群公告</small>}

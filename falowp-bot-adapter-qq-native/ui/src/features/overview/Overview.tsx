@@ -1,8 +1,9 @@
 import {Button, Spinner, Tooltip} from '@heroui/react'
 import {ArrowRight, ChevronRight, CircleAlert, Clock3, Expand, MessageCircle, ScanLine, ShieldCheck} from 'lucide-react'
 import {useState} from 'react'
+import {useSystemTime} from '../../shared/time'
 import spring from '../../assets/spring.webp'
-import {keyOf, nameOf, previewTime, type Directory} from '../../shared/contacts'
+import {keyOf, nameOf, type Directory} from '../../shared/contacts'
 import {phases, type Session} from '../../shared/session'
 import {Avatar} from '../../shared/ui/Avatar'
 import {CopyButton} from '../../shared/ui/CopyButton'
@@ -29,10 +30,11 @@ function Scan({qr}: {qr: string}) {
 }
 
 function OnlineTime({seconds, since}: {seconds: number, since: number}) {
+    const {dateTime} = useSystemTime()
     const days = Math.floor(seconds / 86400)
     const hours = Math.floor(seconds / 3600) % 24
     const minutes = Math.floor(seconds / 60) % 60
-    return <Tip text={`本次连续在线始于 ${new Date(since).toLocaleString('zh-CN')}`}><Tooltip.Trigger role="note" className="online-time">
+    return <Tip text={`本次连续在线始于 ${dateTime(since)}`}><Tooltip.Trigger role="note" className="online-time">
         <Clock3/>已连续在线
         {days > 0 && <><b>{days}</b>天</>}
         {seconds >= 3600 && <><b>{hours}</b>小时</>}
@@ -75,6 +77,7 @@ function Pairing({data}: {data: Session}) {
 }
 
 function Recents({directory, open}: {directory: Directory, open: Open}) {
+    const {previewTime} = useSystemTime()
     const {peers, recent, friends, groups} = directory
     const items = recent.data?.filter(item => peers.has(keyOf(item))).sort((a, b) => b.time - a.time)
     const error = recent.error || friends.error || groups.error

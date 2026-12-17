@@ -182,10 +182,9 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
                 val selected = items.singleOrNull { it.id == id } ?: throw IllegalArgumentException()
                 call.audit(if (action == "remove") "撤销登录权限" else "更改权限", selected.name)
                 if (action == "remove") before.copy(credentials = items - selected) else {
-                    val role = body.role()
+                    val role = body.role(selected)
                     val trusted = body.path("ownerVerification").asBoolean(selected.ownerVerification)
                     require(!trusted || selected.kind == "passkey")
-                    if (trusted && !selected.ownerVerification && body.path("password").asString("").isEmpty()) throw SecurityException()
                     val updated = selected.copy(role = role, permissions = body.permissions(role), ownerVerification = trusted)
                     before.copy(credentials = items.map { if (it == selected) updated else it })
                 }
@@ -218,7 +217,6 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
                 require(sessions.access(call)?.role == ConsoleRole.OWNER && credentials.size < 64)
                 val role = body.role()
                 val trusted = body.path("ownerVerification").asBoolean(false)
-                if (trusted && body.path("password").asString("").isEmpty()) throw SecurityException()
                 val entry = LoginCredential(randomToken(), "passkey", body.text("name", 40), role, "", origin,
                     permissions = body.permissions(role), ownerVerification = trusted)
                 LoginFlow(origin, digest(password), sessions.token(call), entry)
@@ -279,7 +277,7 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
         val flow = consume(call)
         call.audit("登录验证")
         if (flow.registration != null) {
-            call.actor("所有者")
+            call.actor(sessions.access(call)?.name ?: throw SecurityException())
             call.audit("添加通行密钥", flow.registration.name)
         } else call.audit(if (flow.app == null) "通行密钥登录" else "璃光登录")
         if (flow.app == null) {

@@ -1,6 +1,7 @@
 import {Button, Spinner} from '@heroui/react'
 import {ExternalLink, Fingerprint, KeyRound, Plus, Settings2, Trash2, UserRoundCheck, UsersRound} from 'lucide-react'
 import {useEffect, useState} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {useResource} from '../../shared/api'
 import {authorizeAccount, canUsePasskeys} from '../../shared/auth/auth'
 import {CopyButton} from '../../shared/ui/CopyButton'
@@ -10,10 +11,11 @@ import {EditDialog} from './EditDialog'
 import {roles, callback, type SettingsData, type Entry, type Edit} from './settings'
 
 function Entries({entries, edit}: {entries: Entry[], edit: (value: Edit) => void}) {
+    const {date} = useSystemTime()
     return entries.map(entry => <div className="row security-entry" key={entry.id}>
         {entry.kind === 'oauth' ? <UserRoundCheck/> : <KeyRound/>}
         <div><strong>{entry.name}</strong>{entry.ownerVerification && <span className="pill good">可复核</span>}
-            <small>{entry.subject ?? entry.origin} · {new Date(entry.createdAt).toLocaleDateString('zh-CN')}</small>
+            <small>{entry.subject ?? entry.origin} · {date(entry.createdAt)}</small>
         </div>
         <Button variant="outline" size="sm" aria-label={'更改权限 ' + entry.name} onPress={() => edit({action: 'role', entry})}>
             {roles[entry.role][0]}<Settings2/>

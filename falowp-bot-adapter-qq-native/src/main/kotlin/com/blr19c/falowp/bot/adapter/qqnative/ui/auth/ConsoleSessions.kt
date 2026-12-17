@@ -12,7 +12,7 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * 权限逐级包含，只有管理密码能建立所有者会话
+ * 权限逐级包含，管理密码和显式授权的所有者使用相同的访问规则
  */
 internal enum class ConsoleRole {
     VIEWER, CHAT, ADMIN, OWNER
@@ -89,7 +89,7 @@ internal class ConsoleSessions {
 
     @Synchronized
     fun login(call: ApplicationCall, credential: LoginCredential, ownerDigest: ByteArray, policy: LoginPolicy) {
-        if (credential.role == ConsoleRole.OWNER || !MessageDigest.isEqual(ownerDigest, consolePassword()?.let(::digest))) {
+        if (!MessageDigest.isEqual(ownerDigest, consolePassword()?.let(::digest))) {
             throw SecurityException()
         }
         issue(call, credential, ownerDigest, policy)

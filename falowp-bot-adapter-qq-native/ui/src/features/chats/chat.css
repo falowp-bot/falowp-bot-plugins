@@ -171,6 +171,8 @@
 .date-popover { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
 .date-popover .popover__dialog { padding: 10px; }
 .date-popover .calendar { max-width: calc(100vw - 48px); }
+.date-popover .calendar__cell[data-today]:not(.system-today, [data-selected], [data-hovered]) { background: transparent; color: inherit; }
+.date-popover .system-today:not([data-selected], [data-hovered]) { background: var(--accent-soft); color: var(--accent); }
 @container (max-width: 610px) {
     .message-search { flex-wrap: wrap; }
     .message-search .search { min-width: 120px; }

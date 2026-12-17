@@ -1,6 +1,7 @@
 import {Button, type DateValue} from '@heroui/react'
 import {ChevronDown, ChevronUp, Search, X} from 'lucide-react'
 import {useEffect, useState, type RefObject} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {IconButton} from '../../shared/ui/IconButton'
 import {DateFilter} from './DateFilter'
 import type {Message} from './useHistory'
@@ -11,15 +12,14 @@ type Props = {more: boolean, loading: boolean, earlier: (until?: number) => void
  * 搜索当前会话已加载的文字、发送人和附件名，不向服务端传递搜索内容
  */
 export function MessageSearch({items, view, close, more, loading, earlier}: Props) {
+    const {midnight} = useSystemTime()
     const [date, setDate] = useState<DateValue | null>(null)
     const [query, setQuery] = useState('')
     const [selected, select] = useState<string>()
     const keyword = query.trim().toLowerCase()
-    const start = date ? new Date(date.toString() + 'T00:00:00').getTime() / 1000 : undefined
-    const end = new Date((start ?? 0) * 1000)
-    end.setDate(end.getDate() + 1)
+    const start = date ? midnight(date.toString()) : undefined
     const matches = !keyword && !date ? [] : items?.filter(item => {
-        if (start && (item.time < start || item.time >= end.getTime() / 1000)) return false
+        if (start != null && (item.time < start || item.time >= start + 86400)) return false
         const parts = item.parts?.map(part => part.type === 'text' ? part.text : part.name)
         return [item.text, item.name, ...(parts ?? [])].join(' ').toLowerCase().includes(keyword)
     }) ?? []

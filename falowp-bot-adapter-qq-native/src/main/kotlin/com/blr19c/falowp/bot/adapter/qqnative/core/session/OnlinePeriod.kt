@@ -26,9 +26,9 @@ internal class OnlinePeriod(private val record: StateRecord) : Log {
         current?.let { [account, since] ->
             if (accountId == account && since in 1..now) return since
         }
+        current = accountId to now
         try {
             record.write("$accountId:$now".toByteArray())
-            current = accountId to now
         } catch (error: Exception) {
             log().warn("QQNative 连续在线记录保存失败", error)
         }

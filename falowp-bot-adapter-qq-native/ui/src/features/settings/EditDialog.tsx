@@ -34,6 +34,7 @@ export function EditDialog({edit: {action, entry, binding}, data, close, saved, 
     const changeBlocked = action === 'configure' && !!app && !sameApp && data.credentials.some(it => it.kind === 'oauth')
     const destructive = action === 'remove' || action === 'reset' || action === 'disconnect'
     const adding = action === 'allow' || action === 'register'
+    const grantOwner = (adding || action === 'role') && role === 'OWNER' && entry?.role !== 'OWNER'
 
     async function submit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
@@ -89,7 +90,7 @@ export function EditDialog({edit: {action, entry, binding}, data, close, saved, 
                 <UserRoundCheck/><div><strong>{binding.name}</strong><small>璃光 ID · {binding.subject}</small></div>
             </div>}
             {(adding || action === 'role') && <ChoiceField label="登录权限" name="role" value={role}
-                options={(['VIEWER', 'CHAT', 'ADMIN'] as const).map(value => ({value, label: roles[value][0]}))}
+                options={(['VIEWER', 'CHAT', 'ADMIN', 'OWNER'] as const).map(value => ({value, label: roles[value][0]}))}
                 change={value => setRole(value as Entry['role'])} hint={roles[role][1]}/>}
             {(adding || action === 'role') && role === 'CHAT' && <>
                 <Toggle checked={!!chats} change={on => setChats(on ? [] : undefined)}>仅允许指定会话</Toggle>
@@ -108,7 +109,7 @@ export function EditDialog({edit: {action, entry, binding}, data, close, saved, 
                     允许用于所有者二次验证
                 </Toggle>
             </>}
-            <OwnerVerification requirePassword={trusted && !entry?.ownerVerification}/>
+            <OwnerVerification requirePassword={grantOwner || trusted && !entry?.ownerVerification}/>
             {error && <p className="error" role="alert">{error}</p>}
             <FormActions cancel={close} busy={busy} danger={destructive} submit={submitLabels[action]}
                 disabled={changeBlocked || unchanged || role === 'CHAT' && chats?.length === 0}/>

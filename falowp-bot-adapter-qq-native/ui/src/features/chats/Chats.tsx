@@ -1,8 +1,9 @@
 import {Button} from '@heroui/react'
 import {BellOff, MessagesSquare, RefreshCw, Users, Pin} from 'lucide-react'
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {request, RequestError} from '../../shared/api'
-import {keyOf, nameOf, previewTime, type Directory, type ChatFilter, type Peer} from '../../shared/contacts'
+import {keyOf, nameOf, type Directory, type ChatFilter, type Peer} from '../../shared/contacts'
 import {usePreferences} from '../../shared/preferences'
 import {Avatar} from '../../shared/ui/Avatar'
 import {IconButton} from '../../shared/ui/IconButton'
@@ -17,6 +18,7 @@ const tabs = {recent: '最近', friends: '私聊', groups: '群聊'} as const
 type ChatProps = {accountId: string, target?: string, directory: Directory, connected: boolean, active: boolean}
 
 export function Chats({accountId, directory, connected, target, active}: ChatProps) {
+    const {previewTime} = useSystemTime()
     const [tab, setTab] = useState<ChatFilter>('recent')
     const [query, setQuery] = useState('')
     const inbox = useRef<HTMLElement>(null)

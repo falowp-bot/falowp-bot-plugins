@@ -1,6 +1,7 @@
 import {Button} from '@heroui/react'
 import {Activity, RefreshCw, ShieldCheck} from 'lucide-react'
 import {useState, type SubmitEvent} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {reason, request, useResource} from '../../shared/api'
 import {OwnerVerification} from '../../shared/auth/OwnerVerification'
 import {Form, FormActions} from '../../shared/ui/Form'
@@ -14,8 +15,6 @@ type Counter = {
 }
 type Snapshot = {restriction?: string, requests: Record<string, Counter>}
 const path = 'api/settings/requests'
-const time = (value?: number) => value ? new Date(value).toLocaleString('zh-CN', {hour12: false}) : '—'
-
 export function RequestDiagnostics({accountId}: {accountId?: string}) {
     return <section className="panel security-card">
         {accountId ? <SnapshotView accountId={accountId}/> : <p>QQ 连接后可查看本次会话的请求记录。</p>}
@@ -23,6 +22,7 @@ export function RequestDiagnostics({accountId}: {accountId?: string}) {
 }
 
 function SnapshotView({accountId}: {accountId: string}) {
+    const {dateTime} = useSystemTime()
     const {data, busy, error, refresh} = useResource<Snapshot>(path, undefined, accountId)
     const [revision, setRevision] = useState('')
     const rows = Object.entries(data?.requests ?? {}).sort(([, a], [, b]) => b.failed - a.failed || b.calls - a.calls)
@@ -48,7 +48,7 @@ function SnapshotView({accountId}: {accountId: string}) {
                         <td>{item.calls ? (100 * item.failed / item.calls).toFixed(1) + '%' : '—'}</td>
                         <td>{item.calls ? Math.round(item.duration / item.calls) + ' ms' : '—'}</td>
                         <td>{item.blocked}</td><td>{item.cancelled}</td>
-                        <td>{time(item.lastCall)}</td><td>{item.lastError ?? '—'}</td><td>{time(item.lastFailure)}</td>
+                        <td>{dateTime(item.lastCall)}</td><td>{item.lastError ?? '—'}</td><td>{dateTime(item.lastFailure)}</td>
                     </tr>)}</tbody>
                 </table>
             </div>

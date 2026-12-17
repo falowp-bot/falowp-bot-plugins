@@ -34,7 +34,7 @@
 .online-time { white-space: nowrap; display: flex; align-items: center; gap: 5px; font-size: 14px; margin-top: 6px; }
 .online-time svg { width: 17px; margin-right: 2px; }
 .online-time b { font-size: 18px; margin-left: 3px; font-variant-numeric: tabular-nums; }
-.panels { min-height: 0; flex: 1; display: grid; grid-template-rows: minmax(0, 1fr); gap: var(--gap); }
+.panels { min-height: 0; flex: 1; display: grid; grid-template-rows: 1fr; gap: var(--gap); }
 .panels:has(.recents) { grid-template-columns: minmax(0, 2.12fr) minmax(268px, 1fr); }
 .system-column { min-width: 0; display: flex; flex-direction: column; gap: var(--gap); }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1vw, 16px); }
@@ -55,7 +55,8 @@
 .panel-title h2 svg { color: var(--accent); width: 19px; }
 .panel-title .button { padding-inline: 5px; gap: 6px; }
 .panel-title .button svg, .recent-list svg { width: 16px; }
-.runtime { flex: 1; container-type: size; }
+/* 摘要收起时仍需容纳标题栏和两个菜单入口 */
+.runtime { flex: 1; min-height: 106px; container-type: size; }
 .runtime-summary { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); padding: 0 22px; column-gap: 5%; }
 .runtime-summary > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
 .runtime-summary dt { color: var(--secondary); font-size: 13px; }
@@ -173,7 +174,7 @@
     .metrics dt svg { width: 22px; height: 22px; padding: 4px; }
     .panels, .panels:has(.recents) { display: flex; flex-direction: column; flex: none; }
     .runtime { flex: none; height: 292px; }
-    .recents { max-height: 344px; }
+    .recents { max-height: min(344px, 55dvh); }
     .panel-title { min-height: 50px; padding: 9px 12px; }
     .runtime-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .runtime-grid dd { font-size: 13px; }
@@ -234,4 +235,30 @@
     .panel-dialog .module-detail { padding-inline: 10px; }
     .status-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .panel-dialog .runtime-grid > div { padding: 10px; }
+}
+
+/* 框架版本 */
+.system-column .heading { gap: 10px; }
+.system-version.button {
+    margin-right: auto; min-width: 0; height: 28px; padding-inline: 10px; gap: 6px;
+    border-radius: 14px; color: var(--secondary); background: var(--soft); font-size: 12px;
+}
+.system-version span:first-child { min-width: 0; overflow: clip; text-overflow: ellipsis; }
+.system-version svg, .version-details + .actions a svg { width: 15px; height: 15px; }
+.system-version[data-status="CURRENT"] svg { color: var(--good); }
+.system-version[data-status="UPDATE_AVAILABLE"] { color: var(--accent); background: var(--accent-soft); }
+.system-version:hover { color: var(--accent); }
+.version-details > div { display: flex; justify-content: space-between; gap: 14px; padding-block: 10px; }
+.version-details > div + div { border-top: 1px solid var(--line); }
+.version-details dt { flex: none; color: var(--secondary); }
+.version-details dd { overflow-wrap: anywhere; text-align: right; }
+.version-details + .actions { justify-content: space-between; flex-wrap: wrap; }
+.version-details + .actions a { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+@media (max-width: 1120px) {
+    .system-column .heading .row small { display: none; }
+}
+@media (max-width: 420px) {
+    .system-column .heading { gap: 6px; }
+    .system-version.button { padding-inline: 7px; gap: 4px; }
+    .system-version svg { display: none; }
 }

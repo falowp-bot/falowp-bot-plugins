@@ -22,7 +22,8 @@
 .menu-symbol.orange { color: light-dark(#b56804,#fec66c); background: #f1a23d21; }
 .menu-group h3 { margin: 0 0 9px 4px; font-size: 13px; color: var(--secondary); font-weight: 550; }
 .menu-group + .menu-group { margin-top: 19px; }
-.menu-group > div, .panel-dialog .items, .menu-feed article { border: 1px solid var(--line); border-radius: 17px; overflow: hidden; }
+/* 仅裁切圆角，列表和卡片由弹窗正文统一滚动 */
+.menu-group > div, .panel-dialog .items, .menu-feed article { border: 1px solid var(--line); border-radius: 17px; overflow: clip; }
 .menu-row { display: flex; align-items: center; width: 100%; gap: 13px; padding: 12px 15px; text-align: left; transition: background .15s; }
 .menu-row:focus-visible { outline-offset: -3px; }
 .menu-row .menu-symbol { width: 34px; height: 34px; border-radius: 10px; }

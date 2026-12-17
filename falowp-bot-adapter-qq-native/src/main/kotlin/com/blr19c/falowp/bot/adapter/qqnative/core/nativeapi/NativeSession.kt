@@ -332,6 +332,7 @@ internal class NativeSession(
      */
     private suspend fun monitor(online: QQNativeStatus) {
         var failures = 0
+        var reconnecting = false
         while (true) {
             delay(5000.milliseconds)
             val state = try {
@@ -341,12 +342,15 @@ internal class NativeSession(
                 null
             }
             if (state == MSF_CONNECTED) {
-                if (failures > 0) onStatus(online)
+                if (reconnecting) onStatus(online)
+                reconnecting = false
                 failures = 0
                 continue
             }
             failures++
-            if (failures == 1) {
+            //单次查询超时不能证明已经掉线，连续失败触发会话重建时再中断计时
+            if (state != null && !reconnecting) {
+                reconnecting = true
                 log().warn("QQNative 消息连接不可用，MSF 状态={}，等待恢复", state)
                 onStatus(QQNativeStatus(QQNativeSessionPhase.RECONNECTING, "QQ 消息连接中断，正在尝试恢复"))
             }

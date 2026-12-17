@@ -1,6 +1,7 @@
 import {Button} from '@heroui/react'
 import {LogOut, MonitorSmartphone} from 'lucide-react'
 import {useState, type SubmitEvent} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {reason, request, RequestError, useResource} from '../../shared/api'
 import {OwnerVerification} from '../../shared/auth/OwnerVerification'
 import type {Access} from '../../shared/auth/auth'
@@ -10,9 +11,8 @@ import {Dialog} from '../../shared/ui/PanelDialog'
 import {methods} from './settings'
 
 type Device = {id: string, current: boolean, device: string, address: string, access: Access, created: number}
-const date = (time: number) => new Date(time).toLocaleString('zh-CN', {hour12: false})
-
 export function Devices() {
+    const {dateTime} = useSystemTime()
     const {data, error, refresh} = useResource<Device[]>('api/settings/devices', 15000)
     const [target, setTarget] = useState<Device | 'others'>()
     const [busy, setBusy] = useState(false)
@@ -47,7 +47,7 @@ export function Devices() {
         </div>
         {!data ? <Loading error={error}/> : data.map(item => <div className="security-entry row" key={item.id}>
             <div><strong>{item.device}</strong><small>{item.access.name} · {methods[item.access.method]} · {item.address}</small>
-                <small>{date(item.created)} 登录 · {date(item.access.expiresAt)} 到期</small></div>
+                <small>{dateTime(item.created)} 登录 · {dateTime(item.access.expiresAt)} 到期</small></div>
             {item.current ? <span className="pill good">当前设备</span>
                 : <Button size="sm" variant="outline" onPress={() => setTarget(item)}><LogOut/>退出</Button>}
         </div>)}

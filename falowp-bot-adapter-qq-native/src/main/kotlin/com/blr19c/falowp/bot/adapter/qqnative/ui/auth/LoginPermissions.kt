@@ -4,10 +4,15 @@ import com.blr19c.falowp.bot.adapter.qqnative.ui.http.text
 import tools.jackson.databind.JsonNode
 
 /**
- * 可委派的角色与访问范围
+ * 新授所有者权限或启用密钥复核时，必须随本次请求提交管理密码，由设置入口校验
  */
-internal fun JsonNode.role(): ConsoleRole =
-    ConsoleRole.valueOf(text("role")).also { require(it != ConsoleRole.OWNER) }
+internal fun JsonNode.role(previous: LoginCredential? = null): ConsoleRole {
+    val role = ConsoleRole.valueOf(text("role"))
+    val grantOwner = role == ConsoleRole.OWNER && previous?.role != ConsoleRole.OWNER
+    val trustKey = path("ownerVerification").asBoolean(false) && previous?.ownerVerification != true
+    if ((grantOwner || trustKey) && path("password").asString("").isEmpty()) throw SecurityException()
+    return role
+}
 
 /**
  * 校验角色允许配置的会话和能力范围

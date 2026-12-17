@@ -113,9 +113,11 @@ button:active:not(:disabled) { transform: scale(.977); }
 h1, h2 { font-weight: 630; }
 strong { font-weight: 560; }
 .center { align-content: center; gap: 12px; }
-:where(.items, .recent-list, .threads, .messages, .category-list, .catalog, .runner, .workspace main) {
+:where(.recent-list, .threads, .messages, .category-list, .catalog, .runner, .workspace main) {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--secondary) 25%, transparent) transparent;
+}
+:where(.category-list, .catalog, .runner, .workspace main) {
     overscroll-behavior: contain;
 }
 .pill::before { content: ''; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }

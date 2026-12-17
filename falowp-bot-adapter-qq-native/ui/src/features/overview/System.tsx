@@ -4,6 +4,7 @@ import {
     Puzzle, Server, SlidersHorizontal, Wrench,
 } from 'lucide-react'
 import {useContext, useState, type ReactNode} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {useResource} from '../../shared/api'
 import {IsOwner} from '../../shared/auth/auth'
 import {CopyButton} from '../../shared/ui/CopyButton'
@@ -12,6 +13,7 @@ import {CloseMenu, PanelDialog, MenuNote} from '../../shared/ui/PanelDialog'
 import {SearchBox} from '../../shared/ui/SearchBox'
 import {ActionDialog, OwnerAction, SystemActions, type Action} from './ActionDialog'
 import {RuntimeConfig} from './RuntimeConfig'
+import {SystemVersion} from './SystemVersion'
 
 type Component = {
     kind: 'adapter' | 'plugin' | 'utility', id: string, name: string, state: string, tag?: string,
@@ -22,6 +24,7 @@ type Trigger = {kind: 'cron', cron: string, greeting: boolean}
     | {kind: 'init' | 'custom'}
 type Schedule = {id: string, name: string, owner: string, trigger: Trigger}
 type Snapshot = {
+    systemVersion?: string
     uptime: number, started: number, zone: string, java: string, vm: string, vendor: string,
     os: string, osVersion: string, arch: string, processors: number, cpu?: number, systemCpu?: number, cpuTime?: number,
     threads: number, peakThreads: number, daemonThreads: number, classes: number, openFiles?: number, fileLimit?: number,
@@ -54,6 +57,7 @@ function percent(value?: number) {
 }
 
 function RuntimeDetails({data, full = false}: {data: Snapshot, full?: boolean}) {
+    const {dateTime} = useSystemTime()
     const fields = [
         ['操作系统', data.os + ' ' + data.osVersion],
         ['环境内存 · 空闲 / 总量', bytes(data.memoryFree) + ' / ' + bytes(data.memoryTotal)],
@@ -63,8 +67,9 @@ function RuntimeDetails({data, full = false}: {data: Snapshot, full?: boolean}) 
         ['已用非堆内存', bytes(data.nonHeap)],
         ['已加载类', data.classes.toLocaleString()],
         ['进程累计 CPU 时间', data.cpuTime == null ? '—' : duration(data.cpuTime)],
+        ['系统时区', 'UTC' + data.scheduleOffset],
         ['JVM 默认时区', data.zone],
-        ['JVM 启动（本地时间）', new Date(data.started).toLocaleString('zh-CN', {hour12: false})],
+        ['JVM 启动时间', dateTime(data.started)],
         ['处理器', data.processors + ' 核 · ' + data.arch],
         ['QQ 数据盘 · 可用 / 总量', bytes(data.diskAvailable) + ' / ' + bytes(data.diskTotal)],
         ['文件描述符 · 已用 / 上限', (data.openFiles?.toLocaleString() ?? '—') + ' / ' + (data.fileLimit?.toLocaleString() ?? '—')],
@@ -257,7 +262,9 @@ export function System({children, refreshContacts, accountId}: {accountId?: stri
             <Heading title={data && error ? '系统信息 · 刷新失败' : '系统信息'} resource={{...resource, refresh: () => {
                 resource.refresh()
                 refreshContacts?.()
-            }}}/>
+            }}}>
+                {data && <SystemVersion current={data.systemVersion}/>}
+            </Heading>
             {data ? <Runtime data={data} accountId={accountId} refresh={resource.refresh}/> : <Loading error={error}/>}
         </div>
         {children}

@@ -2,13 +2,15 @@ package com.blr19c.falowp.bot.adapter.qqnative.ui
 
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeSessionPhase
 import com.blr19c.falowp.bot.adapter.qqnative.core.session.QQNativeStatus
-import com.blr19c.falowp.bot.adapter.qqnative.ui.chat.chatAccount
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleLogin
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleRole
 import com.blr19c.falowp.bot.adapter.qqnative.ui.auth.ConsoleSessions
+import com.blr19c.falowp.bot.adapter.qqnative.ui.chat.chatAccount
 import com.blr19c.falowp.bot.adapter.qqnative.ui.route.*
+import com.blr19c.falowp.bot.adapter.qqnative.ui.system.SystemUpdates
 import com.blr19c.falowp.bot.adapter.qqnative.ui.system.systemSnapshot
 import com.blr19c.falowp.bot.system.botDisplayName
+import com.blr19c.falowp.bot.system.systemZoneOffset
 import com.blr19c.falowp.bot.system.web.WebServer
 import io.ktor.http.*
 import io.ktor.server.http.content.*
@@ -46,9 +48,15 @@ internal fun registerSessionRoutes(status: () -> QQNativeStatus) {
                     respond(
                         mapOf(
                             "access" to access, "session" to session, "botName" to botDisplayName(),
+                            "zoneOffsetSeconds" to systemZoneOffset().totalSeconds,
                             "verified" to sessions.verified(this), "changes" to changes
                         )
                     )
+                }
+            }
+            get("/api/system/version") {
+                call.consoleRequest(sessions, ConsoleRole.VIEWER) {
+                    respond(SystemUpdates.lookup(request.queryParameters["refresh"] == "true"))
                 }
             }
             get("/api/system") {

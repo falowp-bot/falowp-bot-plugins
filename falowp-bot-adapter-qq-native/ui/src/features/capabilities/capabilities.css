@@ -84,6 +84,11 @@ pre { white-space: pre-wrap; max-height: 360px; padding: 16px; margin-top: 12px;
     .runner h2 { font-size: 19px; margin-top: 12px; }
     .parameters .spread .button { padding-inline: 6px; }
 }
+/* 矮窗口中让筛选区随列表滚动，避免列表被压缩到不可见 */
+@media (max-height: 480px) {
+    .browser-list { overflow-y: auto; scrollbar-width: thin; }
+    .catalog { flex: none; overflow: visible; }
+}
 
 /* 参数与返回结果 */
 .runner fieldset:not(:empty) { padding-top: 14px; }

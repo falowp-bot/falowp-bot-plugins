@@ -74,6 +74,9 @@ internal class WorkerProcess(
     @Volatile
     private var restarting = false
 
+    @Volatile
+    private var shuttingDown = false
+
     private var stopWorker: (() -> Unit)? = null
     private var lastKick: TimeSource.Monotonic.ValueTimeMark? = null
     private val storage by lazy { NativeStorage.current }
@@ -126,8 +129,9 @@ internal class WorkerProcess(
                             Files.copy(stream, scripts.resolve(name))
                         }
                     }
-                    while (true) {
+                    while (!shuttingDown) {
                         runCatching { runWorker(root, scripts) }.onFailure { log().warn("QQNative 子进程退出", it) }
+                        if (shuttingDown) break
                         if (restarting) {
                             restarting = false
                             continue
@@ -166,6 +170,7 @@ internal class WorkerProcess(
             process.destroy()
         }
         val shutdown = Thread {
+            shuttingDown = true
             stopProcess.run()
             runtime?.close()
         }
@@ -200,7 +205,7 @@ internal class WorkerProcess(
                 false
             }
             synchronized(this) {
-                if (workerExited && status.phase == QQNativeSessionPhase.ONLINE) period.disconnected()
+                if (workerExited) interruptOnline()
                 session?.close()
                 session = null
                 runtime?.close()
@@ -270,7 +275,7 @@ internal class WorkerProcess(
             }
 
             "failed" -> synchronized(this) {
-                if (status.phase == QQNativeSessionPhase.ONLINE) period.disconnected()
+                interruptOnline()
                 status = QQNativeStatus(QQNativeSessionPhase.ERROR, "NTQQ 初始化失败")
             }
             "result" -> pending.remove(field("request"))?.let { reply ->
@@ -282,15 +287,23 @@ internal class WorkerProcess(
     }
 
     /**
+     * 强制下线是明确的中断信号。其他错误仅在消息连接已经建立后才中断计时
+     */
+    private fun interruptOnline(kicked: Boolean = false) {
+        if (shuttingDown || restarting) return
+        if (kicked || status.phase == QQNativeSessionPhase.ONLINE) period.disconnected()
+    }
+
+    /**
      * 旧会话的异步回调不能覆盖新会话，补全昵称也不重复触发上线流程
      */
     private fun updateStatus(active: NativeSession, updated: QQNativeStatus) {
         synchronized(this) {
-            if (session !== active || restarting || status.phase in terminal) return
+            if (session !== active || shuttingDown || restarting || status.phase in terminal) return
             if (updated.phase in terminal) {
+                interruptOnline(kicked = updated.phase == QQNativeSessionPhase.KICKED)
                 status = updated
                 account = null
-                period.disconnected()
                 log().warn("QQNative 会话已中断，阶段={}", updated.phase)
                 stopWorker?.invoke()
                 if (updated.phase == QQNativeSessionPhase.KICKED) {
@@ -303,7 +316,7 @@ internal class WorkerProcess(
                 return
             }
             if (updated.phase != QQNativeSessionPhase.ONLINE) {
-                if (updated.phase == QQNativeSessionPhase.RECONNECTING) period.disconnected()
+                if (updated.phase == QQNativeSessionPhase.RECONNECTING) interruptOnline()
                 status = updated
                 return
             }

@@ -6,6 +6,7 @@ import {System} from '../features/overview/System'
 import {reason, request, useResource} from '../shared/api'
 import {Verification, IsOwner, type Access} from '../shared/auth/auth'
 import {useDirectory} from '../shared/contacts'
+import {ZoneOffset} from '../shared/time'
 import type {Session} from '../shared/session'
 import {Brand, ThemeButton} from '../shared/ui/Brand'
 import {IconButton} from '../shared/ui/IconButton'
@@ -58,7 +59,7 @@ export function Console({onLogout}: {onLogout: () => void}) {
     const [prompt, setPrompt] = useState<'help' | 'logout'>()
     const [error, setError] = useState('')
     const status = useResource<{
-        access: Access, botName: string, session?: Session, verified: boolean, changes: Record<string, string>
+        access: Access, zoneOffsetSeconds: number, botName: string, session?: Session, verified: boolean, changes: Record<string, string>
     }>('status', 2000, undefined, true)
     const idle = status.data?.access.idle
     useEffect(() => {
@@ -105,28 +106,30 @@ export function Console({onLogout}: {onLogout: () => void}) {
                 </Button>
             </div>
         </header>
-        <Verification.Provider value={{verified: status.data.verified, refresh: status.refresh}}>
-            <IsOwner.Provider value={access.role === 'OWNER'}>
-                <Suspense fallback={<Loading error=""/>}>
-                    <div className="workspace">
-                        {active === 'settings' && <SecuritySettings key={access.expiresAt} accountId={accountId} access={access} logout={() => setPrompt('logout')}/>}
-                        {accountId && session && !session.restricted && canChat
-                            ? <OnlineWorkspace key={accountId + access.expiresAt} session={session} accountId={accountId}
-                                               changes={status.data.changes} connected={!status.error} page={active} navigate={navigate}/>
-                            : active === 'capabilities' ? <main className="capabilities"><Capabilities/></main>
-                            : active !== 'settings' && <main className="overview">
-                                {access.role === 'OWNER' ? <Offline data={session} error={status.error}/> : <>
-                                    {canChat && <p>{session?.restricted ? 'QQ 账号受限，请联系所有者完成身份验证。' : 'QQ 尚未连接，请联系所有者登录 QQ。'}</p>}
-                                    <System/>
-                                </>}
-                            </main>}
-                    </div>
-                </Suspense>
-            </IsOwner.Provider>
-        </Verification.Provider>
+        <ZoneOffset.Provider value={status.data.zoneOffsetSeconds}>
+            <Verification.Provider value={{verified: status.data.verified, refresh: status.refresh}}>
+                <IsOwner.Provider value={access.role === 'OWNER'}>
+                    <Suspense fallback={<Loading error=""/>}>
+                        <div className="workspace">
+                            {active === 'settings' && <SecuritySettings key={access.expiresAt} accountId={accountId} access={access} logout={() => setPrompt('logout')}/>}
+                            {accountId && session && !session.restricted && canChat
+                                ? <OnlineWorkspace key={accountId + access.expiresAt} session={session} accountId={accountId}
+                                                   changes={status.data.changes} connected={!status.error} page={active} navigate={navigate}/>
+                                : active === 'capabilities' ? <main className="capabilities"><Capabilities/></main>
+                                : active !== 'settings' && <main className="overview">
+                                    {access.role === 'OWNER' ? <Offline data={session} error={status.error}/> : <>
+                                        {canChat && <p>{session?.restricted ? 'QQ 账号受限，请联系所有者完成身份验证。' : 'QQ 尚未连接，请联系所有者登录 QQ。'}</p>}
+                                        <System/>
+                                    </>}
+                                </main>}
+                        </div>
+                    </Suspense>
+                </IsOwner.Provider>
+            </Verification.Provider>
+        </ZoneOffset.Provider>
         {prompt === 'help' && <Dialog title="使用帮助" close={() => setPrompt(undefined)}>
             {access.role === 'OWNER' && <p>打开手机 QQ 的「扫一扫」，扫描管理台中的二维码并在手机上确认。二维码过期后会自动更新，请勿转发。</p>}
-            {canChat && <><p>连续在线从 QQ 核心确认上线开始计算，每满 24 小时记一天。消息连接断开、账号被强制下线或核心进程意外退出后重新计时，重启管理服务或容器会保留记录。5 分钟内再次被强制下线时，需扫码恢复登录。</p>
+            {canChat && <><p>连续在线从 QQ 核心确认上线开始计算，每满 24 小时记一天。同一账号升级、正常重启或重新扫码后延续原记录。只有消息连接中断、被强制下线或 NTQQ 异常退出才会重新计时。5 分钟内再次被强制下线时，需扫码恢复登录。</p>
             <p>会话中可查看好友和群聊的最近记录。文字和附件会以当前 QQ 账号发出，草稿只保留在当前页面，刷新、退出或 QQ 下线后清空。</p>
             <p>支持粘贴截图、拖放或选择文件。每次最多 9 个附件，按顺序发送，最后发送文字。图片支持 PNG、JPEG、GIF、BMP，单张最大 20 MB。语音支持 WAV、OGG、WebM 和 AMR，最大 10 MB。MP4 视频及普通文件最大 100 MB。</p></>}
             <p>概览中的适配器状态表示框架注册情况，QQ 在线状态显示在账号名称旁。活动任务只统计采样时的任务和协程，定时任务单独展示调度器中已注册的计划。</p>

@@ -1,6 +1,7 @@
 import {Button} from '@heroui/react'
 import {RefreshCw} from 'lucide-react'
 import {useState} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {useResource} from '../../shared/api'
 import {ChoiceField} from '../../shared/ui/Controls'
 import {IconButton} from '../../shared/ui/IconButton'
@@ -8,9 +9,8 @@ import {Loading} from '../../shared/ui/Page'
 import {SearchBox} from '../../shared/ui/SearchBox'
 
 type Event = {id: number, actor: string, action: string, detail: string, device: string, address: string, time: number, status: number}
-const date = (time: number) => new Date(time).toLocaleString('zh-CN', {hour12: false})
-
 export function AuditLog() {
+    const {dateTime} = useSystemTime()
     const {data, error, busy, refresh} = useResource<Event[]>('api/settings/audit')
     const [query, setQuery] = useState('')
     const [filter, setFilter] = useState('all')
@@ -33,7 +33,7 @@ export function AuditLog() {
             events.slice(0, limit).map(item => <div className="security-entry row" key={item.id}>
                 <div><strong>{item.action}</strong> <small>{item.detail}</small></div>
                 <div><strong>{item.actor}</strong><small>{item.device} · {item.address}</small></div>
-                <small>{date(item.time)}</small>
+                <small>{dateTime(item.time)}</small>
                 <span className={'pill ' + (item.status < 400 ? 'good' : 'warning')}>{item.status < 400 ? '成功' : '未成功'}</span>
             </div>)}
         {events && events.length > limit && <Button variant="ghost" onPress={() => setLimit(limit + 50)}>显示更多</Button>}

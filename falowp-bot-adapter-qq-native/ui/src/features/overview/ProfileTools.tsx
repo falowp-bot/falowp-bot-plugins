@@ -3,6 +3,7 @@ import {
     ImagePlus, MessagesSquare, PenLine, RefreshCw, Settings2, Signal, SquarePen, UserRound, UserRoundPlus,
 } from 'lucide-react'
 import {useContext, useEffect, useState} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {reason, request, useResource} from '../../shared/api'
 import {IsOwner} from '../../shared/auth/auth'
 import {Loading} from '../../shared/ui/Page'
@@ -109,6 +110,7 @@ function Requests({accountId, close}: {accountId: string, close: () => void}) {
 type FeedPage = {feeds: {content?: string, time?: number, media?: unknown[]}[], nextCursor?: string}
 
 function Posts({accountId, close}: {accountId: string, close: () => void}) {
+    const {dateTime} = useSystemTime()
     const [pages, setPages] = useState<FeedPage[]>([])
     const [cursor, setCursor] = useState<string>()
     const [busy, setBusy] = useState(true)
@@ -127,7 +129,7 @@ function Posts({accountId, close}: {accountId: string, close: () => void}) {
     const next = pages.at(-1)?.nextCursor
     return <PanelDialog title="我的说说" caption={'QQ ' + accountId} icon={MessagesSquare} close={close} back={close}>
         <div className="menu-feed">{items.map((post, index) => <article key={index}>
-            {post.time && <small>{new Date(post.time * 1000).toLocaleString('zh-CN')}</small>}
+            {post.time && <small>{dateTime(post.time * 1000)}</small>}
             <p>{post.content || '[动态]'}</p>
             {!!post.media?.length && <small>含 {post.media.length} 个媒体附件</small>}
         </article>)}</div>

@@ -6,7 +6,7 @@ export const roles = {
     VIEWER: ['观察者', '仅查看系统信息'],
     CHAT: ['会话成员', '查看系统信息、读取和发送 QQ 消息'],
     ADMIN: ['管理员', '可访问全部会话，默认仅可调用可委派的只读能力'],
-    OWNER: ['所有者', '管理 QQ 账号、会话、能力和登录权限'],
+    OWNER: ['所有者', '与管理密码登录权限相同，可管理 QQ 账号、会话、能力和登录权限。敏感操作仍需验证。'],
 }
 export const methods = {password: '管理密码', passkey: '通行密钥', oauth: '璃光账号'}
 export const titles = {
@@ -15,7 +15,7 @@ export const titles = {
 }
 
 export type Entry = {
-    id: string, name: string, role: Exclude<Access['role'], 'OWNER'>, kind: 'passkey' | 'oauth',
+    id: string, name: string, role: Access['role'], kind: 'passkey' | 'oauth',
     ownerVerification: boolean, origin: string, subject?: string, createdAt: number, permissions: Permissions
 }
 export type SettingsData = {

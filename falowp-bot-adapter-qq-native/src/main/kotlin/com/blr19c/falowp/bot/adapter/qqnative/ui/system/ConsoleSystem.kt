@@ -35,6 +35,7 @@ internal suspend fun systemSnapshot(): Map<String, Any?> = withContext(Dispatche
     val diskTotal = disk.totalSpace.takeIf { it > 0 }
     val tasks = Scheduling.taskInfos()
     mapOf(
+        "systemVersion" to systemVersion,
         "uptime" to runtime.uptime, "started" to runtime.startTime, "zone" to ZoneId.systemDefault().id,
         "java" to Runtime.version().toString(), "vm" to runtime.vmName, "vendor" to runtime.vmVendor,
         "os" to os.name, "osVersion" to os.version, "arch" to os.arch, "processors" to os.availableProcessors,

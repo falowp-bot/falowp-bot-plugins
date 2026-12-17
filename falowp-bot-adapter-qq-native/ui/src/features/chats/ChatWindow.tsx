@@ -1,8 +1,9 @@
 import {Button, Spinner} from '@heroui/react'
 import {ArrowDown, ArrowLeft, RefreshCw, Search, SendHorizontal, Ellipsis, AtSign, Smile, X} from 'lucide-react'
 import {useContext, useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {useSystemTime} from '../../shared/time'
 import {IsOwner} from '../../shared/auth/auth'
-import {clock, day, keyOf, nameOf, type Directory, type Peer} from '../../shared/contacts'
+import {keyOf, nameOf, type Directory, type Peer} from '../../shared/contacts'
 import {Avatar} from '../../shared/ui/Avatar'
 import {CopyButton} from '../../shared/ui/CopyButton'
 import {IconButton} from '../../shared/ui/IconButton'
@@ -26,6 +27,7 @@ type WindowProps = {
 }
 
 export function ChatWindow({active, peer, accountId, connected, draft, back, change, send, directory, pinned, pin, muted, mute}: WindowProps) {
+    const {clock, day} = useSystemTime()
     const {items, error, more, older, olderError, loading, refresh, reset, visibleId} = useHistory(
         accountId, peer.kind, peer.id, active, directory.changes[keyOf(peer)], draft.receipt
     )
@@ -215,7 +217,7 @@ export function ChatWindow({active, peer, accountId, connected, draft, back, cha
                         <Avatar id={message.sender} name={message.name || nameOf(peer)}/>
                         <div>
                             <small>{!message.own && group && (message.name || message.sender || '群成员')}
-                                <time>{clock.format(message.time * 1000)}</time>
+                                <time>{clock(message.time)}</time>
                                 <button className="message-actions" aria-label="消息操作" disabled={draft.sending}
                                     onClick={() => setMenu(message)}><Ellipsis/></button>
                             </small>
