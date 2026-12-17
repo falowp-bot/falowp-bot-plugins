@@ -6,3 +6,5 @@ bot:
 # 每项以数据源名称为键，包含url、driver，可选username、password、primary和pool。
 # pool支持maximumPoolSize、minimumIdle、connectionTimeout、validationTimeout、idleTimeout、maxLifetime。
 # 超时参数单位均为毫秒。
+# 数据库连接跟随 bot.system.zoneOffset；MariaDB、MySQL 的连接时区参数由连接池统一设置。
+# 运行时修改偏移量后，下次获取连接时更新，已有事务继续使用原连接。

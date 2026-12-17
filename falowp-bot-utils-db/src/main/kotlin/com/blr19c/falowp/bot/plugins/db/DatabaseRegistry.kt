@@ -33,7 +33,7 @@ internal class DatabaseRegistry(configs: List<DatabaseConfig>) {
             configs.forEach { config ->
                 val hikari = HikariConfig().apply {
                     poolName = "falowp-db-${config.name}"
-                    jdbcUrl = config.url
+                    configureUrl(config.url)
                     driverClassName = config.driver
                     username = config.username
                     password = config.password
@@ -44,7 +44,7 @@ internal class DatabaseRegistry(configs: List<DatabaseConfig>) {
                     idleTimeout = config.idleTimeout
                     maxLifetime = config.maxLifetime
                 }
-                val pool = HikariDataSource(hikari)
+                val pool = DatabasePool(hikari)
                 pools[config.name] = pool
                 databases[config.name] = Database.connect(pool)
             }
