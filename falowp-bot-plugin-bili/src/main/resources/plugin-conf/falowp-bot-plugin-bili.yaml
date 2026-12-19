@@ -6,47 +6,47 @@ bot:
     bili:
       # 聊天回复可用 {nickname}，列表随机选一项，填 "" 关闭该提示
       messages:
-        disabled: "当前未开启此类推送"
+        disabled: "这类推送还没开启，请联系管理员"
         subscribed: |-
           已订阅 {name} · {uid}
-          接收内容：{type}
-          首次订阅不补发历史消息
+          订阅内容：{type}
+          从现在起接收更新，过往内容不会补发
         unsubscribed: "已取消订阅 {uid}"
-        notSubscribed: "当前会话没有订阅这个 UP"
+        notSubscribed: "这里还没订阅这位 UP 主"
         all: "动态 / 直播"
         dynamic: "动态"
         live: "直播"
         entry: "{name} · {uid} · {type}"
         subscriptions: |-
-          当前B站订阅 · {count}
+          B 站订阅 · 共 {count} 条
           {entries}
         emptyHint: |-
-          当前没有B站订阅
-          发送「B站订阅 UID」添加
-        empty: "当前没有B站订阅"
-        privateLogin: "请私聊机器人发送「B站登录」完成扫码"
-        loginBusy: "已有登录流程进行中，请完成或等待二维码过期"
-        loginSuccess: "B站登录成功，订阅任务将使用此账号访问接口"
-        loginExpired: "二维码已过期，请重新发送「B站登录」"
+          这里还没有 B 站订阅
+          管理员发送「B站订阅 UID」即可添加
+        empty: "这里还没有 B 站订阅"
+        privateLogin: "请私聊我，发送「B站登录」获取二维码"
+        loginBusy: "已有登录二维码，请先扫码登录，或等它过期后再申请"
+        loginSuccess: "已登录 B 站，后续会用这个账号检查订阅更新"
+        loginExpired: "二维码已过期，再发一次「B站登录」获取新二维码"
         account: "{name} · {uid}"
         loggedOut: "未登录"
         status: |-
-          B站服务状态
+          B 站服务状态
           登录：{account}
           订阅：{subscriptions}
-          待投递：{pending}
-          失败待处理：{failed}
-        timeout: "本次操作已超时，请稍后重试"
-        authentication: "B站请求未完成：请管理员重新登录"
-        riskControl: "B站请求未完成：触发平台校验，请稍后再试"
-        rateLimit: "B站请求未完成：请求过于频繁，请稍后再试"
-        unavailable: "B站请求未完成：接口暂不可用，请稍后重试"
-        failed: "本次操作未完成，请检查 UID、机器人目标或服务状态"
+          等待推送：{pending}
+          推送失败：{failed}
+        timeout: "等待 B 站响应超时，请稍后再试"
+        authentication: "请超级管理员私聊我，发送「B站登录」重新登录"
+        riskControl: "B 站要求安全验证，请先检查账号状态，暂时不要重复操作"
+        rateLimit: "访问 B 站太频繁了，稍后再试吧"
+        unavailable: "B 站服务暂不可用，请稍后再试"
+        failed: "操作未完成，请核对 UID 和目标会话，或联系管理员检查服务状态"
       # 卡片内文字及纯文字回退，标题与署名建议使用短句
       card:
         signature: "{nickname}"
         login: "扫码登录"
-        scan: "哔哩哔哩客户端扫一扫"
+        scan: "用哔哩哔哩 App 扫码"
         dynamic: "动态更新"
         liveStart: "正在直播"
         liveEnd: "直播结束"
@@ -59,9 +59,9 @@ bot:
         posted: "发布了一条新动态"
         originalAuthor: "原作者"
         original: "@{author}  {content}"
-        unknownContent: "打开B站查看完整内容"
-        started: "直播已开始，点击链接进入直播间"
-        ended: "本场直播已结束，下次再见"
+        unknownContent: "前往 B 站查看全文"
+        started: "点开链接，来直播间看看吧"
+        ended: "这场直播结束了，下次见"
         room: "直播间 {roomId}"
         header: "【{label}】{author}"
       # false为仅API模式,不注册消息/定时任务,不访问插件数据表
@@ -78,17 +78,17 @@ bot:
       # 随图文案，填 "" 只发图片。关闭卡片或绘制失败时仍发送完整文字
       captions:
         # 登录文案可用 {nickname}，不提供二维码地址
-        login: "用哔哩哔哩 App 扫一扫，三分钟内确认登录就好啦。"
+        login: "请用哔哩哔哩 App 扫码，在 3 分钟内确认登录"
         # 以下文案可用 {author}、{title}、{url}，保留 {url} 才会附上原链接
-        dynamic: "{author} 发新动态啦！\n{url}"
-        liveStart: "{author} 开播啦，一起去看看？\n{url}"
-        liveEnd: "{author} 下播啦，下次直播见！\n{url}"
+        dynamic: "{author} 更新了动态\n{url}"
+        liveStart: "{author} 开播了，一起去看看？\n{url}"
+        liveEnd: "{author} 下播了，下次见\n{url}"
         # {summary} 为 B 站 AI 总结，只有章节时展示时间点和章节标题
-        summary: "B站 AI 总结\n{summary}\n{url}"
+        summary: "B 站 AI 总结\n{summary}\n{url}"
         # 未取得总结时只发文字，对应项填 "" 则不回复
-        summaryPending: "《{title}》的 AI 总结还在生成中，等一会儿再试试吧。\n{url}"
-        summaryNoSpeech: "《{title}》里没识别出能总结的语音，直接看视频吧。\n{url}"
-        summaryUnavailable: "《{title}》暂时还没有 B站 AI 总结。\n{url}"
+        summaryPending: "《{title}》的 AI 总结还在生成，稍后再试吧\n{url}"
+        summaryNoSpeech: "《{title}》中没有识别到可供总结的语音，点开链接看原视频吧\n{url}"
+        summaryUnavailable: "B 站暂未提供《{title}》的 AI 总结\n{url}"
       pollSeconds: 60
       deliverySeconds: 15
       # 每个UP每轮最多读取的动态页数,超过上限不会提前提交进度

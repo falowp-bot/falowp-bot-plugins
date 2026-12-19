@@ -3,18 +3,18 @@ import {useCallback, useEffect, useState} from 'react'
 export class RequestError extends Error {
     constructor(readonly status: number, detail?: string, readonly failureReason?: string) {
         super(detail ?? ({
-            400: '参数不正确，请检查输入的内容。',
-            401: '管理密码不正确，请重试。',
-            413: '附件超过大小限制。',
-            403: '当前请求未获授权，请检查访问地址和能力权限。',
-            429: '登录尝试过于频繁，请稍等一分钟再试。',
-            504: '请求超时，请稍后刷新状态。',
-        } as Record<number, string>)[status] ?? '服务暂时不可用，请稍后重试。')
+            400: '请检查必填项和输入格式',
+            401: '管理密码不正确，请重试',
+            413: '附件太大，请压缩后重试',
+            403: '没有操作权限，请核对访问地址和账号权限',
+            429: '操作太频繁，请稍后再试',
+            504: '请求超时，请刷新页面核对结果',
+        } as Record<number, string>)[status] ?? '服务暂时不可用，请稍后重试')
     }
 }
 
 export function reason(error: unknown) {
-    return error instanceof RequestError ? error.message : '无法连接到管理台，请检查网络后重试。'
+    return error instanceof RequestError ? error.message : '连接管理台失败，请检查网络和服务状态'
 }
 
 /**

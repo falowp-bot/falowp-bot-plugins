@@ -28,17 +28,17 @@ import kotlin.time.Duration.Companion.hours
 @Plugin(
     name = "词云",
     tag = "聊天",
-    desc = "晚安时发送当前会话的当天词云",
+    desc = "晚安时，用词云回顾今天的聊天",
     helpRegex = """(?i)(?:今日|每日|聊天|群聊)词云|词云图|word\s*cloud"""
 )
 class WordCloud : PluginLifecycle, Log, HelpProvider {
     override val help = help(accent = 0x6B48B6) {
-        hero("今日词云", "晚安时，看看大家今天常用的词")
+        hero("今日词云", "看看今天聊得最多的是什么")
         section("生成方式") {
-            item("按会话统计", "群聊和私聊分别统计，只使用当天的文字内容。")
-            item("自动发送", "晚安事件触发后，过滤停用词和屏蔽词，将词云发回原会话。没有可用词时跳过。")
+            item("按会话统计", "每个群聊和私聊单独生成词云，只统计当天的文字消息")
+            item("自动发送", "晚安时发到原会话，过滤停用词和屏蔽词后没有剩余词语就跳过")
         }
-        note("消息较多时会截取部分内容统计，并在发送时标明。")
+        note("消息太多时只统计一部分，词云上会注明")
     }
 
     private val store = WordCloudStore()

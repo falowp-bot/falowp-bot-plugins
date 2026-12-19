@@ -71,7 +71,7 @@ export function Login({onLogin, message, automatic}: {onLogin: () => void, messa
             else if (await signInWithPasskey('manual')) onLogin()
         } catch (cause) {
             if (method === 'oauth' && cause instanceof RequestError && cause.status === 403) {
-                setError('当前站点尚未开放璃光登录，请联系管理台所有者。')
+                setError('本站还没开启璃光登录，请联系管理台所有者')
             } else {
                 setError(method === 'passkey' ? keyError(cause) : reason(cause))
             }
@@ -93,7 +93,7 @@ export function Login({onLogin, message, automatic}: {onLogin: () => void, messa
             onLogin()
         } catch (cause) {
             setError(cause instanceof RequestError && cause.status === 503
-                ? '请先在服务端配置管理密码。' : reason(cause))
+                ? '请联系管理员在服务端设置管理密码' : reason(cause))
         } finally {
             setBusy(false)
         }
@@ -123,7 +123,7 @@ export function Login({onLogin, message, automatic}: {onLogin: () => void, messa
                     </TextField>
                     <FieldError name="password" message="请输入管理密码"/>
                     {(!secure || error) && <p className="error" role="alert">
-                        {secure ? error : '请使用 HTTPS 或本机地址访问管理台。'}
+                        {secure ? error : '请通过 HTTPS 或本机地址打开管理台'}
                     </p>}
                     <div className="hint"><ShieldCheck/>{minutes ? '登录后 ' + minutes + ' 分钟自动退出管理台' : '请使用受信任的设备登录'}</div>
                     <div className="login-actions">
@@ -141,8 +141,8 @@ export function Login({onLogin, message, automatic}: {onLogin: () => void, messa
             <footer><span>Falowp Bot</span><ThemeButton/></footer>
         </div>
         {help && <Dialog title="管理台登录" close={() => setHelp(false)}>
-            <p>使用部署时在 <code>application.yaml</code> 中设置的 <code>bot.system.web.auth</code> 管理密码。请勿输入 QQ 密码。</p>
-            <p>忘记密码时，请联系部署管理员更换密码并重启服务。登录管理台后可通过手机 QQ 扫码连接账号。</p>
+            <p>请输入 <code>application.yaml</code> 中 <code>bot.system.web.auth</code> 设置的管理密码，请勿输入 QQ 密码</p>
+            <p>忘记密码请联系管理员修改配置并重启服务。登录管理台后，再用手机 QQ 扫码登录账号</p>
         </Dialog>}
     </main>
 }

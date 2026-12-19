@@ -17,7 +17,7 @@ type Snapshot = {restriction?: string, requests: Record<string, Counter>}
 const path = 'api/settings/requests'
 export function RequestDiagnostics({accountId}: {accountId?: string}) {
     return <section className="panel security-card">
-        {accountId ? <SnapshotView accountId={accountId}/> : <p>QQ 连接后可查看本次会话的请求记录。</p>}
+        {accountId ? <SnapshotView accountId={accountId}/> : <p>QQ 连接后可查看本次会话的请求记录</p>}
     </section>
 }
 
@@ -33,7 +33,7 @@ function SnapshotView({accountId}: {accountId: string}) {
         </div>
         {!data ? <Loading error={error}/> : <>
             {data.restriction && <div className="spread qq-device-pending">
-                <p role="alert">账号受限，业务请求已暂停。请先在官方 QQ 完成验证。</p>
+                <p role="alert">账号受限，已暂停业务请求，请先在 QQ 官方客户端完成验证</p>
                 <Button size="sm" variant="outline" onPress={() => setRevision(data.restriction!)}>恢复请求</Button>
             </div>}
             <div className="request-table">
@@ -52,7 +52,7 @@ function SnapshotView({accountId}: {accountId: string}) {
                     </tr>)}</tbody>
                 </table>
             </div>
-            {!rows.length && <p>本次会话还没有业务请求。</p>}
+            {!rows.length && <p>本次会话还没有业务请求</p>}
         </>}
         {revision && <ResumeDialog accountId={accountId} revision={revision} close={() => setRevision('')} refresh={refresh}/>}
     </>
@@ -80,7 +80,7 @@ function ResumeDialog({accountId, revision, close, refresh}: {
     }
     return <Dialog title="恢复 QQ 业务请求" icon={ShieldCheck} busy={busy} close={close}>
         <Form className="dialog-form" onSubmit={submit}>
-            <p>请确认 QQ {accountId} 已在官方客户端解除限制。恢复后仅允许新请求，之前被拦截的操作不会自动重发。</p>
+            <p>请确认账号 {accountId} 已在 QQ 官方客户端解除限制。恢复后只处理新请求，不会重发已拦截的请求</p>
             <OwnerVerification/>
             {error && <p role="alert" className="error">{error}</p>}
             <FormActions cancel={close} busy={busy} submit="确认恢复"/>

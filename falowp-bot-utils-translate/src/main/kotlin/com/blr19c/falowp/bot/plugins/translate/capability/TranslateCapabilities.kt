@@ -23,9 +23,9 @@ abstract class TranslateCapabilities {
     )
     suspend fun translateText(
         @CapabilityParam("待翻译的文本") text: String,
-        @CapabilityParam("目标语言代码,例如zh-Hans、en、ja") targetLanguage: String,
-        @CapabilityParam("源语言代码,默认自动识别") sourceLanguage: String = "auto",
-        @CapabilityParam("translate.sources返回的来源ID,默认按配置路由") sourceId: String? = null
+        @CapabilityParam("目标语言代码，例如 zh-Hans、en、ja") targetLanguage: String,
+        @CapabilityParam("源语言代码，默认自动识别") sourceLanguage: String = "auto",
+        @CapabilityParam("translate.sources 返回的来源 ID，默认按配置路由") sourceId: String? = null
     ): TranslationResult = try {
         Translate.translate(TranslationRequest(text, targetLanguage, sourceLanguage, sourceId))
     } catch (ex: TranslationException) {

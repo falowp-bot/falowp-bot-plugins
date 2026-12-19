@@ -118,7 +118,7 @@ export function Console({onLogout}: {onLogout: () => void}) {
                                 : active === 'capabilities' ? <main className="capabilities"><Capabilities/></main>
                                 : active !== 'settings' && <main className="overview">
                                     {access.role === 'OWNER' ? <Offline data={session} error={status.error}/> : <>
-                                        {canChat && <p>{session?.restricted ? 'QQ 账号受限，请联系所有者完成身份验证。' : 'QQ 尚未连接，请联系所有者登录 QQ。'}</p>}
+                                        {canChat && <p>{session?.restricted ? 'QQ 账号受限，请联系所有者完成身份验证' : 'QQ 尚未连接，请联系管理台所有者登录'}</p>}
                                         <System/>
                                     </>}
                                 </main>}
@@ -128,15 +128,21 @@ export function Console({onLogout}: {onLogout: () => void}) {
             </Verification.Provider>
         </ZoneOffset.Provider>
         {prompt === 'help' && <Dialog title="使用帮助" close={() => setPrompt(undefined)}>
-            {access.role === 'OWNER' && <p>打开手机 QQ 的「扫一扫」，扫描管理台中的二维码并在手机上确认。二维码过期后会自动更新，请勿转发。</p>}
-            {canChat && <><p>连续在线从 QQ 核心确认上线开始计算，每满 24 小时记一天。同一账号升级、正常重启或重新扫码后延续原记录。只有消息连接中断、被强制下线或 NTQQ 异常退出才会重新计时。5 分钟内再次被强制下线时，需扫码恢复登录。</p>
-            <p>会话中可查看好友和群聊的最近记录。文字和附件会以当前 QQ 账号发出，草稿只保留在当前页面，刷新、退出或 QQ 下线后清空。</p>
-            <p>支持粘贴截图、拖放或选择文件。每次最多 9 个附件，按顺序发送，最后发送文字。图片支持 PNG、JPEG、GIF、BMP，单张最大 20 MB。语音支持 WAV、OGG、WebM 和 AMR，最大 10 MB。MP4 视频及普通文件最大 100 MB。</p></>}
-            <p>概览中的适配器状态表示框架注册情况，QQ 在线状态显示在账号名称旁。活动任务只统计采样时的任务和协程，定时任务单独展示调度器中已注册的计划。</p>
-            {canInvoke && <p>能力调用受登录权限和服务端配置共同限制。写操作需要再次验证身份。可在 <code>bot.adapter.qqNative.ui.capabilities</code> 中列出允许的完整 ID，空列表禁止调用。</p>}
+            {access.role === 'OWNER' && <p><strong>登录 QQ</strong><br/>用手机 QQ 的「扫一扫」扫描二维码，再在手机上确认。二维码过期会自动刷新，请勿转发</p>}
+            {canChat && <>
+                <p><strong>连续在线</strong><br/>从 QQ 核心确认上线起，每满 24 小时计一天。同一账号升级、正常重启或重新扫码会延续原记录</p>
+                <p>消息连接中断、被强制下线或 NTQQ 异常退出会重新计时。5 分钟内再次被强制下线，需要扫码恢复登录</p>
+                <p><strong>会话与草稿</strong><br/>在「会话」中查看最近的私聊和群聊，消息由当前 QQ 账号发出。刷新页面、退出管理台或 QQ 下线都会清空草稿</p>
+                <p><strong>发送附件</strong><br/>可以粘贴截图、拖放或选择文件。每次最多 9 个附件，按顺序发完后再发送文字</p>
+                <p>图片（PNG、JPEG、GIF、BMP）每张最多 20 MB<br/>
+                    语音（WAV、OGG、WebM、AMR）每条最多 10 MB<br/>
+                    MP4 视频和普通文件每个最多 100 MB</p>
+            </>}
+            <p><strong>运行状态</strong><br/>账号名旁显示 QQ 是否在线，适配器状态表示是否已在框架中注册。活动任务显示采样时的任务和协程，定时任务列出已注册的计划</p>
+            {canInvoke && <p><strong>能力调用</strong><br/>可用能力由账号权限和服务端配置共同决定，写操作需要验证身份。可在 <code>bot.adapter.qqNative.ui.capabilities</code> 中填写允许调用的完整 ID，空列表会禁用全部调用</p>}
         </Dialog>}
         {prompt === 'logout' && <Dialog icon={LogOut} title="退出管理台？" close={() => setPrompt(undefined)}>
-            <p>退出后需要重新登录管理台，已连接的 QQ 账号会保持在线。</p>
+            <p>退出后 QQ 会保持在线，下次打开管理台需要重新登录</p>
             {error && <p role="alert" className="error">{error}</p>}
             <div className="actions">
                 <Button variant="ghost" onPress={() => setPrompt(undefined)}>取消</Button>

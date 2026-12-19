@@ -90,7 +90,7 @@ subprojects {
             licenses {
                 license {
                     name.set("GPL-3.0 license")
-                    url.set("https://www.gnu.org/licenses/agpl-3.0.txt")
+                    url.set("https://www.gnu.org/licenses/gpl-3.0.txt")
                 }
             }
 

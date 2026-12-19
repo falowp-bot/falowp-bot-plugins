@@ -15,11 +15,11 @@ import kotlin.io.path.nameWithoutExtension
 internal fun BiliCapabilities.submission(api: SubmissionApi) {
     val drafts = DraftOperations(api)
     account("submission.check", "投稿预检", api::checkBeforeSubmit)
-    write("submission.submit", "提交视频审核", api::submit, "正式投稿,结果未知时使用原稿件参数调用bili.submission.confirm核对")
+    write("submission.submit", "提交视频审核", api::submit, "正式投稿，结果未知时使用原稿件参数调用 bili.submission.confirm 核对")
     account("submission.confirm", "核对投稿回执", api::confirm)
     account("submission.drafts", "本地草稿列表", api::drafts)
     account("submission.draft", "读取本地草稿", drafts::load)
-    write("submission.saveDraft", "保存本地草稿", drafts::save, "更新时需提供读取到的revision")
+    write("submission.saveDraft", "保存本地草稿", drafts::save, "更新时需提供读取到的 revision")
     write("submission.deleteDraft", "删除本地草稿", api::deleteDraft)
 
     account("submission.webDraft.list", "网页草稿列表", api.webDraft::list)
@@ -29,7 +29,7 @@ internal fun BiliCapabilities.submission(api: SubmissionApi) {
     account("submission.upload.tasks", "断点上传进度", api.upload::tasks)
     account("submission.upload.lines", "可用投稿线路", api.upload::lines)
     account("submission.upload.probe", "探测投稿线路", api.upload::probe)
-    write("submission.upload.cover", "上传稿件封面", drafts::cover, "传入标准Base64编码的JPEG或PNG")
+    write("submission.upload.cover", "上传稿件封面", drafts::cover, "传入标准 Base64 编码的 JPEG 或 PNG")
     write("submission.upload.discard", "放弃本地上传断点", api.upload::discard)
 
     val archive = api.archive
@@ -57,7 +57,7 @@ internal fun BiliCapabilities.submission(api: SubmissionApi) {
     write("submission.cards.replace", "替换视频章节或高能看点", cards::replace)
     write("submission.cards.clear", "清空视频章节或高能看点", cards::clear)
     account("submission.subtitle.list", "创作中心字幕列表", api.subtitle::list)
-    write("submission.subtitle.save", "保存字幕", api.subtitle::save, "默认保存草稿,submit为true时提交审核")
+    write("submission.subtitle.save", "保存字幕", api.subtitle::save, "默认保存草稿，submit 为 true 时提交审核")
     write("submission.subtitle.delete", "删除字幕", api.subtitle::delete)
 
     val season = api.season
@@ -106,7 +106,7 @@ internal class DraftOperations(private val api: SubmissionApi) {
  */
 internal fun BiliCapabilities.uploads(client: BiliClient, directory: String) {
     val files = VideoFiles(client.submission, Path.of(directory))
-    write("submission.upload.video", "上传单个视频分P", files::video, "仅上传素材,不提交稿件。提供resumeKey可断点续传")
+    write("submission.upload.video", "上传单个视频分P", files::video, "仅上传素材，不提交稿件。提供 resumeKey 可断点续传")
 }
 
 internal class VideoFiles(private val api: SubmissionApi, private val directory: Path) {

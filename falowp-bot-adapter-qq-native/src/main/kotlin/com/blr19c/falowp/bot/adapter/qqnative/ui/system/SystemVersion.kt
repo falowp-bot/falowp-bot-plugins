@@ -16,6 +16,7 @@ import org.jsoup.parser.Parser
 import java.lang.module.ModuleDescriptor.Version
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 private const val METADATA = "https://repo.maven.apache.org/maven2/com/blr19c/falowp/falowp-bot-system/maven-metadata.xml"
@@ -23,7 +24,12 @@ private val versionFormat = Regex("""\d+\.\d+\.\d+(?:[-.][A-Za-z0-9]+)*""")
 
 internal enum class VersionStatus { CURRENT, UPDATE_AVAILABLE, AHEAD, UNKNOWN, UNAVAILABLE }
 
-internal data class VersionCheck(val latest: String?, val checkedAt: Long) {
+internal data class VersionCheck(
+    val latest: String?,
+    val checkedAt: Long,
+    val lastKnown: String? = null,
+    val retryAfterMillis: Long = 1.minutes.inWholeMilliseconds
+) {
     val status: VersionStatus
         get() {
             val published = latest ?: return VersionStatus.UNAVAILABLE
@@ -48,17 +54,21 @@ internal object SystemUpdates {
     suspend fun lookup(refresh: Boolean): VersionCheck = mutex.withLock {
         cached?.let { result ->
             val lifetime = if (refresh || result.latest == null) 1.minutes else 1.hours
-            if (checked.elapsedNow() < lifetime) return@withLock result
+            val elapsed = checked.elapsedNow()
+            if (elapsed < lifetime) {
+                return@withLock result.copy(retryAfterMillis = (1.minutes - elapsed).inWholeMilliseconds.coerceAtLeast(0))
+            }
         }
         val latest = try {
-            withTimeoutOrNull(5000L) { latestVersion() }
+            withTimeoutOrNull(5.seconds) { latestVersion() }
         } catch (ex: CancellationException) {
             throw ex
         } catch (_: Exception) {
             null
         }
         checked = TimeSource.Monotonic.markNow()
-        VersionCheck(latest, System.currentTimeMillis()).also { cached = it }
+        val lastKnown = if (latest == null) cached?.let { it.latest ?: it.lastKnown } else null
+        VersionCheck(latest, System.currentTimeMillis(), lastKnown).also { cached = it }
     }
 
     private suspend fun latestVersion(): String = webclient().prepareGet(METADATA).execute { response ->

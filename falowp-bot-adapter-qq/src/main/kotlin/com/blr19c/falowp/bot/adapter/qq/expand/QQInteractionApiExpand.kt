@@ -16,9 +16,9 @@ import tools.jackson.databind.JsonNode
  */
 @Capability(
     id = "qq.respondInteraction", name = "回应当前交互",
-    desc = "回应可信上下文中的按钮或菜单交互,交互对象由框架绑定,每个交互只能回应一次", outputSchema = QQCapabilityOutputs.ACTION
+    desc = "回应可信上下文中的按钮或菜单交互，交互对象由框架绑定，每个交互只能回应一次", outputSchema = QQCapabilityOutputs.ACTION
 )
-@CapabilityParam(name = "code", desc = "响应码:0成功,1失败,2频繁,3重复,4无权限,5仅管理员;默认0")
+@CapabilityParam(name = "code", desc = "默认返回 0（成功），其他响应码为 1（失败）、2（频繁）、3（重复）、4（无权限）、5（仅管理员）")
 suspend fun QQBotApi.respondInteraction(event: QQInteractionEvent, code: Int = 0): JsonNode {
     require(event.id.isNotBlank()) { "交互 ID 不能为空" }
     require(code in 0..5) { "交互响应码必须为 0 至 5" }

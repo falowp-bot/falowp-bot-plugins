@@ -139,7 +139,7 @@ internal class NativeSession(
             if (list.i("result") == 0 && row != null && row.path("isQuickLogin")
                     .asBoolean(true) && Regex("\\d+").matches(row.s("uin")) && account == null
             ) {
-                onStatus(QQNativeStatus(QQNativeSessionPhase.CONNECTING, "正在恢复上次登录的 QQ"))
+                onStatus(QQNativeStatus(QQNativeSessionPhase.CONNECTING, "正在恢复上次的 QQ 登录状态"))
                 val reply = bridge.invoke("login", "quickLoginWithUin", row.s("uin"))
                 if (reply.i("result") == 0 && reply.path("loginErrorInfo").s("errMsg").isBlank()) return
                 log().warn(
@@ -163,7 +163,7 @@ internal class NativeSession(
             "onQRCodeGetPicture" -> if (account == null) data.s("pngBase64QrcodeData")
                 .removePrefix("data:image/png;base64,").takeIf { it.isNotBlank() }
                 ?.let {
-                    val message = if (requireScan) "多次被强制下线，已暂停自动登录。请扫码重新登录。"
+                    val message = if (requireScan) "多次被强制下线，已暂停自动登录，请用手机 QQ 扫码重新登录"
                     else "请用手机 QQ 扫码并确认登录"
                     requestQr(90_000, "二维码长时间未收到登录结果")
                     onStatus(QQNativeStatus(QQNativeSessionPhase.SCAN, message, it))
@@ -342,7 +342,8 @@ internal class NativeSession(
                 null
             }
             if (state == MSF_CONNECTED) {
-                if (reconnecting) onStatus(online)
+                //复用连接检查重试未保存的在线记录，无需单独启动定时任务
+                onStatus(online)
                 reconnecting = false
                 failures = 0
                 continue

@@ -20,7 +20,7 @@ import com.blr19c.falowp.bot.system.pluginText
 @Plugin(
     name = "用户管理",
     tag = "权限",
-    desc = "管理当前会话中可以使用机器人的用户",
+    desc = "管理当前会话中的机器人使用权限",
     helpRegex = """(?i)(?:un)?ban|禁用用户|解除禁用|用户权限"""
 )
 class UserAccess : UserCapabilities(), HelpProvider {
@@ -28,10 +28,10 @@ class UserAccess : UserCapabilities(), HelpProvider {
         hero("用户管理", "控制当前会话中谁可以使用机器人")
         badges("机器人超级管理员", "仅当前会话")
         section("管理指令") {
-            item("ban @用户", "停止响应指定用户的消息和事件。")
-            item("unban @用户", "解除本会话中的禁用。")
+            item("ban @用户", "在当前会话中忽略该用户的消息和事件")
+            item("unban @用户", "恢复该用户在当前会话中的使用权限")
         }
-        note("使用 @ 选择用户，可一次选择多人。不能禁用自己、机器人或其他超级管理员。")
+        note("可以一次 @ 多人，但不能禁用自己、机器人或其他超级管理员")
     }
 
     /**

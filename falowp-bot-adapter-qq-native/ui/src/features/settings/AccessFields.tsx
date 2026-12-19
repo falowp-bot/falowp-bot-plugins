@@ -10,6 +10,7 @@ import type {Policy} from './settings'
 export function PolicyFields({policy}: {policy: Policy}) {
     const [minutes, setMinutes] = useState(policy.minutes)
     const [idle, setIdle] = useState(policy.idle)
+    const [passkeys, setPasskeys] = useState(policy.passkeys)
     return <>
         <ChoiceField label="登录有效期" name="minutes" value={String(minutes)} change={value => {
             const next = Number(value)
@@ -18,8 +19,10 @@ export function PolicyFields({policy}: {policy: Policy}) {
         }} options={[15, 30, 60, 120, 480].map(n => ({value: String(n), label: n < 60 ? n + ' 分钟' : n / 60 + ' 小时'}))}/>
         <ChoiceField label="无操作自动退出" name="idle" value={String(idle)} change={value => setIdle(Number(value))}
             options={[0, 5, 10, 15, 30].filter(n => n <= minutes).map(n => ({value: String(n), label: n ? n + ' 分钟' : '关闭'}))}/>
-        <Toggle name="passkeys" initial={policy.passkeys}>允许通行密钥登录</Toggle>
-        <small>策略变更会退出其他设备。本次登录的有效期保持不变。</small>
+        <Toggle name="passkeys" checked={passkeys} change={setPasskeys}>允许通行密钥登录</Toggle>
+        <small>修改后，其他设备将退出管理台。{policy.passkeys && !passkeys
+            ? '关闭后将无法使用通行密钥登录或复核。若本次通过通行密钥登录，保存后需重新登录'
+            : '本次登录的有效期不变'}</small>
     </>
 }
 

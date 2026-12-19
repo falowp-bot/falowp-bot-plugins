@@ -196,8 +196,15 @@ internal class ConsoleLogin(private val sessions: ConsoleSessions) {
         checks.clear()
         pending.clear()
         bindings.clear()
-        items.filter { it !in after.credentials || action == "configure" && it.kind == "oauth" }
-            .forEach { sessions.revoke(it.id) }
+        val disablePasskeys = before.policy.passkeys && !after.policy.passkeys
+        for (entry in items) {
+            val disabled = when (entry.kind) {
+                "oauth" -> action == "configure"
+                "passkey" -> disablePasskeys
+                else -> false
+            }
+            if (disabled || entry !in after.credentials) sessions.revoke(entry.id)
+        }
     }
 
     @Synchronized

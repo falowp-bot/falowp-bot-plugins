@@ -5,9 +5,9 @@ bot:
   plugin:
     ai:
       messages:
-        tooLong: "消息过长，请拆分后发送" # {limit} 为字符上限
-        queueFull: "AI 等待队列已满，请稍后再试"
-        handoff: "本轮请求转交给{name}插件处理"
+        tooLong: "每条消息最多 {limit} 个字符，分几条发给我吧" # {limit} 为字符上限
+        queueFull: "现在提问的人有点多，稍后再试吧"
+        handoff: "这个问题交给「{name}」来处理"
       #all处理全部消息,mention处理群聊@和私聊
       #mention_followup处理全部私聊,群聊@后同一用户可在窗口内续聊
       messageMode: mention

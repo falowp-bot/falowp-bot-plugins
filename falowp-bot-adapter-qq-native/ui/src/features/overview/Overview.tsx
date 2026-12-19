@@ -24,7 +24,7 @@ function Scan({qr}: {qr: string}) {
         <Button variant="ghost" onPress={() => setZoom(true)} size="sm"><Expand/>放大二维码</Button>
         {zoom && <Dialog icon={ScanLine} title="使用手机 QQ 扫码" close={() => setZoom(false)}>
             <div className="code large">{code}</div>
-            <p>在手机上确认登录。请勿分享或转发此二维码。</p>
+            <p>请在手机上确认登录，不要转发或分享二维码</p>
         </Dialog>}
     </div>
 }
@@ -47,7 +47,7 @@ function Pairing({data}: {data: Session}) {
         <div>
             <span className="pill warning"><CircleAlert/>账号受限</span>
             <h2>QQ 业务请求已暂停</h2>
-            <p>请在 QQ 官方客户端完成身份验证，确认限制解除后，在「设置」的「请求诊断」中恢复请求。</p>
+            <p>请先在 QQ 官方客户端完成身份验证，解除限制后到「设置 → 请求诊断」恢复请求</p>
         </div>
         <ShieldCheck className="failed"/>
     </section>

@@ -2,9 +2,7 @@ package com.blr19c.falowp.bot.plugins.repeat.service
 
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 按适配器、机器人及来源类型区分会话
@@ -24,26 +22,32 @@ internal class RepeatEngine<T>(
     private val distinctUsers: Boolean,
     private val expiryNanos: Long,
     private val capacity: Int,
-    pendingCapacity: Int
+    private val pendingCapacity: Int
 ) {
 
-    private val locks = Array(16) { Mutex() }
-    private val permits = Semaphore(pendingCapacity)
-    private val epoch = AtomicLong()
-    private val history = LinkedHashMap<RepeatSession, State>(16, 0.75f, true)
+    private val active = mutableMapOf<RepeatSession, Session>()
+    private val history = LinkedHashMap<RepeatSession, Session>()
+    private var pending = 0
 
     /**
-     * 仅保存内容摘要及计数，发送成功后标记本轮已复读
+     * 处理中的会话独立排队，空闲后才参与淘汰。丢失消息只中断本会话未完成的计数
      */
-    private data class State(
-        val signature: String,
-        val epoch: Long,
-        var lastSeen: Long,
-        var messageId: String?,
-        var count: Int = 0,
-        val senders: MutableSet<String> = mutableSetOf(),
-        var repeated: Boolean = false
-    )
+    private class Session {
+        val mutex = Mutex()
+        val recent = LinkedHashMap<String, Long>()
+        var pending = 0
+        var generation = 0L
+        var streak: Streak? = null
+    }
+
+    /**
+     * 连续内容只保存摘要，触发后释放发送人记录
+     */
+    private class Streak(val signature: String) {
+        val senders = mutableSetOf<String>()
+        var lastSeen = 0L
+        var count = 0
+    }
 
     /**
      * 接收消息并执行复读，返回 false 表示处理容量已满
@@ -56,55 +60,92 @@ internal class RepeatEngine<T>(
         prepare: suspend () -> RepeatMessage<T>?,
         send: suspend (T) -> Unit
     ): Boolean {
-        if (!permits.tryAcquire()) {
-            // 丢失事件后使已有计数失效，避免跨过缺失消息继续累计
-            epoch.incrementAndGet()
-            return false
+        val state: Session
+        val generation: Long
+        synchronized(active) {
+            if (pending >= pendingCapacity) {
+                (active[session] ?: history[session])?.interrupt()
+                return false
+            }
+            state = active.getOrPut(session) { history.remove(session) ?: Session() }
+            generation = state.generation
+            state.pending++
+            pending++
         }
-        val acceptedEpoch = epoch.get()
         try {
-            locks[(session.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
+            state.mutex.withLock {
                 val now = System.nanoTime()
-                val previous = synchronized(history) { history[session] }
-                if (messageId != null && previous?.messageId == messageId && previous.epoch == acceptedEpoch &&
-                    now - previous.lastSeen < expiryNanos) return@withLock
+                if (messageId != null && state.duplicate(messageId, now)) return@withLock
                 val message = try {
                     prepare()
                 } catch (ex: Exception) {
-                    synchronized(history) { history.remove(session) }
+                    synchronized(active) {
+                        if (state.streak?.count != threshold) state.streak = null
+                    }
                     throw ex
                 }
-                if (message == null || acceptedEpoch != epoch.get()) {
-                    synchronized(history) { history.remove(session) }
-                    return@withLock
+                val triggered = synchronized(active) {
+                    generation == state.generation && state.record(message?.signature, sender, now)
                 }
-                val state = if (previous == null || previous.signature != message.signature ||
-                    previous.epoch != acceptedEpoch || now - previous.lastSeen >= expiryNanos) {
-                    State(message.signature, acceptedEpoch, now, messageId)
-                } else previous
-                state.lastSeen = now
-                state.messageId = messageId
-                if (state.count < threshold && (!distinctUsers || state.senders.add(sender))) state.count++
-                synchronized(history) {
-                    history[session] = state
-                    while (history.size > capacity) history.remove(history.keys.first())
-                }
-                if (state.count >= threshold && !state.repeated) {
-                    send(message.content)
-                    state.repeated = true
-                }
+                // 发送超时也可能已经送达，先记下触发结果，同一轮只尝试一次
+                if (triggered && message != null) send(message.content)
             }
             return true
         } finally {
-            permits.release()
+            synchronized(active) {
+                pending--
+                state.pending--
+                if (state.pending == 0 && active.remove(session, state)) {
+                    history[session] = state
+                    if (history.size > capacity) history.remove(history.keys.first())
+                }
+            }
         }
     }
 
     /**
-     * 清除本次启用期间的历史状态
+     * 过滤乱序重投的消息，避免旧消息打断当前连续内容
      */
-    fun clear() {
-        epoch.incrementAndGet()
-        synchronized(history) { history.clear() }
+    private fun Session.duplicate(id: String, now: Long): Boolean {
+        val seen = recent[id]
+        if (seen != null && now - seen < expiryNanos) return true
+        recent.remove(id)
+        recent[id] = now
+        if (recent.size > 16) recent.remove(recent.keys.first())
+        return false
+    }
+
+    /**
+     * 时间窗口只限制触发前的计数，复读后等内容变化再开始下一轮
+     */
+    private fun Session.record(signature: String?, sender: String, now: Long): Boolean {
+        if (signature == null) {
+            streak = null
+            return false
+        }
+        val previous = streak?.takeIf { it.signature == signature }
+        if (previous?.count == threshold) return false
+        val current = previous?.takeIf { now - it.lastSeen < expiryNanos }
+            ?: Streak(signature).also { streak = it }
+        current.lastSeen = now
+        if (distinctUsers && !current.senders.add(sender)) return false
+        current.count++
+        if (current.count < threshold) return false
+        current.senders.clear()
+        return true
+    }
+
+    private fun Session.interrupt() {
+        generation++
+        if (streak?.count != threshold) streak = null
+    }
+
+    /**
+     * 清除本次启用期间的历史状态，已排队的旧消息不再触发复读
+     */
+    fun clear() = synchronized(active) {
+        active.values.forEach { it.interrupt() }
+        active.clear()
+        history.clear()
     }
 }

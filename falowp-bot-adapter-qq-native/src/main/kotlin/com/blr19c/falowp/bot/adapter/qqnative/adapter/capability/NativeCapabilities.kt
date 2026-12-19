@@ -62,7 +62,7 @@ internal object NativeCapabilities {
         val id = metadata.id.removePrefix("qqnative.")
         val info = CapabilityInfo(
             metadata.id, "adapter-qq-native（本地 QQ / QQNT）：${metadata.name}",
-            "adapter-qq-native（本地 QQ / QQNT）适配器能力，仅适用于此适配器登录的账号，不适用于官方 QQ 或其他适配器。${metadata.desc.ifBlank { metadata.name }}。${
+            "仅适用于通过 QQ Native 登录的账号，不适用于官方 QQ 或其他适配器。${metadata.desc.ifBlank { metadata.name }}。${
                 NativeCapabilityPermissions.description(
                     metadata
                 )

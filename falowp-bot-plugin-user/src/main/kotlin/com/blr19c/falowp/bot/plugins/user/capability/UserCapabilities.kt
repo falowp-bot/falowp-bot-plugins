@@ -30,7 +30,7 @@ abstract class UserCapabilities : PluginLifecycle {
         id = "user.find", name = "查询会话用户",
         auth = ApiAuth.MANAGER, readOnly = true, requiresTarget = true
     )
-    suspend fun CapabilityContext.find(@CapabilityParam("当前会话中的平台用户ID") userId: String): MemberInfo? {
+    suspend fun CapabilityContext.find(@CapabilityParam("当前会话中的平台用户 ID") userId: String): MemberInfo? {
         val conversation = current().conversation()
         return Users.conversationUser(UserIdentity(conversation.adapterId, userId), conversation)?.info()
     }
@@ -54,14 +54,14 @@ abstract class UserCapabilities : PluginLifecycle {
     }
 
     @Capability(
-        id = "user.ban", name = "禁用当前会话中提及的用户", desc = "实际新增禁用记录时返回true",
+        id = "user.ban", name = "禁用当前会话中提及的用户", desc = "实际新增禁用记录时返回 true",
         auth = ApiAuth.ADMINISTRATOR, requiresMessage = true
     )
     suspend fun CapabilityContext.ban(userId: String): Boolean =
         resolveMessageBotApi(UserAccess::class).receiveMessage.changeBan(userId, true)
 
     @Capability(
-        id = "user.unban", name = "解除当前会话用户禁用", desc = "实际移除禁用记录时返回true",
+        id = "user.unban", name = "解除当前会话用户禁用", desc = "实际移除禁用记录时返回 true",
         auth = ApiAuth.ADMINISTRATOR, requiresMessage = true
     )
     suspend fun CapabilityContext.unban(userId: String): Boolean =

@@ -26,14 +26,14 @@ export function OwnerAction({action}: {action: Action}) {
 }
 
 async function avatar(file: File) {
-    if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) throw new Error('请选择 10 MB 以内的图片。')
+    if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) throw new Error('请选择 10 MB 以内的图片')
     const bitmap = await createImageBitmap(file)
     try {
         const canvas = document.createElement('canvas')
         canvas.width = canvas.height = 480
         const size = Math.min(bitmap.width, bitmap.height)
         const context = canvas.getContext('2d')
-        if (!context) throw new Error('无法处理图片。')
+        if (!context) throw new Error('无法处理图片')
         context.drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, 480, 480)
         return canvas.toDataURL('image/jpeg', 0.83)
     } finally {
@@ -52,12 +52,12 @@ function TaskFields() {
         {tool?.requiresTarget && <label>会话目标<input required name="sourceId" placeholder="群号或好友 QQ 号"/><FieldError name="sourceId" message="请输入会话目标"/></label>}
         <label>调度表达式<input name="cron" placeholder="0 30 8 * * *" required/>
             <FieldError name="cron" message="请输入调度表达式"/>
-            <small>按服务端时区依次填写秒、分、时、日、月、星期。</small></label>
+            <small>按服务端时区填写，顺序为秒、分、时、日、月、星期</small></label>
         <label>调用参数<textarea key={selected} name="params" defaultValue="{}" required rows={3}/>
             <FieldError name="params" message="请输入 JSON 参数"/>
             {tool && <small>可用参数 {Object.keys(tool.inputSchema.properties ?? {}).join('、') || '无'}</small>}
         </label>
-        <small>任务仅本次运行有效，按计划执行时无需再次确认。不要在参数中填写密码或密钥。</small>
+        <small>任务将在本次运行期间按计划自动执行，无需再次确认。请勿在参数中填写密码或密钥</small>
     </>
 }
 
@@ -107,10 +107,10 @@ export function ActionDialog({action, accountId, close, done}: {
         let input: object = action.input ?? Object.fromEntries(form)
         try {
             if (id === 'system.task.create') {
-                if (!form.get('capabilityId')) return setError('请先选择执行能力。')
+                if (!form.get('capabilityId')) return setError('请选择要执行的能力')
                 const params = JSON.parse(String(form.get('params')))
                 if (!params || typeof params !== 'object' || Array.isArray(params)) {
-                    return setError('任务参数需要填写 JSON 对象。')
+                    return setError('请用 JSON 对象填写任务参数')
                 }
                 input = {capabilityId: form.get('capabilityId'), cron: form.get('cron'), input: params}
             }
@@ -118,11 +118,11 @@ export function ActionDialog({action, accountId, close, done}: {
             setBusy(true)
             setError('')
             const result = await request<{cancelled?: boolean}>('api/invoke', {id, input, accountId, password, sourceId})
-            if (result?.cancelled === false) setError('任务已结束或不存在，请刷新列表。')
+            if (result?.cancelled === false) setError('任务已结束或不存在，请刷新列表')
             else done()
         } catch (cause) {
-            setError(cause instanceof SyntaxError ? '请检查 JSON 参数格式。'
-                : cause instanceof RequestError && cause.status === 403 ? '请检查管理密码和能力权限。' : reason(cause))
+            setError(cause instanceof SyntaxError ? '请检查 JSON 参数格式'
+                : cause instanceof RequestError && cause.status === 403 ? '请检查管理密码和能力权限' : reason(cause))
         } finally {
             setBusy(false)
         }
@@ -149,7 +149,7 @@ export function ActionDialog({action, accountId, close, done}: {
                         try {
                             setImage(await avatar(file))
                         } catch {
-                            setError('请选择可读取的图片，大小不超过 10 MB。')
+                            setError('请选择可读取的图片，大小不超过 10 MB')
                         } finally {
                             setEncoding(false)
                         }

@@ -44,7 +44,7 @@ export function MessageSearch({items, view, close, more, loading, earlier}: Prop
         if (event.key === 'Enter' && event.target instanceof HTMLInputElement) move(event.shiftKey ? 1 : -1)
     }}>
         <DateFilter date={date} change={value => { setDate(value); select(undefined) }}/>
-        {more && (!start || (items?.[0]?.time ?? 0) > start) &&
+        {more && (start == null || (items?.[0]?.time ?? 0) > start) &&
             <Button size="sm" variant="ghost" isDisabled={loading} onPress={() => earlier(start)}>{loading ? '加载中' : '查更早'}</Button>}
         <label className="search"><Search/>
             <input autoFocus value={query} placeholder="查找已加载的消息" aria-label="查找已加载的消息"

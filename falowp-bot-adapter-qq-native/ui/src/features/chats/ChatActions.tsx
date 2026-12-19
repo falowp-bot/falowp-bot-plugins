@@ -68,7 +68,7 @@ export function MessageActions({message, peers, close, done, reply, mention, rem
                     <Button variant="ghost" isDisabled={busy} onPress={reply}><Reply/>引用回复</Button>
                     <Button variant="ghost" isDisabled={busy} onPress={async () => {
                         try { await navigator.clipboard.writeText(text); done('已复制') }
-                        catch { setError('复制失败，请选择消息文字后手动复制。') }
+                        catch { setError('复制失败，请选中消息文字手动复制') }
                     }}><Copy/>复制文字</Button>
                     <Button variant="ghost" isDisabled={busy} onPress={() => choose('forward')}><Forward/>转发</Button>
                     {message.own ? <Button variant="ghost" isDisabled={busy} onPress={() => choose('recall')}><Undo2/>撤回</Button>
@@ -161,7 +161,7 @@ export function PeerDetails({close, done, pinned, toggle, muted, mute, mention, 
                 const {url} = await request<{url: string}>('api/chats/group', {kind, id, section: 'download', file}, undefined, accountId)
                 const target = new URL(url)
                 if (target.protocol !== 'https:' || target.username || target.password) {
-                    return setError('群文件下载地址无效，请刷新文件列表后重试。')
+                    return setError('群文件下载地址无效，请刷新文件列表后重试')
                 }
                 const link = document.createElement('a')
                 link.href = target.href
@@ -200,7 +200,7 @@ export function PeerDetails({close, done, pinned, toggle, muted, mute, mention, 
                         {['owner', 'admin'].includes(member.role) && <Users/>}<AtSign/>
                     </button>)}
                     {!members.length && <small>没有匹配的成员</small>}
-                    {members.length > 100 && <small>显示前 100 位，输入昵称或 QQ 号查找其他成员。</small>}
+                    {members.length > 100 && <small>这里只显示前 100 位成员，可输入昵称或 QQ 号查找其他人</small>}
                 </div>
             </>}
             {data?.notices && <div className="peer-options">

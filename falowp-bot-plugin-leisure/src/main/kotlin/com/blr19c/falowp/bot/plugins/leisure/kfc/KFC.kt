@@ -23,8 +23,8 @@ import com.blr19c.falowp.bot.system.readPluginResource
 class KFC : HelpProvider {
     override val help = help(accent = 0xBF2334) {
         hero("疯狂星期四", "每周四 12:00 · 群聊推送")
-        text("午饭时间，机器人会从文案库里随机挑一条疯狂星期四段子发到群里。")
-        note("自动发送，无需输入指令。未指定推送群时，发送到机器人加入的全部群。")
+        text("每到周四午饭时间，群里就会收到一条随机的疯狂星期四段子")
+        note("定时自动发送，未指定群号时会推送到机器人所在的所有群")
     }
 
     private val kfc = cronScheduling("0 0 12 ? * THU") {

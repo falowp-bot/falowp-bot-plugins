@@ -109,9 +109,9 @@ export function oauthCallback() {
 }
 
 export function keyError(error: unknown) {
-    if (error instanceof DOMException && error.name === 'NotAllowedError') return '设备验证已取消或超时。'
-    if (error instanceof DOMException && error.name === 'InvalidStateError') return '这台设备已绑定通行密钥。'
-    return '通行密钥验证失败，请确认所用设备和管理台地址。'
+    if (error instanceof DOMException && error.name === 'NotAllowedError') return '设备验证已取消或超时'
+    if (error instanceof DOMException && error.name === 'InvalidStateError') return '这台设备已绑定通行密钥'
+    return '通行密钥验证失败，请核对设备和管理台地址'
 }
 
 /**

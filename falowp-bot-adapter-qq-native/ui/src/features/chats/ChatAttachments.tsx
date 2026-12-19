@@ -24,11 +24,11 @@ export function prepare(files: FileList, type?: MediaType): Attachment[] {
 }
 
 export function validate(items: Attachment[]) {
-    if (items.length > 9) return '每次最多选择 9 个附件。'
+    if (items.length > 9) return '每次最多选择 9 个附件'
     for (const {type, file} of items) {
-        if (!file.size) return '不能发送空文件。'
-        if (file.name.length > 180 || /[\\/:\u0000-\u001f\u202a-\u202e]/.test(file.name)) return '请缩短文件名或移除特殊字符。'
-        if (file.size > limits[type] * 1024 * 1024) return labels[type] + '不能超过 ' + limits[type] + ' MB。'
+        if (!file.size) return '不能发送空文件'
+        if (file.name.length > 180 || /[\\/:\u0000-\u001f\u202a-\u202e]/.test(file.name)) return '请将文件名缩短至 180 个字符以内，并移除特殊字符'
+        if (file.size > limits[type] * 1024 * 1024) return labels[type] + '不能超过 ' + limits[type] + ' MB'
     }
     return ''
 }

@@ -60,7 +60,7 @@ internal object QQCapabilitySchema {
                     ),
                     "id" to mapOf(
                         "type" to "string",
-                        "description" to "message/event模式必填,必须匹配当前可信上下文;其他模式不传"
+                        "description" to "message/event 模式必填，必须匹配当前可信上下文。其他模式不传"
                     )
                 ), listOf("type")
             )
@@ -90,13 +90,13 @@ internal object QQCapabilitySchema {
     }
 
     private fun keyboardContent(): Map<String, Any> {
-        val button = mapOf("type" to "object", "description" to "QQ按钮定义,原样传递平台校验")
+        val button = mapOf("type" to "object", "description" to "QQ 按钮定义，原样传递平台校验")
         val row = mapOf(
             "type" to "object",
             "properties" to mapOf("buttons" to mapOf("type" to "array", "items" to button))
         )
         return mapOf(
-            "type" to "object", "description" to "QQ自定义键盘内容,使用官方rows/buttons结构",
+            "type" to "object", "description" to "QQ 自定义键盘内容，使用官方 rows/buttons 结构",
             "properties" to mapOf("rows" to mapOf("type" to "array", "items" to row))
         )
     }

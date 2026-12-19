@@ -51,6 +51,6 @@ export function OwnerVerification({requirePassword = false}: {requirePassword?: 
         </div>
         <FieldError name="password" message="请输入管理密码"/>
         {error && <p className="error" role="alert">{error}</p>}
-        <small>{requirePassword ? '授予所有者权限或启用密钥复核时，需要输入管理密码。' : '验证后 5 分钟内无需重复验证。'}</small>
+        <small>{requirePassword ? '授予所有者权限或开启通行密钥复核时，请输入管理密码' : '验证通过后，5 分钟内无需再次验证'}</small>
     </div>
 }

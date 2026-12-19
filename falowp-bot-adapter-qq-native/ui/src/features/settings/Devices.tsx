@@ -36,7 +36,7 @@ export function Devices() {
             setTarget(undefined)
             refresh()
         } catch (cause) {
-            setFailure(cause instanceof RequestError && cause.status === 403 ? '管理密码不正确。' : reason(cause))
+            setFailure(cause instanceof RequestError && cause.status === 403 ? '管理密码不正确' : reason(cause))
         } finally {
             setBusy(false)
         }
@@ -52,7 +52,7 @@ export function Devices() {
                 : <Button size="sm" variant="outline" onPress={() => setTarget(item)}><LogOut/>退出</Button>}
         </div>)}
         {target && <Dialog icon={LogOut} tone="orange" busy={busy} title="远程退出" close={close}>
-            <p>确认退出{target === 'others' ? '其他所有设备' : target.access.name + ' 的 ' + target.device + '（' + target.address + '）'}？QQ 会保持在线。</p>
+            <p>确认退出{target === 'others' ? '其他所有设备' : target.access.name + ' 的 ' + target.device + '（' + target.address + '）'}？QQ 会保持在线</p>
             <Form className="dialog-form" onSubmit={terminate}>
                 <OwnerVerification/>
                 {failure && <p role="alert" className="error">{failure}</p>}

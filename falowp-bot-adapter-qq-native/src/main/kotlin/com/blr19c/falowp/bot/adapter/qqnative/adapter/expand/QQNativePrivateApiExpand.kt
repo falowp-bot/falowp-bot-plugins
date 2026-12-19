@@ -69,7 +69,7 @@ suspend fun QQNativeBotApi.getRecentContact(count: Long): List<QQNativePrivateAp
     id = "qqnative.sendLike", name = "点赞",
     auth = ApiAuth.ORDINARY_MEMBER, readOnly = false
 )
-@CapabilityParam(name = "userId", desc = "用户ID")
+@CapabilityParam(name = "userId", desc = "用户 ID")
 @CapabilityParam(name = "times", desc = "点赞次数")
 @NativeCapabilityPolicy(scope = NativeCapabilityScope.CONVERSATION, defaults = ["userId=sender"])
 suspend fun QQNativeBotApi.sendLike(userId: String = this.receiveMessage.sender.id, times: Long) {
@@ -105,7 +105,7 @@ suspend fun QQNativeBotApi.setFriendAddRequest(flag: String, approve: Boolean, r
     id = "qqnative.setFriendRemark", name = "设置好友备注",
     auth = ApiAuth.ADMINISTRATOR, readOnly = false
 )
-@CapabilityParam(name = "userId", desc = "用户ID")
+@CapabilityParam(name = "userId", desc = "用户 ID")
 @CapabilityParam(name = "remark", desc = "备注")
 @NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT, defaults = ["userId=sender"])
 suspend fun QQNativeBotApi.setFriendRemark(userId: String = this.receiveMessage.sender.id, remark: String) {
@@ -135,7 +135,7 @@ suspend fun QQNativeBotApi.getFriendsWithCategory(): List<QQNativePrivateApiExpa
     id = "qqnative.getProfileLike", name = "获取资料点赞",
     auth = ApiAuth.ADMINISTRATOR, readOnly = true
 )
-@CapabilityParam(name = "userId", desc = "用户ID")
+@CapabilityParam(name = "userId", desc = "用户 ID")
 @CapabilityParam(name = "start", desc = "起始位置")
 @CapabilityParam(name = "count", desc = "获取数量")
 @NativeCapabilityPolicy(scope = NativeCapabilityScope.ACCOUNT)

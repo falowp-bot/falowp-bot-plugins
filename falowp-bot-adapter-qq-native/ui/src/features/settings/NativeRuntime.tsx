@@ -29,8 +29,8 @@ export function NativeRuntime({accountId}: {accountId: string}) {
                 <div><small>适配器原文</small><strong>{stores[data.backend]}
                     {data.backend !== 'memory' && ' · ' + data.retentionDays + ' 天'}</strong></div>
             </div>
-            <p>在「会话 → 会话详情 → 管理聊天记录」中，可分别清理当前私聊或群聊的两份记录。</p>
-            {accepted && <p role="status">已提交重启请求，请在概览查看登录状态。</p>}
+            <p>打开「会话 → 会话详情 → 管理聊天记录」，可分别清理该会话的 NTQQ 记录和适配器保存的副本</p>
+            {accepted && <p role="status">已请求重启，请到「概览」查看登录状态</p>}
         </> : <Loading error={error}/>}
         {revision && <RestartDialog accountId={accountId} revision={revision} close={() => {
             setRevision('')
@@ -57,8 +57,8 @@ function RestartDialog({accountId, revision, close, accepted}: {
             }, undefined, accountId)
             accepted()
         } catch (cause) {
-            setError(cause instanceof RequestError && cause.status === 409 ? '核心状态已变化，请关闭窗口后重新确认。'
-                : cause instanceof RequestError && cause.status === 403 ? '请重新验证所有者身份。' : reason(cause))
+            setError(cause instanceof RequestError && cause.status === 409 ? '核心状态已变化，请关闭窗口后重新确认'
+                : cause instanceof RequestError && cause.status === 403 ? '请重新验证所有者身份' : reason(cause))
         } finally {
             verification?.refresh()
             setBusy(false)
@@ -67,8 +67,8 @@ function RestartDialog({accountId, revision, close, accepted}: {
 
     return <Dialog title="重启 NTQQ 核心？" icon={RotateCw} busy={busy} close={close}>
         <Form className="dialog-form" onSubmit={submit}>
-            <p>账号 {accountId} 将暂时离线，正在进行的收发可能中断。重启会应用设备设置，可能需要重新扫码。</p>
-            <small>仅重启 QQ 子进程，保留账号目录和聊天记录。机器人服务继续运行。</small>
+            <p>账号 {accountId} 会暂时离线，消息收发可能中断。重启后会应用设备设置，可能需要重新扫码</p>
+            <small>只重启 QQ 核心，保留账号目录和聊天记录，机器人服务继续运行</small>
             <OwnerVerification/>
             {error && <p className="error" role="alert">{error}</p>}
             <FormActions cancel={close} busy={busy} danger submit="确认重启"/>

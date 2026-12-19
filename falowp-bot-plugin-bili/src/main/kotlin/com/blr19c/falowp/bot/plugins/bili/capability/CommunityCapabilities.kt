@@ -27,15 +27,15 @@ internal fun BiliCapabilities.community(client: BiliClient) {
     write("dynamic.pin", "置顶或取消置顶动态", dynamic::pin)
     write("dynamic.delete", "删除动态", dynamic::delete)
     write("dynamic.repost", "转发动态", dynamic::repost)
-    write("dynamic.uploadImage", "上传动态或评论配图", posts::uploadImage, "传入标准Base64编码的JPEG、PNG或GIF")
+    write("dynamic.uploadImage", "上传动态或评论配图", posts::uploadImage, "传入标准 Base64 编码的 JPEG、PNG 或 GIF")
     write("dynamic.createVote", "创建动态投票", dynamic::createVote)
-    write("dynamic.publish", "发布图文动态", posts::publish, "正文按顺序传入文本片段,可为片段指定uid或voteId")
+    write("dynamic.publish", "发布图文动态", posts::publish, "正文按顺序传入文本片段，可为片段指定 uid 或 voteId")
     write("dynamic.schedule", "定时发布动态", posts::schedule)
     write("dynamic.cancelScheduled", "取消定时动态", dynamic::cancelScheduled)
     write("dynamic.publishNow", "立即发布定时动态", dynamic::publishNow)
 
     val comment = client.comment
-    read("comment.page", "主评论列表", comment::page, "target.oid使用数字标识,type默认1表示视频")
+    read("comment.page", "主评论列表", comment::page, "target.oid 使用数字标识，type 默认 1 表示视频")
     read("comment.replies", "评论回复列表", comment::replies)
     read("comment.detail", "根评论详情", comment::detail)
     read("comment.count", "评论总数", comment::count)
@@ -58,9 +58,9 @@ internal fun BiliCapabilities.community(client: BiliClient) {
     write("live.sendMessage", "发送直播弹幕", live::sendMessage)
     write("live.update", "修改直播间标题或分区", manage::update)
     write("live.updateAnnouncement", "修改直播间公告", manage::updateAnnouncement)
-    write("live.start", "开播", LiveOperations(manage)::start, "只返回开播状态,不启动推流")
+    write("live.start", "开播", LiveOperations(manage)::start, "只返回开播状态，不启动推流")
     write("live.stop", "下播", manage::stop)
-    write("live.mute", "禁言直播间用户", manage::mute, "时长按小时计算,0为本场,-1为永久")
+    write("live.mute", "禁言直播间用户", manage::mute, "时长按小时计算，0 表示本场直播，-1 表示永久")
     write("live.unmute", "解除直播间禁言", manage::unmute)
 }
 

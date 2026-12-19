@@ -36,10 +36,10 @@ class Idle : Log, HelpProvider {
     override val help = help(accent = 0x087E77) {
         hero("摸鱼提醒", "每天 10:00 · 群聊推送")
         grid {
-            card("发薪倒计时") { text("按月末和常见发薪日，分别计算还要等几天。") }
-            card("休息日预告") { text("结合节假日和调休安排，列出下一次休息日和近期假期。") }
+            card("发薪倒计时") { text("看看离每月常见的发薪日和月底还有几天") }
+            card("休息日预告") { text("算上节假日和调休，看看下次哪天休息、能休多久") }
         }
-        note("自动发送，无需输入指令。未指定推送群时，发送到机器人加入的全部群。")
+        note("定时自动发送，未指定群号时会推送到机器人所在的所有群")
     }
 
     private val idle = cronScheduling("0 0 10 * * ?") {

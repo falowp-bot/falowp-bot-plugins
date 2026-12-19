@@ -233,8 +233,8 @@ export function ChatWindow({active, peer, accountId, connected, draft, back, cha
             {(away || scrolled) && <Button className="jump" size="sm" onPress={scrollDown}>
                 <ArrowDown/>{away ? '新消息' : '回到最新'}
             </Button>}
-            {!connected ? <p className="error" role="alert">连接中断，恢复后可继续发送。</p>
-                : (draft.error || (items && error)) && <p role="alert" className="error">{draft.error || '消息同步失败，正在重试。'}</p>}
+            {!connected ? <p className="error" role="alert">连接已断开，重新连接后就能继续发送</p>
+                : (draft.error || (items && error)) && <p role="alert" className="error">{draft.error || '消息同步失败，正在重试'}</p>}
             <div className="write">
                 {draft.reply && <div className="draft-reference row">
                     <span>回复 {draft.reply.name || draft.reply.sender} · {summary(draft.reply)}</span>

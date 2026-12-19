@@ -322,6 +322,7 @@ internal class WorkerProcess(
             }
             val id = checkNotNull(updated.accountId)
             val alreadyOnline = status.phase == QQNativeSessionPhase.ONLINE && status.accountId == id
+            if (alreadyOnline && status.nickname == updated.nickname && !period.retryDue) return
             val recovered = status.phase == QQNativeSessionPhase.RECONNECTING
             if (!alreadyOnline && !recovered) {
                 scanRequired.delete()

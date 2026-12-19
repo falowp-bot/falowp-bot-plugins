@@ -39,10 +39,10 @@ function parseObject(input: string): Record<string, unknown> {
     try {
         value = JSON.parse(input)
     } catch {
-        throw new Error('请输入有效的 JSON 对象。')
+        throw new Error('请输入有效的 JSON 对象')
     }
-    if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error('参数必须是 JSON 对象。')
-    if (unsafeNumber(value)) throw new Error('参数中有超出浏览器精度范围的数值，请按接口声明改用字符串 ID。')
+    if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error('参数必须是 JSON 对象')
+    if (unsafeNumber(value)) throw new Error('数值超出浏览器精度范围，请按接口说明将 ID 写成字符串')
     return value
 }
 
@@ -58,7 +58,7 @@ function toFields(schema: Schema, input: string): Values {
         if (!Object.hasOwn(fields, key) || value === '' ||
             (field.type === 'integer' ? !Number.isInteger(value) : typeof value !== field.type) ||
             (field.enum && !field.enum.includes(value))) {
-            throw new Error('参数 ' + key + ' 无法用表单表示，请继续使用 JSON 或修改该值。')
+            throw new Error('参数 ' + key + ' 无法在表单中显示，请使用 JSON 模式或修改参数值')
         }
         return [key, String(value)]
     }))
@@ -72,7 +72,7 @@ function fromFields(schema: Schema, values: Values) {
             const number = Number(value)
             if (unsafeNumber(number) || !/^-?\d+(\.\d+)?$/.test(value.trim()) ||
                 field.type === 'integer' && !Number.isInteger(number)) {
-                throw new Error('请检查「' + labelOf(key, field) + '」的数值和精度。')
+                throw new Error('请检查「' + labelOf(key, field) + '」的数值和精度')
             }
             return [key, number]
         }
@@ -105,7 +105,7 @@ export function useParameters(schema: Schema, clear: () => void) {
     function read() {
         const data = json ? parseObject(raw) : fromFields(schema, values)
         for (const key of schema.required ?? []) {
-            if (!Object.hasOwn(data, key)) throw new Error('请填写「' + labelOf(key, schema.properties?.[key] ?? {}) + '」。')
+            if (!Object.hasOwn(data, key)) throw new Error('请填写「' + labelOf(key, schema.properties?.[key] ?? {}) + '」')
         }
         return data
     }

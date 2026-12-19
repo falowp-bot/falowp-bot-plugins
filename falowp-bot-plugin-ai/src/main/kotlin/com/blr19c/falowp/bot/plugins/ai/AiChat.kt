@@ -31,17 +31,17 @@ class AiChat : PluginLifecycle, HelpProvider {
     override val help
         get() = help(accent = 0x4856BA) {
             val mode = AiConfig.mode()
-            hero("AI 聊天", "发送问题，也可以附上需要分析的内容")
+            hero("AI 聊天", "提问时可以附上需要分析的内容")
             section("如何提问") {
-                item("私聊", "直接发送问题。")
-                item("群聊", if (mode == "all") "直接发送问题。" else "先 @机器人，再输入问题。")
+                item("私聊", "直接发消息提问")
+                item("群聊", if (mode == "all") "直接发消息提问" else "先 @ 机器人，再写下问题")
                 if (mode == "mention_followup") {
-                    item("连续对话", "同一人在同一群内可在 ${AiConfig.followUpSeconds()} 秒内直接追问，每次接收后重新计时。")
+                    item("连续对话", "在同一个群里，你可以在 ${AiConfig.followUpSeconds()} 秒内直接追问，每收到一次追问就重新计时")
                 }
             }
             section("可以这样问") {
                 code("帮我把这段通知整理成三条要点")
-                text("单条提问最多 $MAX_QUESTION_LENGTH 个字符，较长的内容请分段发送。")
+                text("每条消息最多 $MAX_QUESTION_LENGTH 个字符，长问题可以分开发")
             }
         }
 

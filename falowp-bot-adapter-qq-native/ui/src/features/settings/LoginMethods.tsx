@@ -36,7 +36,7 @@ export function LoginMethods({accountId}: {accountId?: string}) {
     const dialog = edit && <EditDialog accountId={accountId} edit={edit} data={data} close={close} saved={() => { setNotice(''); close(); refresh() }}/>
     if (data.locked) return <section className="panel security-card">
         <h2>登录配置已锁定</h2>
-        <p>当前管理密码无法解密旧配置。恢复原密码可以继续使用已有绑定，也可以重置后重新添加。</p>
+        <p>当前管理密码无法解密已有配置。恢复原密码可保留绑定，重置配置则需要重新绑定</p>
         <Button variant="outline" onPress={() => setEdit({action: 'reset'})}>重置登录配置</Button>
         {dialog}
     </section>
@@ -59,14 +59,14 @@ export function LoginMethods({accountId}: {accountId?: string}) {
             if (!binding || controller.signal.aborted) return
             const existing = allowed.find(item => item.subject === binding.subject)
             if (existing) {
-                setNotice('「' + existing.name + '」已在白名单中。')
+                setNotice('「' + existing.name + '」已在白名单中')
                 return
             }
             setEdit({action: 'allow', binding})
         } catch (cause) {
             if (controller.signal.aborted) return
             setNotice(cause instanceof DOMException && cause.name === 'NotAllowedError'
-                ? '请允许此站点打开弹窗，然后重试。' : '璃光授权未完成，请检查应用配置并重新添加。')
+                ? '请允许本站打开弹窗后重试' : '璃光授权未完成，请检查应用配置并重新添加')
         } finally {
             setAuthorizing(undefined)
         }
@@ -85,25 +85,25 @@ export function LoginMethods({accountId}: {accountId?: string}) {
                     <Plus/>添加密钥
                 </Button>
             </div>
-            <p>可添加多把通行密钥，分别设置权限。使用指纹、面容或屏幕锁验证身份。</p>
-            {full && <small>通行密钥和璃光账号已达 64 个的总上限，请先移除不再使用的绑定。</small>}
+            <p>可绑定多把通行密钥，分别设置权限。登录时用指纹、面容或锁屏密码验证身份</p>
+            {full && <small>通行密钥和璃光账号合计最多 64 个，请先移除不用的绑定</small>}
             {!canUsePasskeys && <small className="error">{location.hostname === '127.0.0.1'
-                ? <>请通过 <a href={callback.replace('127.0.0.1', 'localhost')}>localhost</a> 登录并绑定密钥。</>
-                : '当前浏览器不支持通行密钥，请使用新版浏览器和 HTTPS。'}</small>}
+                ? <>请在运行管理台的设备上打开 <a href={callback.replace('127.0.0.1', 'localhost')}>localhost</a>，重新登录后绑定通行密钥</>
+                : '当前浏览器不支持通行密钥，请使用新版浏览器和 HTTPS'}</small>}
             <Entries entries={keys} edit={setEdit}/>
         </section>
         <section className="panel security-card oauth-app">
             <div className="spread"><h2><KeyRound/>璃光登录</h2>
                 <span className={ready ? 'pill good' : 'pill'}>{!app ? '未配置' : !app.enabled ? '已停用' : ready ? '已启用' : '待添加账号'}</span>
             </div>
-            <p>仅允许白名单中的璃光账号登录。应用只申请基本资料权限。</p>
+            <p>只有白名单中的璃光账号可以登录，授权时只申请基本资料权限</p>
             {app && <div><small>Client ID</small><code>{app.clientId}</code></div>}
             <div><small>回调地址</small>
                 <div className="spread callback"><code>{(app?.origin ?? location.origin) + '/qq-native/'}</code>
                     <CopyButton text={(app?.origin ?? location.origin) + '/qq-native/'}/>
                 </div>
             </div>
-            {app && !here && <small className="error">请在上方回调地址管理此应用。</small>}
+            {app && !here && <small className="error">请通过上方的回调地址打开管理台，再管理此应用</small>}
             <div className="spread app-actions">
                 <a href="https://devops.blr19c.com/developer/oauth-apps" target="_blank" rel="noopener noreferrer">璃光开发者平台<ExternalLink/></a>
                 <div className="row">
@@ -119,9 +119,9 @@ export function LoginMethods({accountId}: {accountId?: string}) {
                     {authorizing ? <><Spinner size="sm"/>取消授权</> : <><Plus/>添加账号</>}
                 </Button>
             </div>
-            <p>{!app ? '配置璃光应用后，即可通过授权添加账号。'
-                : authorizing ? '请在新窗口中选择要添加的璃光账号并授权。'
-                : '通过璃光授权添加账号，新账号默认只能查看系统信息。'}</p>
+            <p>{!app ? '请先配置璃光应用，再授权添加账号'
+                : authorizing ? '请在新窗口中选择要添加的璃光账号并授权'
+                : '通过璃光授权添加账号，默认只允许查看系统信息'}</p>
             {notice && <small role="status">{notice}</small>}
             <Entries entries={allowed} edit={setEdit}/>
         </section>

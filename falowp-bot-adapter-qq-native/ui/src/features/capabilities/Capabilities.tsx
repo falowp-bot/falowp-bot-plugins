@@ -1,7 +1,7 @@
 import {Button, Spinner} from '@heroui/react'
 import {Blocks, ArrowLeft, ChevronRight, CodeXml, LockKeyhole, Play, SearchX, Star, History} from 'lucide-react'
 import {useState} from 'react'
-import {reason, request, useResource} from '../../shared/api'
+import {reason, request, RequestError, useResource} from '../../shared/api'
 import {OwnerVerification} from '../../shared/auth/OwnerVerification'
 import {verifyInvocation, keyError} from '../../shared/auth/auth'
 import {all, catalog, titleOf, type Capability} from '../../shared/capabilityCatalog'
@@ -36,8 +36,8 @@ function Templates({items, save, remove, apply, close}: {
         <Form className="dialog-form" onSubmit={event => {
             event.preventDefault()
             const name = String(new FormData(event.currentTarget).get('name')).trim()
-            if (!name) return setError('请输入名称。')
-            if (items.some(item => item.name === name)) return setError('模板名称已存在。')
+            if (!name) return setError('请输入模板名称')
+            if (items.some(item => item.name === name)) return setError('已有同名模板，请换个名称')
             try {
                 save(name)
                 close()
@@ -45,7 +45,7 @@ function Templates({items, save, remove, apply, close}: {
                 setError((cause as Error).message)
             }
         }}>
-            <small>仅在当前能力页面保留，离开页面后清空。应用模板不会更改会话目标或执行调用。</small>
+            <small>模板仅保留在当前能力页面，离开后清空。套用模板只填写参数，不会切换会话或执行调用</small>
             {items.map(item => <div className="spread" key={item.name}>
                 <strong>{item.name}</strong>
                 <div className="row">
@@ -103,7 +103,9 @@ function Runner({tool, templates, update, accountId, directory, allowed, verify,
             executed()
             setResult({value: data, elapsed: Math.round(performance.now() - start)})
         } catch (cause) {
-            setError(cause instanceof DOMException && passkey ? keyError(cause) : reason(cause) + (tool.readOnly ? '' : ' 重试前请先核对操作是否生效。'))
+            if (cause instanceof DOMException && passkey) setError(keyError(cause))
+            else if (tool.readOnly || (cause instanceof RequestError && cause.failureReason)) setError(reason(cause))
+            else setError(reason(cause) + '，重试前请先确认操作是否生效')
         } finally {
             setBusy(false)
         }
@@ -155,7 +157,7 @@ function Runner({tool, templates, update, accountId, directory, allowed, verify,
             <CapabilityOutput schema={tool.outputSchema} result={result} busy={busy}/>
         </>}
         {pending && <Dialog icon={Blocks} title={passkey ? '验证通行密钥' : '确认调用'} close={() => setPending(undefined)}>
-            <p>将以管理台服务身份执行「{titleOf(tool)}」，请核对操作对象和参数。</p>
+            <p>管理台将以服务身份执行「{titleOf(tool)}」，请核对目标和参数</p>
             {needsTarget && <p>QQ {accountId} · 目标 {source.trim()}</p>}
             <pre>{format(pending)}</pre>
             <Form className="dialog-form" onSubmit={event => {

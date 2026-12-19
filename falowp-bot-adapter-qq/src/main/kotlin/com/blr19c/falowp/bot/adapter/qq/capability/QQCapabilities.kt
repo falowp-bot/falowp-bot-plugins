@@ -49,7 +49,7 @@ internal object QQCapabilities {
         val descriptions = function.findAnnotations<CapabilityParam>().associate { it.name to it.desc }
         val info = CapabilityInfo(
             metadata.id, "adapter-qq（官方QQ）：${metadata.name}",
-            "仅适用于官方QQ适配器,不适用于QQ Native或其他适配器。${metadata.desc}。普通成员仅限当前会话,显式目标仍受授权范围限制",
+            "仅适用于官方 QQ 适配器，不适用于 QQ Native 或其他适配器。${metadata.desc}。普通成员仅限当前会话，指定目标也需在授权范围内",
             if (metadata.inputSchema.isBlank()) QQCapabilitySchema.input(function, descriptions)
             else Json.readJsonNode(metadata.inputSchema),
             Json.readJsonNode(metadata.outputSchema.also { require(it.isNotBlank()) { "QQ原始响应必须声明输出Schema" } }),

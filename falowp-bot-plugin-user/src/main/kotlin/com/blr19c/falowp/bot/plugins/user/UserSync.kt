@@ -29,8 +29,8 @@ class UserSync : PluginLifecycle, Log, HelpProvider {
     override val help = help {
         hero("用户资料", "收到消息后自动同步，无需发送指令")
         section("资料同步") {
-            item("用户资料", "收到消息时，根据发送者的资料更新昵称和头像。")
-            item("会话记录", "按会话记录用户最近一次活跃的时间。")
+            item("用户资料", "收到消息时更新发送者的昵称和头像")
+            item("会话记录", "分别记录用户在每个会话中最后活跃的时间")
         }
     }
 

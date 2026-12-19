@@ -15,8 +15,8 @@ internal object NativeCapabilityPermissions {
     private val privateTargets = setOf("sendPrivateMsg", "forwardFriendSingleMsg", "setInputStatus", "sendLike")
 
     fun description(metadata: Capability): String = when (metadata.auth) {
-        ApiAuth.ORDINARY_MEMBER -> "普通成员可用，仅限当前会话及当前发起人；本地文件需要超级管理员权限"
-        ApiAuth.MANAGER -> "需要群管理员权限，仅限当前群；本地文件需要超级管理员权限"
+        ApiAuth.ORDINARY_MEMBER -> "普通成员可用，仅限当前会话及当前发起人。使用本地文件需要超级管理员权限"
+        ApiAuth.MANAGER -> "需要群管理员权限，仅限当前群。使用本地文件需要超级管理员权限"
         ApiAuth.ADMINISTRATOR -> "需要超级管理员权限，可操作登录账号"
     }
 

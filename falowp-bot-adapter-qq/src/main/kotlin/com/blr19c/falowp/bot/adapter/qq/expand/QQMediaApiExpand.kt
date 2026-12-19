@@ -22,12 +22,12 @@ import java.util.*
  */
 @Capability(
     id = "qq.uploadMedia", name = "上传URL媒体",
-    desc = "转存HTTP(S)资源到目标会话,不立即发送消息", outputSchema = QQCapabilityOutputs.MEDIA
+    desc = "将 HTTP(S) 资源转存到目标会话，不会立即发送消息", outputSchema = QQCapabilityOutputs.MEDIA
 )
-@CapabilityParam(name = "url", desc = "平台可访问的HTTP(S)资源地址")
-@CapabilityParam(name = "type", desc = "媒体类型,默认IMAGE")
-@CapabilityParam(name = "sourceId", desc = "目标用户或群OpenID,默认当前会话;普通成员不能跨会话")
-@CapabilityParam(name = "sourceType", desc = "目标会话类型,仅支持PRIVATE和GROUP,默认当前会话")
+@CapabilityParam(name = "url", desc = "平台可访问的 HTTP(S) 资源地址")
+@CapabilityParam(name = "type", desc = "媒体类型，默认 IMAGE")
+@CapabilityParam(name = "sourceId", desc = "目标用户或群的 OpenID，默认使用当前会话。普通成员只能在当前会话中发送")
+@CapabilityParam(name = "sourceType", desc = "默认使用当前会话类型，可选 PRIVATE 或 GROUP")
 suspend fun QQBotApi.uploadMedia(
     url: String,
     type: QQMediaType = QQMediaType.IMAGE,
@@ -120,15 +120,15 @@ suspend fun QQBotApi.sendMedia(
  */
 @Capability(
     id = "qq.sendMedia", name = "发送URL媒体",
-    desc = "上传并发送HTTP(S)资源,可附带文本和引用", outputSchema = QQCapabilityOutputs.MESSAGE
+    desc = "上传并发送 HTTP(S) 资源，可附带文本和引用", outputSchema = QQCapabilityOutputs.MESSAGE
 )
-@CapabilityParam(name = "url", desc = "平台可访问的HTTP(S)资源地址")
-@CapabilityParam(name = "type", desc = "媒体类型,默认IMAGE")
-@CapabilityParam(name = "sourceId", desc = "目标用户或群OpenID,默认当前会话;普通成员不能跨会话")
-@CapabilityParam(name = "sourceType", desc = "目标会话类型,仅支持PRIVATE和GROUP,默认当前会话")
-@CapabilityParam(name = "content", desc = "消息正文;媒体消息可省略,默认空字符串")
-@CapabilityParam(name = "reference", desc = "是否引用当前消息,默认false,缺少引用索引时按普通消息发送")
-@CapabilityParam(name = "reply", desc = "回复模式,默认auto;指定消息或事件ID必须来自当前可信上下文")
+@CapabilityParam(name = "url", desc = "平台可访问的 HTTP(S) 资源地址")
+@CapabilityParam(name = "type", desc = "媒体类型，默认 IMAGE")
+@CapabilityParam(name = "sourceId", desc = "目标用户或群的 OpenID，默认使用当前会话。普通成员只能在当前会话中发送")
+@CapabilityParam(name = "sourceType", desc = "默认使用当前会话类型，可选 PRIVATE 或 GROUP")
+@CapabilityParam(name = "content", desc = "消息正文，媒体消息可省略，默认为空字符串")
+@CapabilityParam(name = "reference", desc = "是否引用当前消息，默认 false，缺少引用索引时按普通消息发送")
+@CapabilityParam(name = "reply", desc = "回复模式默认为 auto，指定的消息或事件 ID 必须来自当前可信上下文")
 suspend fun QQBotApi.sendMedia(
     url: String,
     type: QQMediaType = QQMediaType.IMAGE,

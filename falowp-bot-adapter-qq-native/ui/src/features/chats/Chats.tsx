@@ -130,7 +130,7 @@ export function Chats({accountId, directory, connected, target, active}: ChatPro
             edit(key, {text: '', mention: undefined, reply: undefined})
         } catch (error) {
             edit(key, {error: error instanceof RequestError && error.status < 500
-                ? '发送被拒绝，请检查账号、收件人和附件格式。' : '发送结果未知，请先刷新核对聊天记录，避免重复发送。'})
+                ? '发送请求被拒绝，请检查账号状态、接收方和附件格式' : '暂时无法确认是否发送成功，请先刷新聊天记录，避免重复发送'})
         } finally {
             edit(key, {sending: false, progress: ''})
         }

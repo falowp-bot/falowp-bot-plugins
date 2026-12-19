@@ -22,7 +22,7 @@ export function QQDevice() {
     const [editing, setEditing] = useState<Device>()
     if (!data) return <Loading error={error}/>
     if (!data.ready) return <section className="panel security-card">
-        <h2><Laptop/>QQ 设备</h2><p>正在等待 QQ 核心提供设备信息。</p>
+        <h2><Laptop/>QQ 设备</h2><p>正在获取 QQ 设备信息</p>
     </section>
     const pending = data.hostname !== data.nextHostname || data.release !== data.nextRelease
     return <>
@@ -54,7 +54,7 @@ export function QQDevice() {
                 <div><small>NTQQ 原生 GUID 摘要</small><code>{data.nativeFingerprint}</code></div>
                 <div><small>宿主机</small><strong>{data.hostNameAtStart}</strong><small>{data.hostRelease}</small></div>
             </div>
-            {!data.guidMatches && <p className="error">原生设备标识与保存的记录不同。请检查 QQ 数据目录是否持久化，以及是否更换过宿主机。</p>}
+            {!data.guidMatches && <p className="error">QQ 设备标识与上次保存的记录不一致，请检查数据目录是否持久化、宿主机是否更换</p>}
         </section>
         {editing && <DeviceDialog device={editing} close={() => setEditing(undefined)} saved={() => {
             setEditing(undefined)
@@ -84,8 +84,8 @@ function DeviceDialog({device, close, saved}: {device: Device, close: () => void
             })
             saved()
         } catch (cause) {
-            setError(cause instanceof RequestError && cause.status === 409 ? '设备信息已变化，请关闭窗口后重新编辑。'
-                : cause instanceof RequestError && cause.status === 403 ? '验证失败，请重新验证所有者身份。' : reason(cause))
+            setError(cause instanceof RequestError && cause.status === 409 ? '设备信息已变化，请关闭窗口后重新编辑'
+                : cause instanceof RequestError && cause.status === 403 ? '验证失败，请重新验证所有者身份' : reason(cause))
         } finally {
             setBusy(false)
         }
@@ -96,12 +96,12 @@ function DeviceDialog({device, close, saved}: {device: Device, close: () => void
             <label>设备名称<input name="hostname" required maxLength={64} autoComplete="off"
                 value={name} onChange={event => setName(event.target.value)}/>
                 <FieldError name="hostname" message="请输入设备名称"/>
-                {hostname && !valid && <small className="error">以字母、汉字或数字开头，可包含空格、点、下划线和短横线。</small>}
+                {hostname && !valid && <small className="error">以字母、汉字或数字开头，可包含空格、点、下划线和短横线</small>}
             </label>
             {device.hostRelease !== device.release && <Toggle checked={release === device.hostRelease}
                 change={selected => setRelease(selected ? device.hostRelease : device.release)}
                 hint={device.release + ' → ' + device.hostRelease}>同步本次宿主内核版本</Toggle>}
-            <small>当前设备为 {device.hostname}。更改将在下次 QQ 核心启动时生效，当前连接会保持在线。</small>
+            <small>当前设备名为 {device.hostname}，新名称会在下次启动 QQ 核心时生效，不影响当前连接</small>
             <OwnerVerification/>
             {error && <p role="alert" className="error">{error}</p>}
             <FormActions cancel={close} busy={busy} disabled={unchanged || !valid} submit="保存"/>

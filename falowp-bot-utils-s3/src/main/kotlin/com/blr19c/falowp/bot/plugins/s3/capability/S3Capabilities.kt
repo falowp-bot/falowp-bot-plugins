@@ -45,11 +45,11 @@ internal abstract class S3Capabilities {
     }
 
     @Capability(
-        id = "s3.upload", name = "上传临时对象", desc = "上传不超过5 MiB的文件,返回随机对象编号。过期清理由桶生命周期决定",
+        id = "s3.upload", name = "上传临时对象", desc = "上传不超过 5 MiB 的文件并返回随机对象编号。存储桶的生命周期规则决定何时清理文件",
         auth = ApiAuth.ADMINISTRATOR
     )
     suspend fun uploadTemporary(
-        @CapabilityParam("标准Base64编码,不含data URI前缀") base64: String
+        @CapabilityParam("标准 Base64 编码，不含 data URI 前缀") base64: String
     ): String {
         val limit = 5 * 1024 * 1024
         require(base64.length in 1..((limit + 2) / 3 * 4)) { "临时对象过大或为空" }
@@ -61,7 +61,7 @@ internal abstract class S3Capabilities {
     }
 
     @Capability(id = "s3.exists", name = "查询临时对象是否存在", auth = ApiAuth.ADMINISTRATOR, readOnly = true)
-    suspend fun exists(@CapabilityParam("s3.upload返回的对象编号") id: String): Boolean =
+    suspend fun exists(@CapabilityParam("s3.upload 返回的对象编号") id: String): Boolean =
         storage { exists(objectKey(id)) }
 
     @Capability(id = "s3.metadata", name = "查询临时对象信息", auth = ApiAuth.ADMINISTRATOR, readOnly = true)
@@ -84,7 +84,7 @@ internal abstract class S3Capabilities {
     }
 
     @Capability(
-        id = "s3.downloadUrl", name = "签发临时下载地址", desc = "仅用于能力上传的对象,链接在有效期内可直接访问",
+        id = "s3.downloadUrl", name = "签发临时下载地址", desc = "仅支持通过上传能力保存的对象，链接在有效期内可直接访问",
         auth = ApiAuth.ADMINISTRATOR
     )
     suspend fun downloadUrl(id: String, seconds: Long = 300): String = storage {

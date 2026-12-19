@@ -12,7 +12,7 @@ bot:
       privateEnabled: true
       # 是否复读戳一戳，机器人发起或收到的戳一戳不复读
       nudgeEnabled: true
-      # 相邻消息超过此秒数后重新计数，1到3600
+      # 触发前相邻消息间隔达到此秒数时重新计数，1到3600。复读后须更换内容才重新计数
       expirySeconds: 120
       # 最多保留的会话数，16到10000
       historyCapacity: 2000

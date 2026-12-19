@@ -36,7 +36,7 @@ class AiAccess : PluginLifecycle, HelpProvider {
                     item(protocol.uppercase(), if (enabled) "已启用" else "未启用")
                 }
             }
-            note("消息订阅通过 HTTP 传递，接收范围取决于客户端的订阅目标和消息模式。")
+            note("客户端通过 HTTP 接收消息，订阅目标和消息模式决定能收到哪些消息")
         }
 
     private val routes = AiAccessRoutes()

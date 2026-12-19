@@ -165,7 +165,7 @@ function ScheduleRow({item, offset}: {item: Schedule, offset: string}) {
             <div className="row"><code>{item.id}</code><CopyButton text={item.id}/></div>
             <OwnerAction action={{
                 id: 'system.task.cancel', input: {id: item.id}, title: '取消任务', danger: true,
-                detail: '将停止「' + item.name + '」的后续调度，并请求取消正在执行的任务。',
+                detail: '将停止后续调度，并尝试取消正在执行的「' + item.name + '」任务',
             }}/>
         </div>
     </details>
@@ -176,11 +176,16 @@ function Registry({data, schedules, configure}: {data: Snapshot, schedules: bool
     const [query, setQuery] = useState('')
     const items = schedules ? data.schedules : data.components
     const searchable = items.length > 5
-    const matches = items.filter(item => !searchable ||
-        (item.name + ' ' + item.id).toLowerCase().includes(query.trim().toLowerCase()))
+    const keyword = query.trim().toLowerCase()
+    const matches = items.filter(item => {
+        if (!searchable || !keyword) return true
+        const extra = 'trigger' in item ? [item.owner, timing(item.trigger)] : [item.tag, item.version, types[item.kind].label]
+        return [item.name, item.id, ...extra].some(value => value?.toLowerCase().includes(keyword))
+    })
     return <>
         <div className="menu-tools">
-            {searchable && <SearchBox label="搜索名称或 ID" value={query} change={setQuery}/>}
+            {searchable && <SearchBox label={schedules ? '搜索任务、所属组件或时间' : '搜索组件、版本或 ID'}
+                                      value={query} change={setQuery}/>}
             {schedules ? <OwnerAction action={{id: 'system.task.create', title: '创建定时任务'}}/> :
                 owner && <Button size="sm" variant="outline" onPress={configure}><SlidersHorizontal/>修改运行时配置</Button>}
         </div>

@@ -5,15 +5,15 @@ bot:
   plugin:
     user:
       messages:
-        unsupported: "当前来源不支持用户管理"
-        unknownOperator: "无法确定操作人"
-        missingBanTarget: "请 @ 可以禁用的用户"
-        missingUnbanTarget: "请 @ 要解除禁用的用户"
-        alreadyBanned: "指定用户已被禁用"
-        notBanned: "指定用户未被禁用"
+        unsupported: "这里暂不支持管理用户"
+        unknownOperator: "无法确认你的身份，请稍后再试"
+        missingBanTarget: "请 @ 要禁用的用户"
+        missingUnbanTarget: "请 @ 要恢复权限的用户"
+        alreadyBanned: "所选用户已被禁用，无需重复操作"
+        notBanned: "所选用户在当前会话中未被禁用"
         # {names} 只包含本次实际变更的用户
-        banned: "已禁用{names}"
-        unbanned: "已解除禁用{names}"
+        banned: "已禁用 {names}"
+        unbanned: "已为 {names} 解除禁用"
       # 资料未变化时，最近活跃时间最多每隔指定秒数写入一次
       # 首次发现、昵称、头像或角色变化会立即写入
       syncIntervalSeconds: 300

@@ -25,7 +25,8 @@ export function EditDialog({edit: {action, entry, binding}, data, close, saved, 
     const {app} = data
     const [chats, setChats] = useState(entry?.permissions.chats)
     const [capabilities, setCapabilities] = useState(entry?.permissions.capabilities)
-    const permissions = role === 'CHAT' ? {chats} : role === 'ADMIN' ? {capabilities} : {}
+    // 未限定范围时省略字段，显式的空能力列表仍表示禁止调用
+    const permissions = role === 'CHAT' && chats ? {chats} : role === 'ADMIN' && capabilities ? {capabilities} : {}
     const unchanged = action === 'role' && entry?.role === role && trusted === entry.ownerVerification &&
         chats === entry.permissions.chats && capabilities === entry.permissions.capabilities
     const passkey = action === 'register' || entry?.kind === 'passkey'
@@ -51,9 +52,9 @@ export function EditDialog({edit: {action, entry, binding}, data, close, saved, 
             if (action === 'register') await registerPasskey(result, String(values.get('name')).trim())
             saved()
         } catch (cause) {
-            setError(cause instanceof RequestError && cause.status === 403 ? '验证失败，请检查管理密码后重试。'
+            setError(cause instanceof RequestError && cause.status === 403 ? '验证失败，请检查管理密码后重试'
                 : action === 'allow' && cause instanceof RequestError && cause.status === 400
-                    ? '本次授权已失效，请关闭窗口后重新添加账号。'
+                    ? '本次授权已失效，请关闭窗口后重新添加账号'
                 : action === 'register' && !(cause instanceof RequestError) ? keyError(cause) : reason(cause))
         } finally {
             setBusy(false)
@@ -65,7 +66,7 @@ export function EditDialog({edit: {action, entry, binding}, data, close, saved, 
         <Form onSubmit={submit} className="dialog-form">
             {action === 'policy' && <PolicyFields policy={data.policy}/> }
             {action === 'configure' && <>
-                <small>在璃光开发者平台创建独立的 OAuth 2.0 应用，勾选 profile，并填写以下回调地址。</small>
+                <small>请在璃光开发者平台单独创建 OAuth 2.0 应用，勾选 profile 并填写下方的回调地址</small>
                 <div className="spread callback"><code>{callback}</code><CopyButton text={callback}/></div>
                 <label>Client ID
                     <input name="clientId" required maxLength={256} autoComplete="off"
@@ -78,12 +79,12 @@ export function EditDialog({edit: {action, entry, binding}, data, close, saved, 
                     {!sameApp && <FieldError name="secret" message="请输入应用密钥"/>}
                 </label>
                 <Toggle name="enabled" initial={app?.enabled ?? true}>启用璃光登录</Toggle>
-                {changeBlocked ? <p role="alert" className="error">更换应用或站点前，请先移除原有白名单账号。</p>
-                    : app && <small>保存后，所有通过璃光登录的会话都将退出。</small>}
+                {changeBlocked ? <p role="alert" className="error">更换应用或站点前，请先移除原有白名单账号</p>
+                    : app && <small>保存后，所有通过璃光登录的会话都将退出</small>}
             </>}
-            {entry && <p>「{entry.name}」{action === 'remove' ? '将无法再通过此方式登录。' : '的权限将更新。'}当前登录会话会立即失效。</p>}
-            {action === 'disconnect' && <p>移除后将清除本地保存的应用 ID 和密钥，通行密钥仍可使用。</p>}
-            {action === 'reset' && <p>重置会删除已保存的应用、白名单和通行密钥。此操作无法撤销。</p>}
+            {entry && <p>「{entry.name}」{action === 'remove' ? '将无法再通过此方式登录' : '的权限将更新'}，相关登录会话会立即失效</p>}
+            {action === 'disconnect' && <p>移除后将清除本地保存的应用 ID 和密钥，通行密钥仍可使用</p>}
+            {action === 'reset' && <p>重置会删除已保存的应用、白名单和通行密钥，删除后无法恢复</p>}
             {action === 'register' && <label>密钥名称<input name="name" required maxLength={40}
                 placeholder="例如，工作电脑" autoComplete="off"/><FieldError name="name" message="请为通行密钥命名"/></label>}
             {binding && <div className="row binding-profile">
@@ -95,17 +96,17 @@ export function EditDialog({edit: {action, entry, binding}, data, close, saved, 
             {(adding || action === 'role') && role === 'CHAT' && <>
                 <Toggle checked={!!chats} change={on => setChats(on ? [] : undefined)}>仅允许指定会话</Toggle>
                 {chats && (accountId ? <ChatScope accountId={accountId} values={chats} change={setChats}/>
-                    : <small>请先登录 QQ，再选择会话。</small>)}
+                    : <small>请先登录 QQ，再选择会话</small>)}
             </>}
             {(adding || action === 'role') && role === 'ADMIN' && <>
                 <Toggle checked={!!capabilities} change={on => setCapabilities(on ? [] : undefined)}>仅允许指定能力</Toggle>
                 {capabilities && <>
-                    <small>{passkey ? '写操作需用此通行密钥再次确认。' : '璃光账号只可委派只读能力。'}</small>
+                    <small>{passkey ? '执行写操作时需用这把通行密钥确认身份' : '只能向璃光账号授予只读能力'}</small>
                     <CapabilityScope values={capabilities} change={setCapabilities} passkey={passkey}/>
                 </>}
             </>}
             {passkey && (action === 'register' || action === 'role') && <>
-                <Toggle checked={trusted} change={setTrusted} hint="仅为自己的设备开启。此选项不改变登录权限。">
+                <Toggle checked={trusted} change={setTrusted} hint="请仅在自己的设备上开启，此设置不影响登录权限">
                     允许用于所有者二次验证
                 </Toggle>
             </>}

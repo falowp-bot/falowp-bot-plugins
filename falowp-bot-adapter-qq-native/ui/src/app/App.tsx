@@ -33,6 +33,6 @@ export function App() {
     if (state === 'loading') return <Loading error=""/>
     return state === 'console'
         ? <Suspense fallback={<Loading error=""/>}><Console onLogout={() => setState('signedOut')}/></Suspense>
-        : <Login automatic={state === 'login'} onLogin={() => setState('console')} message={state === 'expired' ? '会话已失效，请重新登录。'
-            : state === 'denied' ? '璃光登录未完成，请确认账号已加入白名单并重新授权。' : ''}/>
+        : <Login automatic={state === 'login'} onLogin={() => setState('console')} message={state === 'expired' ? '会话已过期，请重新登录'
+            : state === 'denied' ? '璃光登录未完成，请确认账号已加入白名单后重新授权' : ''}/>
 }

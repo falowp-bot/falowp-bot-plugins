@@ -17,7 +17,7 @@ const sections: Record<string, string> = {system: '系统', adapter: '适配器'
 function parse(raw: string) {
     return JSON.parse(raw, (_, value) => {
         if (typeof value === 'number' && (!Number.isFinite(value) || Number.isInteger(value) && !Number.isSafeInteger(value))) {
-            throw new Error('数值超出浏览器精度范围，请使用字符串 ID。')
+            throw new Error('数值超出浏览器精度范围，请使用字符串 ID')
         }
         return value
     })
@@ -49,14 +49,14 @@ function Edit({item, back, saved}: {item: Setting, back: () => void, saved: () =
         try {
             const proposed = string ? draft : parse(draft)
             const current = parse(raw)
-            if (proposed === null) return setError('请使用恢复启动值来清除运行时覆盖。')
+            if (proposed === null) return setError('如需清除临时配置，请选择「恢复启动值」')
             if (current !== null && (typeof proposed !== typeof current || Array.isArray(proposed) !== Array.isArray(current))) {
-                return setError('请保持原配置的数据类型。')
+                return setError('新值的数据类型必须和原配置一致')
             }
-            if (JSON.stringify(proposed) === JSON.stringify(current)) return setError('配置值没有变化。')
+            if (JSON.stringify(proposed) === JSON.stringify(current)) return setError('新值与当前配置相同')
             setProposal(JSON.stringify(proposed))
         } catch (cause) {
-            setError(cause instanceof SyntaxError ? '请输入有效的 JSON 值。' : (cause as Error).message)
+            setError(cause instanceof SyntaxError ? '请输入有效的 JSON 值' : (cause as Error).message)
         }
     }
     async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -74,8 +74,8 @@ function Edit({item, back, saved}: {item: Setting, back: () => void, saved: () =
         } catch (cause) {
             if (cause instanceof RequestError && cause.status === 409 && !cause.failureReason) {
                 setConflict(true)
-                setError('配置已被其他操作修改。请返回列表刷新后重新比对。')
-            } else setError(cause instanceof RequestError && cause.status === 403 ? '请检查管理密码或配置权限。' : reason(cause))
+                setError('配置已更新，请返回列表刷新后重新核对')
+            } else setError(cause instanceof RequestError && cause.status === 403 ? '请检查管理密码或配置权限' : reason(cause))
         } finally {
             setBusy(false)
         }
