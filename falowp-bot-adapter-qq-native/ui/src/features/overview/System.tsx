@@ -16,7 +16,7 @@ import {RuntimeConfig} from './RuntimeConfig'
 import {SystemVersion} from './SystemVersion'
 
 type Component = {
-    kind: 'adapter' | 'plugin' | 'utility', id: string, name: string, state: string, tag?: string,
+    kind: 'adapter' | 'plugin' | 'utility', id: string, name: string, state: string, tag?: string, version?: string,
     running?: number, handlers?: number, enabledHandlers?: number, schedules?: number
 }
 type Trigger = {kind: 'cron', cron: string, greeting: boolean}
@@ -112,7 +112,7 @@ function ComponentRow({item}: {item: Component}) {
         <summary>
             <span className="module-icon" data-kind={item.kind}><Icon/></span>
             <span className="module-name"><strong>{item.name || item.id.split('.').pop()}</strong>
-                <small>{[label, item.tag].filter(Boolean).join(' · ')}</small>
+                <small>{[label, item.tag, item.version].filter(Boolean).join(' · ')}</small>
             </span>
             <span className={'pill ' + (item.state === 'FAILED' ? 'warning' :
                 ['ENABLED', 'RUNNING'].includes(item.state) ? 'good' : '')}>
@@ -121,6 +121,7 @@ function ComponentRow({item}: {item: Component}) {
             <ChevronDown/>
         </summary>
         <div className="module-detail">
+            {item.version && <small>模块版本　{item.version}</small>}
             {counts && <small>{counts}</small>}
             <div className="row"><code>{item.id}</code><CopyButton text={item.id}/></div>
             {item.kind === 'plugin' && ['ENABLED', 'DISABLED'].includes(item.state) && <OwnerAction action={{

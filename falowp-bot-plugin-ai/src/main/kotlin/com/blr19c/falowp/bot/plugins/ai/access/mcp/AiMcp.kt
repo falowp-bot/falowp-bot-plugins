@@ -6,6 +6,7 @@ import com.blr19c.falowp.bot.plugins.ai.access.http.jsonBody
 import com.blr19c.falowp.bot.plugins.ai.access.invocation
 import com.blr19c.falowp.bot.plugins.ai.capability.AiCapabilities
 import com.blr19c.falowp.bot.system.json.Json
+import com.blr19c.falowp.bot.system.pluginVersion
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
@@ -23,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 @Suppress("UastIncorrectHttpHeaderInspection") // MCP协议自定义请求头
 internal object AiMcp {
-    private val pluginVersion = AiMcp::class.java.`package`.implementationVersion ?: "development"
+    private val serverVersion = pluginVersion(AiMcp::class) ?: "development"
     private val versions = setOf("2025-03-26", "2025-06-18", "2025-11-25")
 
     private class Session(val owner: String, val version: String) {
@@ -115,7 +116,7 @@ internal object AiMcp {
                     "jsonrpc" to "2.0", "id" to id, "result" to mapOf(
                         "protocolVersion" to negotiated,
                         "capabilities" to mapOf("tools" to mapOf("listChanged" to false)),
-                        "serverInfo" to mapOf("name" to "falowp-bot-plugin-ai", "version" to pluginVersion)
+                        "serverInfo" to mapOf("name" to "falowp-bot-plugin-ai", "version" to serverVersion)
                     )
                 )
             )

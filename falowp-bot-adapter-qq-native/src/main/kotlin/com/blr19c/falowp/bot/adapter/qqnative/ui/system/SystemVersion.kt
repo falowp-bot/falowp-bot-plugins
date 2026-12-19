@@ -1,6 +1,6 @@
 package com.blr19c.falowp.bot.adapter.qqnative.ui.system
 
-import com.blr19c.falowp.bot.system.plugin.PluginManagement
+import com.blr19c.falowp.bot.system.systemVersion
 import com.blr19c.falowp.bot.system.web.webclient
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -13,7 +13,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
-import java.io.IOException
 import java.lang.module.ModuleDescriptor.Version
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -22,38 +21,20 @@ import kotlin.time.TimeSource
 private const val METADATA = "https://repo.maven.apache.org/maven2/com/blr19c/falowp/falowp-bot-system/maven-metadata.xml"
 private val versionFormat = Regex("""\d+\.\d+\.\d+(?:[-.][A-Za-z0-9]+)*""")
 
-/**
- * 优先读取框架自身的版本资源。旧版独立依赖可从文件名识别，合并包不使用宿主版本代替
- */
-internal val systemVersion: String? by lazy {
-    val type = PluginManagement::class.java
-    val version = try {
-        type.getResourceAsStream("/META-INF/falowp-bot-system.version")?.bufferedReader()?.use { it.readLine()?.trim() }
-    } catch (_: IOException) {
-        null
-    }
-    if (version != null && versionFormat.matches(version)) return@lazy version
-    val name = type.protectionDomain.codeSource?.location?.path?.substringAfterLast('/') ?: return@lazy null
-    name.takeIf { it.startsWith("falowp-bot-system-") && it.endsWith(".jar") }
-        ?.removePrefix("falowp-bot-system-")?.removeSuffix(".jar")?.takeIf(versionFormat::matches)
-}
-
 internal enum class VersionStatus { CURRENT, UPDATE_AVAILABLE, AHEAD, UNKNOWN, UNAVAILABLE }
 
 internal data class VersionCheck(val latest: String?, val checkedAt: Long) {
-    val status = when {
-        latest == null -> VersionStatus.UNAVAILABLE
-        systemVersion == null -> VersionStatus.UNKNOWN
-        else -> {
-            val current = Version.parse(systemVersion)
-            val published = Version.parse(latest)
-            when {
-                current < published -> VersionStatus.UPDATE_AVAILABLE
-                current > published -> VersionStatus.AHEAD
+    val status: VersionStatus
+        get() {
+            val published = latest ?: return VersionStatus.UNAVAILABLE
+            val installed = systemVersion()?.takeIf(versionFormat::matches) ?: return VersionStatus.UNKNOWN
+            val comparison = Version.parse(installed).compareTo(Version.parse(published))
+            return when {
+                comparison < 0 -> VersionStatus.UPDATE_AVAILABLE
+                comparison > 0 -> VersionStatus.AHEAD
                 else -> VersionStatus.CURRENT
             }
         }
-    }
 }
 
 /**

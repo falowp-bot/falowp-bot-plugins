@@ -42,6 +42,21 @@ subprojects {
         mavenLocal()
     }
 
+    // 模块根包与子项目名一一对应，独立打包与合并打包共用同一份版本信息
+    tasks.processResources {
+        val component = project.name.removePrefix("falowp-bot-")
+        val namespace = if (component.startsWith("adapter-")) "adapter" else "plugins"
+        val module = component.substringAfter('-').replace("-", "")
+        val packageName = "com.blr19c.falowp.bot.$namespace.$module"
+        val moduleVersion = project.version.toString()
+        inputs.property("moduleVersion", moduleVersion)
+        from(rootProject.layout.projectDirectory.file("gradle/module.version")) {
+            into("META-INF/falowp")
+            rename { "$packageName.version" }
+            expand("version" to moduleVersion)
+        }
+    }
+
     tasks.register<Jar>("sourcesJar") {
         description = "sources"
         archiveClassifier.set("sources")

@@ -12,6 +12,7 @@ import com.blr19c.falowp.bot.system.scheduling.Scheduling
 import com.blr19c.falowp.bot.system.scheduling.SchedulingTaskInfo
 import com.blr19c.falowp.bot.system.scheduling.cron.ApplicationInitTrigger
 import com.blr19c.falowp.bot.system.scheduling.tasks.GreetingTask
+import com.blr19c.falowp.bot.system.systemVersion
 import com.blr19c.falowp.bot.system.systemZoneOffset
 import com.sun.management.OperatingSystemMXBean
 import com.sun.management.UnixOperatingSystemMXBean
@@ -35,7 +36,7 @@ internal suspend fun systemSnapshot(): Map<String, Any?> = withContext(Dispatche
     val diskTotal = disk.totalSpace.takeIf { it > 0 }
     val tasks = Scheduling.taskInfos()
     mapOf(
-        "systemVersion" to systemVersion,
+        "systemVersion" to systemVersion(),
         "uptime" to runtime.uptime, "started" to runtime.startTime, "zone" to ZoneId.systemDefault().id,
         "java" to Runtime.version().toString(), "vm" to runtime.vmName, "vendor" to runtime.vmVendor,
         "os" to os.name, "osVersion" to os.version, "arch" to os.arch, "processors" to os.availableProcessors,
@@ -71,15 +72,15 @@ internal suspend fun systemSnapshot(): Map<String, Any?> = withContext(Dispatche
     )
 }
 
-private fun registeredComponents(tasks: List<SchedulingTaskInfo>): List<Map<String, Any>> {
+private fun registeredComponents(tasks: List<SchedulingTaskInfo>): List<Map<String, Any?>> {
     val handlers = PluginManagement.messagePluginInfos().groupBy { it.originalClass.java }
     val scheduleCounts = tasks.groupingBy { it.originalClass }.eachCount()
     val adapters = AdapterRuntime.infos()
-    return adapters.map { (val id, val state) ->
+    return adapters.map { (val id, val state, val version) ->
         val name = if (id == QQNativeApplication::class.java.name) "QQ Native"
         else registeredClass(id)?.getAnnotation(BotAdapter::class.java)?.name ?: id.substringAfterLast('.')
-        mapOf("kind" to "adapter", "id" to id, "name" to name, "state" to state)
-    } + PluginRuntime.infos().mapNotNull { (val id, val name, val state, val tag, val running) ->
+        mapOf("kind" to "adapter", "id" to id, "name" to name, "state" to state, "version" to version)
+    } + PluginRuntime.infos().mapNotNull { (val id, val name, val state, val tag, val running, val version) ->
         //路由、能力和定时任务也会注册运行条目，只有显式声明的插件和工具才属于组件列表
         if (adapters.any { it.id == id }) return@mapNotNull null
         val type = registeredClass(id) ?: return@mapNotNull null
@@ -91,7 +92,7 @@ private fun registeredComponents(tasks: List<SchedulingTaskInfo>): List<Map<Stri
         val entries = handlers[type].orEmpty()
         mapOf(
             "kind" to kind, "id" to id, "name" to name, "state" to state,
-            "tag" to tag, "running" to running,
+            "tag" to tag, "running" to running, "version" to version,
             "handlers" to entries.size, "enabledHandlers" to entries.count { it.pluginEnable },
             "schedules" to (scheduleCounts[type.kotlin.qualifiedName] ?: 0)
         )
